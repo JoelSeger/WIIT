@@ -2,6 +2,7 @@ import type { Knex } from "knex";
 import { createRepositories, type Repositories } from "../repos/repositories";
 import { ConflictError, NotFoundError, isForeignKeyViolation } from "./errorService";
 import type { DeleteNodeRequest, DeletedNode } from "../types/nodeDelete.types";
+import { ChangeLogRepository } from "../repos/changeLogRepository";
 
 /**
  * F3.1 – delete a node that has no children.
@@ -46,10 +47,12 @@ export class NodeDeleteService {
         const deleted = await nodes.delete(node.id);
         if (!deleted) throw new NotFoundError(`Node ${request.nodeId} was not found`);
 
-        await this.repos.changeLog(trx).logNodeDelete({
-          nodeId: node.id,
+        await this.repos.changeLog(trx).record({
+          entityId: node.id,
+          entityType: "node",
           structureId: node.structureId,
-          oldValue: {
+          action: "delete",
+          oldValue: JSON.stringify({
             parentId: node.parentId,
             nodeTypeId: node.nodeTypeId,
             referenceCode: node.referenceCode,
@@ -61,12 +64,14 @@ export class NodeDeleteService {
             validTo: node.validTo,
             description: node.description,
             removedRelations: relations.map((r) => ({
-              id: r.id,
-              relationTypeId: r.relationTypeId,
-              fromNodeId: r.fromNodeId,
-              toNodeId: r.toNodeId,
+                id: r.id,
+                relationTypeId: r.relationTypeId,
+                fromNodeId: r.fromNodeId,
+                toNodeId: r.toNodeId,
             })),
-          },
+          }),
+          newValue: null,
+          comment: null,
           changedBy: request.deletedBy,
         });
 

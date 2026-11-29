@@ -23,7 +23,8 @@ type Snapshot = Record<string, unknown>;
  * What an edit can NOT change: the node type, the structure, the parent and the sort order
  * (moving a node is a separate function) and is_published (publishing is a separate function).
  */
-export type NodeEditRepos = Pick<Repositories, "nodes" | "changeLog">;
+
+export type NodeEditRepos = Pick<Repositories, "nodes" | "changeLog" | "nodeTypes">;
 
 /** Only what this service calls on NodePropertyService – easy to fake in a test. */
 export type NodeEditProperties = Pick<NodePropertyService, "snapshotValues" | "saveValuesInTransaction" | "getForm">;
@@ -68,17 +69,38 @@ export class NodeEditService {
         throw new ConflictError("The node was changed by someone else. Reload it and try again");
       }
 
-      // --- 4. traceability -----------------------------------------------------------------
-      await this.repos.changeLog(trx).logNodeUpdate({
-        nodeId: node.id,
-        structureId: node.structureId,
-        oldValue: oldValues,
-        newValue: newValues,
-        changedBy: request.updatedBy,
-      });
+        //Extract nodetype for changelog
+        // --- 4. traceability -----------------------------------------------------------------
+        await this.repos.changeLog(trx).record({
+            entityType: "node",
+            entityId: node.id,
+            structureId: node.structureId,
+            action: "update",
+            oldValue: JSON.stringify(oldValues),
+            newValue: JSON.stringify(newValues),
+            comment: null,
+            changedBy: request.updatedBy,
+        });
     });
 
     return this.properties.getForm(request.nodeId);
+  }
+
+  async publishUnpublishNode(nodeId: number, userId: number): Promise<Node> {
+     return await this.knex.transaction(async (trx) => {
+       const newNode = await this.repos.nodes(trx).flipPublished(nodeId);
+       await this.repos.changeLog(trx).record({
+         entityType: "node",
+         entityId: newNode.id,
+         structureId: newNode.structureId,
+         action: newNode.isPublished ? "publish" : "unpublish",
+         oldValue: (!newNode.isPublished!).toString(),
+         newValue: newNode.isPublished!.toString(),
+         comment: "Changed the published status",
+         changedBy: userId,
+       });
+         return newNode;
+      })
   }
 
   // ---------------------------------------------------------------------------
