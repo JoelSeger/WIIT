@@ -1,10 +1,11 @@
 import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TreeNode } from '../../models/tree-node.model';
+import { RouterLink } from '@angular/router';
+import { TreeNode, NodeValue } from '../../models/tree-node.model';
 
 @Component({
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterLink],
   selector: 'app-detail-view',
   styleUrl: './detail-view.scss',
   templateUrl: './detail-view.html',
@@ -12,6 +13,7 @@ import { TreeNode } from '../../models/tree-node.model';
 
 export class DetailViewComponent implements OnChanges {
   @Input() node: TreeNode | null = null;
+  @Input() ancestors: TreeNode[] = [];
 
   activeTab: 'allmant' | 'detaljer' = 'allmant';
 
@@ -36,7 +38,7 @@ export class DetailViewComponent implements OnChanges {
     return 'Saknas';
   }
 
-  getValueText(val: any): string {
+  getValueText(val: NodeValue): string {
     if (val.valueText) return val.valueText;
     if (val.valueBoolean !== null) return val.valueBoolean ? 'Ja' : 'Nej';
     if (val.valueDate) return val.valueDate.slice(0, 10);

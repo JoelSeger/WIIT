@@ -1,33 +1,41 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, signal, DestroyRef, computed } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DetailViewComponent } from '../detail-view/detail-view';
 import { TreeNode } from '../../models/tree-node.model';
+import { LoadingSpinner } from '../../components/loading-spinner/loading-spinner';
 
 @Component({
   standalone: true,
-  imports: [DetailViewComponent],
+  imports: [DetailViewComponent, LoadingSpinner],
   selector: 'app-node-detail-page',
   template: `
     @if (isLoading()) {
-      <div style="padding: 32px; color: #666;">Laddar nod...</div>
+      <div style="display: flex; justify-content: center; align-items: center; height: 50vh;">
+      <app-loading-spinner></app-loading-spinner>
+      </div>
     } @else if (errorMessage()) {
       <div style="padding: 32px; color: #b30000;">{{ errorMessage() }}</div>
     } @else {
-      <app-detail-view [node]="selectedNode()"></app-detail-view>
+      <app-detail-view 
+      [node]="selectedNode()" 
+      [ancestors]="ancestors()">
+      </app-detail-view>
     }
   `
 })
-export class NodeDetailPage implements OnInit {
+export class NodeDetailPage {
   private route = inject(ActivatedRoute);
   private http = inject(HttpClient);
+  private destroyRef = inject(DestroyRef);
 
   selectedNode = signal<TreeNode | null>(null);
   isLoading = signal<boolean>(true);
   errorMessage = signal<string | null>(null);
+  ancestors = signal<TreeNode[]>([]);
 
-  ngOnInit() {
+  constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
       const structureId = Number(params.get('structureId'));
       const nodeId = Number(params.get('nodeId'));
@@ -45,16 +53,22 @@ export class NodeDetailPage implements OnInit {
     this.isLoading.set(true);
     this.errorMessage.set(null);
     this.selectedNode.set(null);
+    this.ancestors.set([]);
 
     this.http.get<TreeNode[]>(`/api/node/public/structures/${structureId}/tree`)
-      .pipe(takeUntilDestroyed())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (tree) => {
-          const foundNode = this.findNodeById(tree, nodeId);
-          if (foundNode) {
+          const path = this.findPathToNode(tree, nodeId);
+
+          if (path && path.length > 0) {
+            const foundNode = path[path.length - 1];
+            const parents = path.slice(0, -1);
+
             this.selectedNode.set(foundNode);
+            this.ancestors.set(parents);
           } else {
-            this.errorMessage.set('Noden existerar inte, eller är inte publicerad.');
+              this.errorMessage.set('Noden existerar inte, eller är inte publicerad.');
           }
           this.isLoading.set(false);
         },
@@ -65,15 +79,19 @@ export class NodeDetailPage implements OnInit {
     });
 }
 
-  private findNodeById(nodes: TreeNode[], id: number): TreeNode | null {
+  private findPathToNode(nodes: TreeNode[], targetId: number, currentPath: TreeNode[] = []): TreeNode[] | null {
     for (const node of nodes) {
-      if (node.id === id) return node;
-      if (node.children) {
-        const found = this.findNodeById(node.children, id);
+      const newPath = [...currentPath, node];
+
+      if (node.id === targetId) {
+        return newPath;
+      }
+
+      if (node.children && node.children.length > 0) {
+        const found = this.findPathToNode(node.children, targetId, newPath);
         if (found) return found;
       }
     }
-
     return null;
   }
 }

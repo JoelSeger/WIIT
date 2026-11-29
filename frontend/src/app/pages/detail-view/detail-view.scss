@@ -22,6 +22,25 @@
     }
 }
 
+.breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 16px;
+    font-size: 14px;
+
+    a {
+        color: #1a5090;
+        text-decoration: none;
+        &:hover { text-decoration: underline; }
+    }
+
+    span {
+        color: #666;
+    }
+}
+
 .detail-header {
     margin-bottom: 24px;
     border-bottom: 1px solid #eee;

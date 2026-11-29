@@ -6,6 +6,17 @@
         </div>
     
     } @else {
+        <!-- Breadcrumbs -->
+        <nav class="breadcrumbs">
+            @for (ancestor of ancestors; track ancestor.id) {
+                <a [routerLink]="['/structures', ancestor.structureId, 'nodes', ancestor.id]">
+                    {{ ancestor.title }}
+                </a>
+                <span> / </span>
+            }
+            <span>{{ node.title }}</span>
+         </nav> 
+
         <!-- Header -->
          <header class="detail-header">
             <h1>{{ node.referenceCode ? node.referenceCode + ' - ' : '' }}{{ node.title }}</h1>
@@ -65,7 +76,7 @@
                 }
 
                 @if (node.portalUrl) {
-                    <a class="portal-link" [href]="node.portalUrl" target="_blank" rel="noopener">
+                    <a class="portal-link" [href]="node.portalUrl" target="_blank" rel="noopener noreferrer">
                         Öppna i MAU-arkiv
                     </a>
                 }
