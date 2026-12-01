@@ -30,7 +30,7 @@ export class StructureEditService {
            await repos.changeLog.record({
                entityType: "node",
                entityId: node.id,
-               structureId: node.id,
+               structureId: node.structureId,
                action: node.isPublished ? "publish" : "unpublish",
                oldValue: JSON.stringify((!node.isPublished!)),
                newValue: JSON.stringify(node.isPublished!),
