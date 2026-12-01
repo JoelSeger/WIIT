@@ -1,4 +1,4 @@
-import { Component, inject, output, HostListener, ElementRef, DestroyRef, ChangeDetectorRef, OnInit } from '@angular/core';
+import { Component, inject, output, HostListener, ElementRef, DestroyRef, ChangeDetectorRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LoginService } from '../../core/services/login.service';
 import { SearchService } from '../../services/search.service';
@@ -17,7 +17,7 @@ import { LayoutService } from '../../services/layout.service';
 export class Nav implements OnInit {
 
   loginService = inject(LoginService);
-  layoutService = inject(LayoutService);
+  layoutService = inject(LayoutService);  
   
   constructor(private elementRef: ElementRef) {}
   
@@ -57,6 +57,7 @@ export class Nav implements OnInit {
   private searchService = inject(SearchService);
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
+  private router = inject(Router);
 
   ngOnInit(): void {
     // Handles search requests with debounce
@@ -95,6 +96,7 @@ export class Nav implements OnInit {
     this.searchSubject.next(this.searchText.trim());
   }
 
+  
   selectSuggestion(result: SearchResult): void {
     console.log('Selected search result:', result);
     this.searchText = result.title;

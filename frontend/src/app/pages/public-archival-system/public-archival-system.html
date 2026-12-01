@@ -29,6 +29,7 @@
                     type="text"
                     [value]="searchText"
                     (input)="onSearch($event)"
+                    (keydown.enter)="onSearchEnter()"
                 />
 
                 @if (searchText.length > 0) {
