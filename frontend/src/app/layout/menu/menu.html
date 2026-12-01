@@ -34,7 +34,7 @@
               <div class="tree-wrapper">
                 <app-tree-view
                   [structureId]="structure.id"
-                  (nodeSelected)="onNodeSelected($event)">
+                  (nodeSelected)="onNodeSelected($event, structure.id)">
                 </app-tree-view>
               </div>
             }

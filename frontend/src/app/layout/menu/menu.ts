@@ -1,5 +1,5 @@
 import { Component, HostListener, ElementRef, ViewChild, inject, signal, OnInit } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { RouterLink, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { TreeView, FlatTreeNode } from '../tree-view/tree-view';
 
@@ -21,6 +21,7 @@ export interface StructureSummary {
 export class Menu implements OnInit {
   @ViewChild('menuContainer') menuContainer!: ElementRef<HTMLElement>;
   private http = inject(HttpClient);
+  private router = inject(Router);
 
   isOpen = false;
   menuWidth = 350;
@@ -104,7 +105,9 @@ export class Menu implements OnInit {
     this.isResizing = false;
   }
 
-  onNodeSelected(node: FlatTreeNode) {
+  onNodeSelected(node: FlatTreeNode, structureId: number) {
     this.selectedNode.set(node);
+
+    this.router.navigate(['/structures', structureId, 'nodes', node.id])
   }
 }

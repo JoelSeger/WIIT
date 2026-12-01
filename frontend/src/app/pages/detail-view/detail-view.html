@@ -1,0 +1,101 @@
+<div class="detail-container">
+    @if (!node) {
+        <div class="empty-state">
+            <h2>Ingen nod vald</h2>
+            <p>Välj en mapp eller ett dokument i trädet till vänster för att se information.</p>
+        </div>
+    
+    } @else {
+        <!-- Breadcrumbs -->
+        <nav class="breadcrumbs">
+            @for (ancestor of ancestors; track ancestor.id) {
+                <a [routerLink]="['/structures', ancestor.structureId, 'nodes', ancestor.id]">
+                    {{ ancestor.title }}
+                </a>
+                <span> / </span>
+            }
+            <span>{{ node.title }}</span>
+         </nav> 
+
+        <!-- Header -->
+         <header class="detail-header">
+            <h1>{{ node.referenceCode ? node.referenceCode + ' - ' : '' }}{{ node.title }}</h1>
+            <p class="node-type">{{ node.nodeType.name }}</p>
+            @if (!node.isPublished) {
+                <span class="tag draft">Ej publicerad</span>
+            }
+         </header>
+
+         <!-- Flikar --> 
+        <div class="tabs">
+            <button
+                class="tab"
+                [class.active]="activeTab === 'allmant'"
+                (click)="selectTab('allmant')">
+                Allmänt
+            </button>
+            <button
+                class="tab"
+                [class.active]="activeTab === 'detaljer'"
+                (click)="selectTab('detaljer')">
+                Detaljer
+            </button>
+        </div>
+
+        <!-- Innehåll -->
+        <div class="tab-content">
+            @if (activeTab === 'allmant') {
+                <div class="info-grid">
+                    <div class="info-row">
+                        <strong>Typ:</strong>
+                        <span>{{ node.nodeType.name }}</span>
+                    </div>
+                    @if (node.referenceCode) {
+                        <div class="info-row">
+                            <strong>Referenskod:</strong>
+                            <span>{{ node.referenceCode }}</span>
+                        </div>
+                    }
+                    @if (node.previousReferenceCode) {
+                        <div class="info-row">
+                            <strong>Tidigare referenskod:</strong>
+                            <span>{{ node.previousReferenceCode }}</span>
+                        </div>
+                    }
+                    <div class="info-row">
+                        <strong>Giltighet:</strong>
+                        <span>{{ getValidityText() }}</span>
+                    </div>
+                </div>
+
+                @if (node.description) {
+                    <div class="description-box">
+                        <strong>Beskrivning:</strong>
+                        <p>{{ node.description }}</p>
+                    </div>
+                }
+
+                @if (node.portalUrl) {
+                    <a class="portal-link" [href]="node.portalUrl" target="_blank" rel="noopener noreferrer">
+                        Öppna i MAU-arkiv
+                    </a>
+                }
+            }
+
+            @if (activeTab === 'detaljer') {
+                <div class="details-list">
+                    @if (node.values && node.values.length > 0) {
+                        @for (val of node.values; track val.id) {
+                            <div class="info-row">
+                                <strong>{{ val.definition.label }}:</strong>
+                                <span>{{ getValueText(val) }}</span>
+                            </div>
+                        }
+                    } @else {
+                        <p class="empty-text">Det finns inga detaljerade fält ifyllda för denna nod.</p>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
