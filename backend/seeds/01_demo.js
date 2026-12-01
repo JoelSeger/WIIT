@@ -39,10 +39,16 @@ exports.seed = async function (knex) {
   await knex('node_relations').del();
   await knex('relation_types').del();
   await knex('node_property_values').del();
+  await knex('structure_property_values').del();        // 013: values on structures
+  await knex('archive_creator_property_values').del();  // 013: values on arkivbildare
   await knex('node_activity_handlingstyp').del();   // NEW: checklist rows point at nodes (NO ACTION)
   await knex('node_activities').del();               // NEW: activities point at nodes
   await knex('property_options').del();
   await knex('node_type_properties').del();          // 013: which node types use which field
+  await knex('structure_type_properties').del();     // 013: which fields a structure type has
+  await knex('archive_creator_properties').del();    // 013: which fields an arkivbildare has
+  await knex('node_type_tabs').del();                // 013: points at node_types, set again in seed 03
+  // structure_type_tabs and archive_creator_tabs are not cleared: migration 013 creates them
   await knex('property_definitions').del();
   // property_tabs is not cleared: the tabs are created by migration 013
   await knex('archive_structures').del();
