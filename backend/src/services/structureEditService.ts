@@ -1,4 +1,4 @@
-import { Structure } from "../models/structure/structure";
+    import { Structure } from "../models/structure/structure";
 import { Node } from "../models/node/node";
 import { UnitOfWork } from "../config/db";
 
@@ -41,5 +41,10 @@ export class StructureEditService {
 
        return { parent: structure, children: nodes };
      })
-   }
+  }
+
+    async findSummeries(type: string | undefined, publicOnly: boolean): Promise<Array<Pick<Structure,
+        "id" | "code" | "name" | "structureType" | "isPublished" | "version">>> {
+        return this.uow.repos.structures.findSummaries(type, publicOnly);
+    }
 }

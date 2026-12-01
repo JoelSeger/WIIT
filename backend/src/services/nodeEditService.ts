@@ -63,8 +63,6 @@ export class NodeEditService {
 
         //Extract nodetype for changelog
         // --- 4. traceability -----------------------------------------------------------------
-        const nodeType = await repos.nodeTypes.findOne(node.id);
-        if (!nodeType) throw new NotFoundError(`NodeType with id: ${node.id} was not found`);
         await repos.changeLog.record({
             entityType: "node",
             entityId: node.id,
