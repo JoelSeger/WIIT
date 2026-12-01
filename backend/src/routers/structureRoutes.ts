@@ -17,9 +17,9 @@ export function createStructureRouter(db: Knex): Router {
     const controller = new StructureController(new StructureEditService(new UnitOfWork(db)));
 
   // Rework this to fit the current pattern
-  router.get("/", controller.findSummeries, requireRole("editor"));
+  router.get("/", controller.findSummeries);
 
-  router.put("/:id/publish", controller.flipPublished, requireRole("editor"));
+  router.put("/:id/publish", requireRole("editor"), controller.flipPublished);
 
   return router;
 }
