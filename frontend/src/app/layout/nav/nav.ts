@@ -1,5 +1,5 @@
 import { Component, inject, output, HostListener, ElementRef, DestroyRef, ChangeDetectorRef, OnInit } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { RouterLink, Router } from '@angular/router';
 import { LoginService } from '../../core/services/login.service';
 import { SearchService } from '../../services/search.service';
 import { SearchResult } from '../../models/search';
@@ -57,6 +57,7 @@ export class Nav implements OnInit {
   private searchService = inject(SearchService);
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
+  private router = inject(Router);
 
   ngOnInit(): void {
     // Handles search requests with debounce
@@ -96,7 +97,16 @@ export class Nav implements OnInit {
   }
 
   onSearchEnter(): void {
-    console.log('Enter pressed in nav!', this.searchText);
+    const query = this.searchText.trim();
+    if (query.length >= 3) {
+      this.searchSuggestions = [];
+      this.searchCompleted = false;
+      this.searchText = '';
+
+      this.router.navigate(['/search'], {
+        queryParams: { q: query, page: 1 }
+      });
+    }
   }
   
   selectSuggestion(result: SearchResult): void {
