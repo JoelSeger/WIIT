@@ -105,9 +105,9 @@ export class Menu implements OnInit {
     this.isResizing = false;
   }
 
-  onNodeSelected(node: FlatTreeNode) {
+  onNodeSelected(node: FlatTreeNode, structureId: number) {
     this.selectedNode.set(node);
 
-    this.router.navigate(['/structures', this.selectedStructureId(), 'nodes', node.id])
+    this.router.navigate(['/structures', structureId, 'nodes', node.id])
   }
 }
