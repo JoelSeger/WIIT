@@ -1,9 +1,8 @@
 import { Component, HostListener, ElementRef, ViewChild, inject, signal, OnInit } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { RouterLink, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { TreeView, FlatTreeNode } from '../tree-view/tree-view';
 
-/** Same fields as GET /api/structures returns (backend StructureRepository.findSummaries). */
 export interface StructureSummary {
   id: number;
   code: string;
@@ -22,6 +21,7 @@ export interface StructureSummary {
 export class Menu implements OnInit {
   @ViewChild('menuContainer') menuContainer!: ElementRef<HTMLElement>;
   private http = inject(HttpClient);
+  private router = inject(Router);
 
   isOpen = false;
   menuWidth = 350;
@@ -29,24 +29,28 @@ export class Menu implements OnInit {
   private startX = 0;
   private startWidth = 0;
 
-  // F4.3 – structures shown in the menu tree
   structures = signal<StructureSummary[]>([]);
-  selectedStructureId = signal<number | null>(null);
-  selectedNode = signal<FlatTreeNode | null>(null); // for the coming detail view
+  expandedStructures = signal<Set<number>>(new Set());
+  selectedNode = signal<FlatTreeNode | null>(null);
   isLoadingStructures = signal<boolean>(true);
   structureError = signal<boolean>(false);
 
   ngOnInit() {
     this.http.get<{ success: boolean; data: StructureSummary[] }>('/api/structures').subscribe({
       next: (res) => {
-        // The tree uses the public endpoint, which returns 404 for unpublished structures,
-        // so only published structures are offered here.
-        const published = (res.data ?? []).filter((s) => !!s.isPublished);
-        this.structures.set(published);
+        const published = res.data ?? [];
+        // Struktur först, sedan Förvaring
+        const sorted = [...published].sort((a, b) => {
+          const order: Record<string, number> = { klassificering: 1, forvaring: 2, arkivforteckning: 3 };
+          return (order[a.structureType] ?? 99) - (order[b.structureType] ?? 99);
+        });
 
-        // Show the classification structure (Struktur) first, otherwise the first one.
-        const klassificering = published.find((s) => s.structureType === 'klassificering');
-        this.selectedStructureId.set(klassificering?.id ?? published[0]?.id ?? null);
+        this.structures.set(sorted);
+
+        // Öppna alla huvudmappar från start (kommenterad bort medan ni diskuterar i gruppen)
+        this.expandedStructures.set(new Set(sorted.map((s) => s.id)));
+        // this.expandedStructures.set(new Set());
+
         this.isLoadingStructures.set(false);
       },
       error: (err) => {
@@ -57,19 +61,21 @@ export class Menu implements OnInit {
     });
   }
 
-  onStructureChange(event: Event) {
-    const id = Number((event.target as HTMLSelectElement).value);
-    this.selectedStructureId.set(id);
-    this.selectedNode.set(null);
-  }
-
-  structureTypeLabel(type: StructureSummary['structureType']): string {
+  getStructureLabel(type: string): string {
     switch (type) {
       case 'klassificering': return 'Struktur';
-      case 'arkivforteckning': return 'Arkivförteckning';
       case 'forvaring': return 'Förvaring';
+      case 'arkivforteckning': return 'Arkivförteckning';
       default: return type;
     }
+  }
+
+  toggleStructure(id: number, event: Event): void {
+    event.stopPropagation();
+    const next = new Set(this.expandedStructures());
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this.expandedStructures.set(next);
   }
 
   toggleMenu(): void {
@@ -98,8 +104,9 @@ export class Menu implements OnInit {
     this.isResizing = false;
   }
 
-  // Clicked node is kept here so the detail view can use it later.
-  onNodeSelected(node: FlatTreeNode) {
+  onNodeSelected(node: FlatTreeNode, structureId: number) {
     this.selectedNode.set(node);
+
+    this.router.navigate(['/structures', structureId, 'nodes', node.id])
   }
 }

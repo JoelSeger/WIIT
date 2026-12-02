@@ -1,30 +1,50 @@
-import { Knex } from "knex";
-import { Structure } from "../models/structure/structure";
+    import { Structure } from "../models/structure/structure";
 import { Node } from "../models/node/node";
-import { StructureRepository } from "../repos/structureRepository";
-import { NodeRepository } from "../repos/nodeRepository";
+import { UnitOfWork } from "../config/db";
 
 export class StructureEditService {
 
-  private readonly structure: StructureRepository;
-  private readonly node: NodeRepository;
+  constructor(private readonly uow: UnitOfWork) { }
 
-  constructor(private readonly knex: Knex) {
-    this.structure = new StructureRepository(knex);
-    this.node = new NodeRepository(knex);
-  }
-
-  async flipPublished(id: number): Promise<{
+  async flipPublished(id: number, userId: number): Promise<{
      parent: Structure,
      children: Node[]
    }> {
-     return await this.knex.transaction(async (trx) => {
+     return await this.uow.run(async (repos) => {
 
-       const structure = await this.structure.flipPublished(id);
+       const structure = await repos.structures.flipPublished(id);
+       const nodes = await repos.nodes.flipPublishedByStructure(structure.id, structure.isPublished)
+       //ADD CHANGELOG FOR ALL CHILDREN TOO!!
+       await repos.changeLog.record({
+         entityType: "structure",
+         entityId: structure.id,
+         structureId: structure.id,
+         action: structure.isPublished ? "publish" : "unpublish",
+         oldValue: JSON.stringify((!structure.isPublished!)),
+         newValue: JSON.stringify(structure.isPublished!),
+         comment: "Changed the published status",
+         changedBy: userId,
+       });
 
-       const nodes = await this.node.flipPublishedByStructure(structure.id, structure.isPublished)
+       for (const node of nodes) {
+           await repos.changeLog.record({
+               entityType: "node",
+               entityId: node.id,
+               structureId: node.structureId,
+               action: node.isPublished ? "publish" : "unpublish",
+               oldValue: JSON.stringify((!node.isPublished!)),
+               newValue: JSON.stringify(node.isPublished!),
+               comment: "Changed the published status",
+               changedBy: userId,
+           });
+       }
 
        return { parent: structure, children: nodes };
      })
-   }
+  }
+
+    async findSummeries(type: string | undefined, publicOnly: boolean): Promise<Array<Pick<Structure,
+        "id" | "code" | "name" | "structureType" | "isPublished" | "version">>> {
+        return this.uow.repos.structures.findSummaries(type, publicOnly);
+    }
 }

@@ -9,17 +9,13 @@ import type { PropertyTab } from "../models/property/propertyTab";
  * (node_type_properties), their choices (property_options) and the tabs (property_tabs).
  */
 export class PropertyDefinitionRepository extends CrudRepository<FieldDefinition> {
-  constructor(knex: Knex, trx?: Knex.Transaction) {
-    super(knex, "property_definitions", trx);
-  }
-
-  private get db(): Knex | Knex.Transaction {
-    return this.trx ?? this.knex;
+  constructor(knex: Knex) {
+    super(knex, "property_definitions");
   }
 
   async findByIds(ids: number[]): Promise<FieldDefinition[]> {
     if (ids.length === 0) return [];
-    return this.qb.whereIn("id", ids);
+    return this.qb().whereIn("id", ids);
   }
 
   /**
@@ -27,24 +23,24 @@ export class PropertyDefinitionRepository extends CrudRepository<FieldDefinition
    * for that node type: label_override if set, otherwise the field's own.
    */
   private placed(): Knex.QueryBuilder {
-    return this.db("property_definitions as d")
-      .join("node_type_properties as l", "l.property_definition_id", "d.id")
-      .select(
-        "d.id", "d.key",
-        this.db.raw("COALESCE(l.label_override, d.label) AS label"),
-        "d.data_type", "d.is_public", "d.ead_element", "d.help_text",
-        "d.is_active", "d.is_repeatable", "d.has_own_published",
-        "l.node_type_id", "l.tab_key", "l.group_key", "l.sort_order", "l.is_required",
-      );
+    return this.qb("property_definitions as d")
+        .join("node_type_properties as l", "l.property_definition_id", "d.id")
+        .select(
+            "d.id", "d.key",
+            this.knex.raw("COALESCE(l.label_override, d.label) AS label"),
+            "d.data_type", "d.is_public", "d.ead_element", "d.help_text",
+            "d.is_active", "d.is_repeatable", "d.has_own_published",
+            "l.node_type_id", "l.tab_key", "l.group_key", "l.sort_order", "l.is_required",
+        );
   }
 
   /** The active fields of one node type, in display order. */
   async findActiveByNodeType(nodeTypeId: number): Promise<PropertyDefinition[]> {
     return this.placed()
-      .where("l.node_type_id", nodeTypeId)
-      .where("d.is_active", true)
-      .orderBy("l.sort_order", "asc")
-      .orderBy("d.id", "asc");
+        .where("l.node_type_id", nodeTypeId)
+        .where("d.is_active", true)
+        .orderBy("l.sort_order", "asc")
+        .orderBy("d.id", "asc");
   }
 
   /**
@@ -54,26 +50,26 @@ export class PropertyDefinitionRepository extends CrudRepository<FieldDefinition
   async findPlacedByNodeTypes(nodeTypeIds: number[]): Promise<PropertyDefinition[]> {
     if (nodeTypeIds.length === 0) return [];
     return this.placed()
-      .whereIn("l.node_type_id", nodeTypeIds)
-      .orderBy("l.node_type_id", "asc")
-      .orderBy("l.sort_order", "asc")
-      .orderBy("d.id", "asc");
+        .whereIn("l.node_type_id", nodeTypeIds)
+        .orderBy("l.node_type_id", "asc")
+        .orderBy("l.sort_order", "asc")
+        .orderBy("d.id", "asc");
   }
 
   /** The active choices of the given enum fields. */
   async findActiveOptions(definitionIds: number[]): Promise<PropertyOption[]> {
     if (definitionIds.length === 0) return [];
-    return this.db("property_options")
-      .whereIn("propertyDefinitionId", definitionIds)
-      .where({ isActive: true })
-      .orderBy("sortOrder", "asc");
+    return this.qb("property_options")
+        .whereIn("propertyDefinitionId", definitionIds)
+        .where({ isActive: true })
+        .orderBy("sortOrder", "asc");
   }
 
   /** The tabs in display order (migration 013). Retired tabs are left out. */
   async findActiveTabs(): Promise<PropertyTab[]> {
-    return this.db("property_tabs")
-      .where({ isActive: true })
-      .orderBy("sortOrder", "asc")
-      .orderBy("key", "asc");
+    return this.qb("property_tabs")
+        .where({ isActive: true })
+        .orderBy("sortOrder", "asc")
+        .orderBy("key", "asc");
   }
 }

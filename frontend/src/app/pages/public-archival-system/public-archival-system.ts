@@ -1,9 +1,10 @@
-import { Component, inject, DestroyRef, ChangeDetectorRef } from '@angular/core';
+import { Component, inject, DestroyRef, ChangeDetectorRef, OnInit, OnDestroy } from '@angular/core'; // <-- Lagt till OnInit, OnDestroy
 import { SearchService } from '../../services/search.service';
 import { SearchResult } from '../../models/search';
 import { Subject, debounceTime, distinctUntilChanged, switchMap, of, catchError } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-
+import { LayoutService } from '../../services/layout.service';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-public-archival-system',
@@ -12,7 +13,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
   templateUrl: './public-archival-system.html',
   styleUrl: './public-archival-system.scss'
 })
-export class PublicArchivalSystem {
+export class PublicArchivalSystem implements OnInit, OnDestroy {
+
+  layoutService = inject(LayoutService);
 
   searchText: string = '';
   searchResults: SearchResult[] = [];
@@ -22,9 +25,13 @@ export class PublicArchivalSystem {
   private searchService = inject(SearchService);
   private destroyRef = inject(DestroyRef);
   private cdr = inject(ChangeDetectorRef);
+  private router = inject(Router);
 
   // Handles search requests with debounce
   ngOnInit(): void {
+    this.layoutService.showNavSearch.set(false);
+
+    // Handles search requests with debounce
     this.searchSubject.pipe(
       debounceTime(300),
       distinctUntilChanged(),
@@ -33,7 +40,7 @@ export class PublicArchivalSystem {
           return of(null);
         }
         // catchError keeps the search working after a failed request
-        return this.searchService.search(query).pipe(
+        return this.searchService.search(query, 10).pipe(
           catchError(error => {
             console.error('Search failed:', error);
             return of(null);
@@ -48,7 +55,10 @@ export class PublicArchivalSystem {
     });
   }
 
-  
+  ngOnDestroy(): void {
+    this.layoutService.showNavSearch.set(true);
+  }
+
   onSearch(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.searchText = input.value;
@@ -60,6 +70,17 @@ export class PublicArchivalSystem {
     }
 
     this.searchSubject.next(this.searchText.trim());
+  }
+
+  onSearchEnter(): void {
+    console.log('Enter pressed!', this.searchText);
+    const query = this.searchText.trim();
+
+    if (query.length >= 3){
+      this.router.navigate(['/search'], {
+        queryParams: { q: query,page: 1}
+      })
+    }
   }
 
   // Handles clicks on search results (navigation will be added later)

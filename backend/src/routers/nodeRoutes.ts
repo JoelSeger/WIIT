@@ -2,26 +2,22 @@ import { Router } from "express";
 import type { Knex } from "knex";
 import { NodeController } from "../controllers/nodeController";
 import { NodeTreeService } from "../services/nodeTreeService";
-import { NodeRepository } from "../repos/nodeRepository";
-import { NodeTypeRepository } from "../repos/nodeTypeRepository";
-import { PropertyDefinitionRepository } from "../repos/propertyDefinitionRepository";
-import { StructureRepository } from "../repos/structureRepository";
-import { requireRole } from "../middleware/auth";
+import { hasRole } from "../middleware/auth";
+import { UnitOfWork } from "../config/db";
 
 export function createNodeRouter(db: Knex): Router {
   const router = Router();
+  const controller = new NodeController(new NodeTreeService(new UnitOfWork(db)));
 
-  const service = new NodeTreeService(
-    new NodeRepository(db),
-    new NodeTypeRepository(db),
-    new PropertyDefinitionRepository(db),
-    new StructureRepository(db),
-  );
-  const controller = new NodeController(service);
+  const editorTree = controller.getTree(false);
+  const publicTree = controller.getTree(true);
 
-  // test URI only! NEEDS CHANGE!
-  router.get("/structures/:id/tree", requireRole("editor"), controller.getTree(false));
-  router.get("/public/structures/:id/tree", controller.getTree(true));
+  // One URL for everyone: an editor gets the whole tree, everyone else only what is published
+  router.get("/structures/:id/tree", (req, res) =>
+      (hasRole(req, "editor") ? editorTree : publicTree)(req, res));
+
+  // Old public URL, kept until the frontend has switched. Can then be removed.
+  router.get("/public/structures/:id/tree", publicTree);
 
   return router;
 }
