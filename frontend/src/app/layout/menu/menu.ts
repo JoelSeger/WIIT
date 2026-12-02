@@ -38,8 +38,7 @@ export class Menu implements OnInit {
   ngOnInit() {
     this.http.get<{ success: boolean; data: StructureSummary[] }>('/api/structures').subscribe({
       next: (res) => {
-        const published = (res.data ?? []).filter((s) => !!s.isPublished);
-
+        const published = res.data ?? [];
         // Struktur först, sedan Förvaring
         const sorted = [...published].sort((a, b) => {
           const order: Record<string, number> = { klassificering: 1, forvaring: 2, arkivforteckning: 3 };

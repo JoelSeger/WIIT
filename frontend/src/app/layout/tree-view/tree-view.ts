@@ -70,7 +70,7 @@ export class TreeView implements OnDestroy {
     this.selectedId.set(null);
 
     // The backend returns the tree array directly (no { success, data } wrapper)
-    this.request = this.http.get<TreeNode[]>(`/api/node/public/structures/${id}/tree`).subscribe({
+    this.request = this.http.get<TreeNode[]>(`/api/node/structures/${id}/tree`).subscribe({
       next: (tree) => {
         this.nodes.set(tree);
         this.expandedIds.set(new Set(tree.map((n) => n.id))); // roots open from start

@@ -18,8 +18,8 @@ import { LoadingSpinner } from '../../components/loading-spinner/loading-spinner
     } @else if (errorMessage()) {
       <div style="padding: 32px; color: #b30000;">{{ errorMessage() }}</div>
     } @else {
-      <app-detail-view 
-      [node]="selectedNode()" 
+      <app-detail-view
+      [node]="selectedNode()"
       [ancestors]="ancestors()">
       </app-detail-view>
     }
@@ -55,7 +55,7 @@ export class NodeDetailPage {
     this.selectedNode.set(null);
     this.ancestors.set([]);
 
-    this.http.get<TreeNode[]>(`/api/node/public/structures/${structureId}/tree`)
+    this.http.get<TreeNode[]>(`/api/node/structures/${structureId}/tree`)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (tree) => {
