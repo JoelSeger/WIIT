@@ -14,6 +14,7 @@ import {
   type PropertyValueInput,
 } from "../types/node.properties.types";
 import { NotFoundError, ValidationError } from "../services/errorService";
+import { UnitOfWork } from "../config/db";
 
 interface StoredValue {
   valueText: string | null;
@@ -26,31 +27,31 @@ const EMPTY: StoredValue = { valueText: null, valueNumber: null, valueDate: null
 
 /** The repositories this service uses. A test only has to fake these. */
 export type NodePropertyRepos = Pick<
-  Repositories,
-  "nodes" | "nodeTypes" | "structures" | "propertyDefinitions" | "nodeProperties"
+    Repositories,
+    "nodes" | "nodeTypes" | "structures" | "propertyDefinitions" | "nodeProperties"
 >;
 
 export class NodePropertyService {
-  constructor(
-    private readonly knex: Knex,
-    private readonly repos: NodePropertyRepos = createRepositories(knex),
-  ) {}
+  constructor(private readonly uow: UnitOfWork) {}
 
   // ---------------------------------------------------------------------------
   // Read: the form of one node = its fields (for its node type) + the current values
   // ---------------------------------------------------------------------------
 
   async getForm(nodeId: number): Promise<NodeForm> {
-    const node = await this.repos.nodes().findById(nodeId);
+    return this.buildForm(this.uow.repos, nodeId);
+  }
+
+  async buildForm(repos: NodePropertyRepos, nodeId: number): Promise<NodeForm> {
+    const node = await repos.nodes.findById(nodeId);
     if (!node) throw new NotFoundError(`Node ${nodeId} was not found`);
 
-    const nodeType = await this.repos.nodeTypes().findOne(node.nodeTypeId);
-    const structure = await this.repos.structures().findById(node.structureId);
-    const defRepo = this.repos.propertyDefinitions();
-    const defs = await defRepo.findActiveByNodeType(node.nodeTypeId);
-    const options = await defRepo.findActiveOptions(defs.filter((d) => d.dataType === "enum").map((d) => d.id));
-    const stored = await this.repos.nodeProperties().findByNodeId(nodeId);
-    const allTabs = await defRepo.findActiveTabs();
+    const nodeType = await repos.nodeTypes.findOne(node.nodeTypeId);
+    const structure = await repos.structures.findById(node.structureId);
+    const defs = await repos.propertyDefinitions.findActiveByNodeType(node.nodeTypeId);
+    const options = await repos.propertyDefinitions.findActiveOptions(defs.filter((d) => d.dataType === "enum").map((d) => d.id));
+    const stored = await repos.nodeProperties.findByNodeId(nodeId);
+    const allTabs = await repos.propertyDefinitions.findActiveTabs();
 
     const byTab = new Map<string, FormField[]>();
     for (const def of defs) {
@@ -67,8 +68,8 @@ export class NodePropertyService {
         helpText: def.helpText,
         options: options.filter((o) => o.propertyDefinitionId === def.id).map((o) => o.value),
         values: stored
-          .filter((v) => v.propertyDefinitionId === def.id)
-          .map((v) => this.toFormValue(def, v)),
+            .filter((v) => v.propertyDefinitionId === def.id)
+            .map((v) => this.toFormValue(def, v)),
       };
       byTab.set(tabKey, [...(byTab.get(tabKey) ?? []), field]);
     }
@@ -108,31 +109,31 @@ export class NodePropertyService {
    * what an edit changed (change_log). Call inside the transaction that does the edit.
    */
   async snapshotValues(
-    trx: Knex.Transaction,
-    node: Pick<Node, "id" | "nodeTypeId">,
-    keys: string[],
+      repos: NodePropertyRepos,
+      node: Pick<Node, "id" | "nodeTypeId">,
+      keys: string[],
   ): Promise<Record<string, FormFieldValue[]>> {
     const result: Record<string, FormFieldValue[]> = {};
     if (keys.length === 0) return result;
 
-    const defs = (await this.repos.propertyDefinitions(trx).findActiveByNodeType(node.nodeTypeId))
-      .filter((d) => keys.includes(d.key));
-    const stored = await this.repos.nodeProperties(trx).findByNodeId(node.id);
+    const defs = (await repos.propertyDefinitions.findActiveByNodeType(node.nodeTypeId))
+        .filter((d) => keys.includes(d.key));
+    const stored = await repos.nodeProperties.findByNodeId(node.id);
 
     for (const def of defs) {
       result[def.key] = stored
-        .filter((v) => v.propertyDefinitionId === def.id)
-        .map((v) => this.toFormValue(def, v));
+          .filter((v) => v.propertyDefinitionId === def.id)
+          .map((v) => this.toFormValue(def, v));
     }
     return result;
   }
 
   /** Saves some fields of an existing node (e.g. everything on one tab). */
   async saveValues(nodeId: number, inputs: PropertyValueInput[], userId?: number | null): Promise<NodeForm> {
-    await this.knex.transaction(async (trx) => {
-      const node = await this.repos.nodes(trx).findById(nodeId);
+    await this.uow.run(async (repos) => {
+      const node = await repos.nodes.findById(nodeId);
       if (!node) throw new NotFoundError(`Node ${nodeId} was not found`);
-      await this.saveValuesInTransaction(trx, node, inputs, userId, false);
+      await this.saveValuesInTransaction(repos, node, inputs, userId, false);
     });
     return this.getForm(nodeId);
   }
@@ -145,14 +146,14 @@ export class NodePropertyService {
    * requireAll = false (editing): only the fields sent are checked.
    */
   async saveValuesInTransaction(
-    trx: Knex.Transaction,
-    node: Pick<Node, "id" | "nodeTypeId">,
-    inputs: PropertyValueInput[] | undefined,
-    userId: number | null | undefined,
-    requireAll: boolean,
+      repos: NodePropertyRepos,
+      node: Pick<Node, "id" | "nodeTypeId">,
+      inputs: PropertyValueInput[] | undefined,
+      userId: number | null | undefined,
+      requireAll: boolean,
   ): Promise<void> {
     const list = inputs ?? [];
-    const defRepo = this.repos.propertyDefinitions(trx);
+    const defRepo = repos.propertyDefinitions;
     const defs = await defRepo.findActiveByNodeType(node.nodeTypeId);
     if (list.length === 0 && !(requireAll && defs.some((d) => d.isRequired))) return;
 
@@ -188,9 +189,9 @@ export class NodePropertyService {
         }
         if (seenRows.has(rowIndex)) {
           throw new ValidationError(
-            def.isRepeatable
-              ? `Field '${key}': row ${rowIndex} was sent twice`
-              : `Field '${key}' can only have one value`,
+              def.isRepeatable
+                  ? `Field '${key}': row ${rowIndex} was sent twice`
+                  : `Field '${key}' can only have one value`,
           );
         }
         seenRows.add(rowIndex);
@@ -226,7 +227,7 @@ export class NodePropertyService {
 
     // 3. replace the stored values of exactly the fields that were sent
     const ids = [...byKey.keys()].map((k) => defsByKey.get(k)!.id);
-    await this.repos.nodeProperties(trx).replaceValues(node.id, ids, rows);
+    await repos.nodeProperties.replaceValues(node.id, ids, rows);
   }
 
   // ---------------------------------------------------------------------------
@@ -264,8 +265,8 @@ export class NodePropertyService {
    * What "Eget" means is not known yet, so it is stored as given and nothing depends on it.
    */
   private checkOwnPublished(
-    def: PropertyDefinition,
-    input: PropertyValueInput,
+      def: PropertyDefinition,
+      input: PropertyValueInput,
   ): { isOwn: boolean | null; publishedText: string | null } {
     const hasOwn = input.isOwn !== null && input.isOwn !== undefined;
     const published = typeof input.publishedText === "string" ? input.publishedText.trim() : "";
