@@ -47,9 +47,8 @@ export class Menu implements OnInit {
 
         this.structures.set(sorted);
 
-        // Öppna alla huvudmappar från start (kommenterad bort medan ni diskuterar i gruppen)
         this.expandedStructures.set(new Set(sorted.map((s) => s.id)));
-        // this.expandedStructures.set(new Set());
+        this.expandedStructures.set(new Set());
 
         this.isLoadingStructures.set(false);
       },
