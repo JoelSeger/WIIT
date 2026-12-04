@@ -1,4 +1,4 @@
-import { Structure } from "../models/structure/structure";
+    import { Structure } from "../models/structure/structure";
 import { Node } from "../models/node/node";
 import { UnitOfWork } from "../config/db";
 import type {
@@ -56,7 +56,7 @@ export class StructureEditService {
                 await repos.changeLog.record({
                     entityType: "node",
                     entityId: node.id,
-                    structureId: node.id,
+                    structureId: node.structureId,
                     action: node.isPublished ? "publish" : "unpublish",
                     oldValue: JSON.stringify((!node.isPublished!)),
                     newValue: JSON.stringify(node.isPublished!),
@@ -68,6 +68,12 @@ export class StructureEditService {
             return { parent: structure, children: nodes };
         })
     }
+
+    async findSummeries(type: string | undefined, publicOnly: boolean): Promise<Array<Pick<Structure,
+        "id" | "code" | "name" | "structureType" | "isPublished" | "version">>> {
+        return this.uow.repos.structures.findSummaries(type, publicOnly);
+    }
+
     /**
      * GET /api/structures: id, code, name, type … of the structures, by name.
      * publicOnly = only the published ones (what everyone but an editor may see).

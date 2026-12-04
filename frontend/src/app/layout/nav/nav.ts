@@ -1,10 +1,11 @@
-import { Component, inject, output, HostListener, ElementRef, DestroyRef, ChangeDetectorRef } from '@angular/core';
+import { Component, inject, output, HostListener, ElementRef, DestroyRef, ChangeDetectorRef, OnInit } from '@angular/core';
 import { RouterLink, Router } from '@angular/router';
 import { LoginService } from '../../core/services/login.service';
 import { SearchService } from '../../services/search.service';
 import { SearchResult } from '../../models/search';
 import { Subject, debounceTime, distinctUntilChanged, switchMap, of, catchError } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LayoutService } from '../../services/layout.service';
 
 @Component({
   imports: [RouterLink],
@@ -13,9 +14,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
   styleUrl: './nav.scss',
   templateUrl: './nav.html',
 })
-export class Nav {
+export class Nav implements OnInit {
 
   loginService = inject(LoginService);
+  layoutService = inject(LayoutService);  
+  
   constructor(private elementRef: ElementRef) {}
   
   menuIconUrl: string = '/menu.png';
@@ -46,7 +49,6 @@ export class Nav {
     console.log('Logout button clicked');
   }
 
-
   searchText = '';
   searchSuggestions: SearchResult[] = [];
   searchCompleted: boolean = false;
@@ -57,8 +59,8 @@ export class Nav {
   private cdr = inject(ChangeDetectorRef);
   private router = inject(Router);
 
-  // Handles search requests with debounce
   ngOnInit(): void {
+    // Handles search requests with debounce
     this.searchSubject.pipe(
       debounceTime(300),
       distinctUntilChanged(),
@@ -67,7 +69,7 @@ export class Nav {
           return of(null);
         }
 
-        return this.searchService.search(query).pipe(
+        return this.searchService.search(query, 10).pipe(
           catchError(error => {
             console.error('Search failed:', error);
             return of(null);
@@ -94,11 +96,8 @@ export class Nav {
     this.searchSubject.next(this.searchText.trim());
   }
 
-
-  // Navigates to the search results page when Enter is pressed
   onSearchEnter(): void {
     const query = this.searchText.trim();
-
     if (query.length >= 3) {
       this.searchSuggestions = [];
       this.searchCompleted = false;
@@ -109,8 +108,7 @@ export class Nav {
       });
     }
   }
-
-
+  
   selectSuggestion(result: SearchResult): void {
     console.log('Selected search result:', result);
     this.searchText = result.title;
@@ -118,11 +116,11 @@ export class Nav {
   }
 
   @HostListener('document:click', ['$event'])
-onDocumentClick(event: MouseEvent): void {
-  const searchElement = this.elementRef.nativeElement.querySelector('.nav-search');
+  onDocumentClick(event: MouseEvent): void {
+    const searchElement = this.elementRef.nativeElement.querySelector('.nav-search');
 
-  if (searchElement && !searchElement.contains(event.target as Node)) {
-    this.searchSuggestions = [];
+    if (searchElement && !searchElement.contains(event.target as Node)) {
+      this.searchSuggestions = [];
+    }
   }
-}
 }
