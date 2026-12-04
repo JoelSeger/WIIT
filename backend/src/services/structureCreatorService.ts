@@ -5,20 +5,24 @@ import type { Structure } from "../models/structure/structure";
 import type {
   CreateStructureRequest,
 } from "../types/structureCreation.types";
+import type { StructureExtras, StructureExtrasPatch } from "../models/structure/structureTabData";
 import { ConflictError, NotFoundError, ValidationError } from "./errorService";
+import { assertValidPreviousVersion, validateFieldInputs } from "./structureTabDataRules";
 import { UnitOfWork } from "../config/db";
 
 export interface CreateStructureResult {
   archiveCreator?: ArchiveCreator;
   archive: Archive;
   structure: Structure;
+  /** Under arbete, Listas i navigatorn and Beskrivningsfält of the new structure. */
+  extras: StructureExtras;
 }
 
 export class StructureCreationService {
   constructor(private readonly uow: UnitOfWork) {}
 
   async create(
-    request: CreateStructureRequest,
+      request: CreateStructureRequest,
   ): Promise<CreateStructureResult> {
     const code = request.structure.code?.trim();
     const name = request.structure.name?.trim();
@@ -41,7 +45,7 @@ export class StructureCreationService {
         }
 
         const existingArchive =
-          await repos.archives.findById(request.archiveId);
+            await repos.archives.findById(request.archiveId);
 
         if (!existingArchive) {
           throw new NotFoundError("Archive not found.");
@@ -62,9 +66,9 @@ export class StructureCreationService {
           }
 
           const existingCreator =
-            await repos.archiveCreators.findById(
-              request.archiveCreatorId,
-            );
+              await repos.archiveCreators.findById(
+                  request.archiveCreatorId,
+              );
 
           if (!existingCreator) {
             throw new NotFoundError("Archive creator not found.");
@@ -83,11 +87,11 @@ export class StructureCreationService {
             creatorType: "corporate",
             name: request.newArchiveCreator.name,
             startYear:
-              request.newArchiveCreator.startYear ?? null,
+                request.newArchiveCreator.startYear ?? null,
             endYear:
-              request.newArchiveCreator.endYear ?? null,
+                request.newArchiveCreator.endYear ?? null,
             description:
-              request.newArchiveCreator.description ?? null,
+                request.newArchiveCreator.description ?? null,
             externalId: null,
             isPublished: false,
             createdAt: now,
@@ -105,7 +109,7 @@ export class StructureCreationService {
         archive = await repos.archives.create({
           archiveCreatorId: creatorId,
           referenceCode:
-            request.newArchive.referenceCode ?? null,
+              request.newArchive.referenceCode ?? null,
           name: request.newArchive.name,
           startYear: null,
           endYear: null,
@@ -118,6 +122,15 @@ export class StructureCreationService {
           updatedBy: request.createdBy,
         });
       }
+
+      // The Allmänt / Beskrivning tabs: checked before anything about the structure is written.
+      const previousStructureId = request.structure.previousStructureId ?? null;
+      if (previousStructureId !== null) {
+        await assertValidPreviousVersion(repos.structures, null, "klassificering", previousStructureId);
+      }
+      const fieldValues = request.structure.fields && request.structure.fields.length > 0
+          ? validateFieldInputs(await repos.structureExtras.findDefinitions("klassificering"), request.structure.fields)
+          : [];
 
       // Create structure
       const now = new Date();
@@ -135,7 +148,7 @@ export class StructureCreationService {
         languageCode: request.structure.languageCode ?? "swe",
         license: request.structure.license ?? null,
         version: request.structure.version ?? null,
-        previousStructureId: null,
+        previousStructureId,
         externalId: request.structure.externalId ?? null,
         createdAt: now,
         createdBy: request.createdBy,
@@ -152,11 +165,23 @@ export class StructureCreationService {
         createdBy: request.createdBy,
       });
 
+      // Under arbete, Listas i navigatorn and Beskrivningsfält. Last in the transaction because
+      // the in-memory store cannot be rolled back (see structureExtrasRepository.ts).
+      const extrasPatch: StructureExtrasPatch = {};
+      if (request.structure.isUnderWork !== undefined) extrasPatch.isUnderWork = request.structure.isUnderWork;
+      if (request.structure.isListedInNavigator !== undefined) {
+        extrasPatch.isListedInNavigator = request.structure.isListedInNavigator;
+      }
+      if (fieldValues.length > 0) extrasPatch.fields = fieldValues;
+      if (Object.keys(extrasPatch).length > 0) {
+        await repos.structureExtras.save(structure.id, extrasPatch, request.createdBy);
+      }
 
       return {
         archiveCreator: createdCreator,
         archive,
         structure,
+        extras: await repos.structureExtras.find(structure.id),
       };
     });
   }
