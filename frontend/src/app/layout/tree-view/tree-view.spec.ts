@@ -32,7 +32,7 @@ describe('TreeView', () => {
     http = TestBed.inject(HttpTestingController);
     fixture.componentRef.setInput('structureId', 7);
     fixture.detectChanges();
-    http.expectOne('/api/node/structures/7/tree').flush(tree);
+    http.expectOne('/api/tree/structures/7').flush(tree);
   });
 
   afterEach(() => http.verify());

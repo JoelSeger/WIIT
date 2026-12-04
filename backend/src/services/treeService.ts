@@ -3,7 +3,7 @@ import type { NodeValue, TreeNode } from "../models/node/treeNode";
 import type { NodePropertyValues } from "../models/node/nodePropertyValues";
 import { UnitOfWork } from "../config/db";
 
-export class NodeTreeService {
+export class TreeService {
   constructor(private readonly uow: UnitOfWork) {}
 
   /**

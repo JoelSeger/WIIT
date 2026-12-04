@@ -1,9 +1,9 @@
 import { Request, Response } from "express";
 import { BaseController } from "./baseController";
-import { NodeTreeService } from "../services/nodeTreeService";
+import { TreeService } from "../services/treeService";
 
-export class NodeController extends BaseController {
-  constructor(private readonly nodeService: NodeTreeService) {
+export class TreeController extends BaseController {
+  constructor(private readonly nodeService: TreeService) {
     super();
   }
 
