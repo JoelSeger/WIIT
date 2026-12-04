@@ -19,7 +19,10 @@
  *              activities  node_activities (011)         (Aktiviteter)
  *              children    a list of the child nodes     (Handlingstyper)
  *              diagram     –                             (Diagram)
+ *              structures  the structures of an arkivbildare (Klassificeringsstrukturer, 014)
  *            A tab an admin adds is always 'fields' (checked by the API, not here).
+ *            'structures' is allowed already here, so 014 can add its tabs without dropping
+ *            and recreating ck_property_tabs_kind.
  *
  * 2. 'integer' as data_type. Stored in value_number like 'number'; the API checks it is
  *    a whole number.
@@ -48,24 +51,8 @@
  * 7. property_definitions loses node_type_id, sort_order, is_required, tab_key, group_key.
  *    key becomes unique: one field = one key.
  *
- * 8–11. Tabs and fields on node types, structures and archive creators (F3.7.1, F3.7.2).
- *    Kunden said on 2026-11-24 that a Process shall show Allmänt, Handlingsslag, Handlingstyper
- *    and maybe Aktiviteter, but not Referenser or Diagram, and that structures and archive
- *    creators (arkivbildare) shall also have tabs. The same three building blocks everywhere:
- *      field      property_definitions
- *      tab        property_tabs (one more kind: structures)
- *      placement  node_type_properties (3) + structure_type_properties, archive_creator_properties
- *    New tables:
- *      node_type_tabs, structure_type_tabs, archive_creator_tabs   which tabs, in which order
- *      structure_type_properties, archive_creator_properties       which fields
- *      structure_property_values, archive_creator_property_values  the values, deleted with
- *                                                                  their owner (ON DELETE CASCADE)
- *    One table per owner, not one shared "owner_type + owner_id" table: every row then has a
- *    real foreign key, and deleting a structure deletes its values in the database (kunden want
- *    deleted things really gone, 2026-11-25).
- *    A node type WITHOUT rows in node_type_tabs shows the tabs that have fields, so node types
- *    the EAD import creates work without an extra step. Fields on a tab the owner does not show
- *    are hidden, not deleted (Process has Referens fields from seed 02).
+ * Continued in 014 (tabs and fields per owner: node type, structure type, arkivbildare)
+ * and 015 (Under arbete, Listas i navigatorn and the Beskrivning fields of a structure).
  *
  */
 
@@ -82,27 +69,6 @@ const TABS = [
 // structures  a list of the structures of an arkivbildare (Klassificeringsstrukturer)
 const TAB_KINDS = ['fields', 'activities', 'children', 'diagram', 'structures'];
 const DEFAULT_TAB = 'allmant';
-
-// Tabs for structures and arkivbildare (8). Kept apart from TABS: down (7) only knows the 011 tabs.
-const OWNER_TABS = [
-  { key: 'strukturenheter',           label: 'Strukturenheter',           kind: 'children',   sort_order: 8 },
-  { key: 'ingaende_arkivbildare',     label: 'Ingående arkivbildare',     kind: 'children',   sort_order: 9 },
-  { key: 'klassificeringsstrukturer', label: 'Klassificeringsstrukturer', kind: 'structures', sort_order: 10 },
-];
-
-// Tabs per owner (11), as in Klara (screenshots 2026-12-01), without the tabs kunden did not ask
-// for. Klara also has Historik, Leveranser, Integrationer and Beteckningsserier on an
-// arkivbildare: not added until kunden say they need them. Neither is Ingående arkiv: the
-// archives table only groups structures under an arkivbildare and is not shown to users.
-const PROCESS_TABS = ['allmant', 'handlingsslag', 'handlingstyper', 'aktiviteter'];
-const STRUCTURE_TYPE_TABS = {
-  klassificering:   ['allmant', 'beskrivning', 'strukturenheter', 'referenser'],
-  arkivforteckning: ['allmant', 'beskrivning', 'strukturenheter'],
-  forvaring:        ['allmant', 'beskrivning', 'strukturenheter'],
-};
-const ARCHIVE_CREATOR_TABS = ['allmant', 'beskrivning', 'ingaende_arkivbildare',
-  'klassificeringsstrukturer', 'referenser'];
-const ordered = (keys) => keys.map((tab_key, i) => ({ tab_key, sort_order: (i + 1) * 10 }));
 
 const DATA_TYPES_012 = ['text', 'longtext', 'number', 'date', 'boolean', 'url', 'enum'];
 const DATA_TYPES_013 = [...DATA_TYPES_012, 'integer'];
@@ -235,124 +201,6 @@ async function linkFieldsWithValues(knex) {
 }
 
 
-/** The placement columns (9), the same as node_type_properties (3). */
-function placementColumns(t) {
-  t.integer('property_definition_id').notNullable()
-      .references('id').inTable('property_definitions').onDelete('NO ACTION');
-  t.string('tab_key', 30).notNullable().defaultTo('allmant')
-      .references('key').inTable('property_tabs').onDelete('NO ACTION');
-  t.string('group_key', 50);                                 // same group_key = columns of one table
-  t.integer('sort_order').notNullable().defaultTo(0);
-  t.boolean('is_required').notNullable().defaultTo(false);
-  t.string('label_override', 255);                           // NULL = the field's own label
-}
-
-/** The value columns (10), the same as node_property_values after 008 and 011. */
-function valueColumns(t, knex) {
-  t.integer('property_definition_id').notNullable()
-      .references('id').inTable('property_definitions').onDelete('NO ACTION');
-  t.text('value_text');                                      // text, longtext, url, enum
-  t.decimal('value_number', 18, 4);                          // number, integer
-  t.date('value_date');
-  t.boolean('value_boolean');
-  t.integer('value_order').notNullable().defaultTo(0);       // row in a repeatable field / table
-  t.boolean('is_own');                                       // Eget (011)
-  t.text('published_text');                                  // Publicerad (011)
-  t.datetime('updated_at').notNullable().defaultTo(knex.fn.now());
-  t.integer('updated_by').references('id').inTable('users').onDelete('NO ACTION');
-}
-
-/** 8–11. Tables for tabs and fields per owner. In its own function so it can be read on its own. */
-async function createOwnerTables(knex) {
-  // 8. Which tabs an owner shows
-  await knex.schema.createTable('node_type_tabs', (t) => {
-    t.integer('node_type_id').notNullable()
-        .references('id').inTable('node_types').onDelete('NO ACTION');
-    t.string('tab_key', 30).notNullable()
-        .references('key').inTable('property_tabs').onDelete('NO ACTION');
-    t.integer('sort_order').notNullable().defaultTo(0);
-    t.primary(['node_type_id', 'tab_key'], 'pk_node_type_tabs');
-    t.index(['tab_key'], 'ix_node_type_tabs_tab');
-  });
-
-  await knex.schema.createTable('structure_type_tabs', (t) => {
-    t.string('structure_type', 20).notNullable()
-        .references('code').inTable('structure_types').onDelete('NO ACTION');
-    t.string('tab_key', 30).notNullable()
-        .references('key').inTable('property_tabs').onDelete('NO ACTION');
-    t.integer('sort_order').notNullable().defaultTo(0);
-    t.primary(['structure_type', 'tab_key'], 'pk_structure_type_tabs');
-  });
-
-  await knex.schema.createTable('archive_creator_tabs', (t) => {
-    t.string('tab_key', 30).notNullable()
-        .references('key').inTable('property_tabs').onDelete('NO ACTION');
-    t.integer('sort_order').notNullable().defaultTo(0);
-    t.primary(['tab_key'], 'pk_archive_creator_tabs');
-  });
-
-  // 9. Which fields a structure type / the arkivbildare have
-  await knex.schema.createTable('structure_type_properties', (t) => {
-    t.string('structure_type', 20).notNullable()
-        .references('code').inTable('structure_types').onDelete('NO ACTION');
-    placementColumns(t);
-    t.primary(['structure_type', 'property_definition_id'], 'pk_structure_type_properties');
-    t.index(['property_definition_id'], 'ix_structure_type_properties_definition');
-  });
-
-  await knex.schema.createTable('archive_creator_properties', (t) => {
-    placementColumns(t);
-    t.primary(['property_definition_id'], 'pk_archive_creator_properties');
-  });
-
-  // 10. The values
-  await knex.schema.createTable('structure_property_values', (t) => {
-    t.increments('id').primary();
-    t.integer('structure_id').notNullable()
-        .references('id').inTable('structures').onDelete('CASCADE');
-    valueColumns(t, knex);
-    t.unique(['structure_id', 'property_definition_id', 'value_order'],
-        { indexName: 'uq_structure_property_values', useConstraint: true });
-    t.index(['property_definition_id'], 'ix_structure_property_values_definition');
-  });
-
-  await knex.schema.createTable('archive_creator_property_values', (t) => {
-    t.increments('id').primary();
-    t.integer('archive_creator_id').notNullable()
-        .references('id').inTable('archive_creators').onDelete('CASCADE');
-    valueColumns(t, knex);
-    t.unique(['archive_creator_id', 'property_definition_id', 'value_order'],
-        { indexName: 'uq_archive_creator_property_values', useConstraint: true });
-    t.index(['property_definition_id'], 'ix_archive_creator_property_values_definition');
-  });
-
-  // 11. Data: the tab lists kunden asked for (seed 03 sets the same after `npm run seed`)
-  const processTypes = await knex('node_types').where({ code: 'process' }).select('id');
-  for (const { id } of processTypes) {
-    await knex('node_type_tabs').insert(ordered(PROCESS_TABS).map((r) => ({ node_type_id: id, ...r })));
-  }
-
-  const types = new Set((await knex('structure_types').select('code')).map((r) => r.code));
-  for (const [code, tabs] of Object.entries(STRUCTURE_TYPE_TABS)) {
-    if (!types.has(code)) continue;
-    await knex('structure_type_tabs').insert(ordered(tabs).map((r) => ({ structure_type: code, ...r })));
-  }
-
-  await knex('archive_creator_tabs').insert(ordered(ARCHIVE_CREATOR_TABS));
-}
-
-/** Down of 8–11, in reverse order: the values point at the other tables. */
-async function dropOwnerTables(knex) {
-  await knex.schema.dropTableIfExists('archive_creator_property_values');
-  await knex.schema.dropTableIfExists('structure_property_values');
-  await knex.schema.dropTableIfExists('archive_creator_properties');
-  await knex.schema.dropTableIfExists('structure_type_properties');
-  await knex.schema.dropTableIfExists('archive_creator_tabs');
-  await knex.schema.dropTableIfExists('structure_type_tabs');
-  await knex.schema.dropTableIfExists('node_type_tabs');
-}
-
-
 exports.up = async function (knex) {
 
   // 1. property_tabs
@@ -364,7 +212,7 @@ exports.up = async function (knex) {
     t.boolean('is_active').notNullable().defaultTo(true);             // retired, never deleted
     t.check(`?? IN (${list(TAB_KINDS)})`, ['kind'], 'ck_property_tabs_kind');
   });
-  await knex('property_tabs').insert([...TABS, ...OWNER_TABS].map((tab) => ({ ...tab, is_active: true })));
+  await knex('property_tabs').insert(TABS.map((tab) => ({ ...tab, is_active: true })));
 
   // 2. 'integer' as data type
   await knex.raw('ALTER TABLE property_definitions DROP CONSTRAINT ck_property_definitions_data_type');
@@ -418,15 +266,10 @@ exports.up = async function (knex) {
   await knex.schema.alterTable('property_definitions', (t) => {
     t.unique(['key'], { indexName: 'uq_property_definitions_key', useConstraint: true });
   });
-
-  // 8–11. Tabs and fields on node types, structures and arkivbildare
-  await createOwnerTables(knex);
 };
 
 
 exports.down = async function (knex) {
-  // 8–11 – first, because the new tables point at property_definitions and property_tabs
-  await dropOwnerTables(knex);
 
   // 7 – back to one node type per field. node_type_id is nullable until every field has one.
   await knex.raw('ALTER TABLE property_definitions DROP CONSTRAINT uq_property_definitions_key');
@@ -525,8 +368,3 @@ exports.down = async function (knex) {
 
 // For test/migration013.test.ts only (the DDL above is SQL Server only, the data steps are not)
 exports._dataSteps = { copyLinks, mergeSameKeys, linkFieldsWithValues, TABS };
-
-// For seed 03 (the tab lists are written in one place) and for checking 8–11 on their own
-exports._ownerTabs = {
-  createOwnerTables, dropOwnerTables, OWNER_TABS, PROCESS_TABS, STRUCTURE_TYPE_TABS, ARCHIVE_CREATOR_TABS,
-};
