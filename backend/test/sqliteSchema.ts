@@ -1,6 +1,6 @@
 /**
  * The WIIT tables in SQLite, for tests that run without SQL Server.
- * Same columns as the MSSQL migrations 001–011, without MSSQL-only details
+ * Same columns as the MSSQL migrations 001–012, without MSSQL-only details
  * (filtered unique indexes, CHECK constraints, foreign keys).
  * Add a column here when a migration adds one.
  */
@@ -40,6 +40,7 @@ export async function createTables(knex: Knex): Promise<void> {
     t.increments('id'); t.string('code'); t.string('name'); t.string('structure_type');
     t.string('ead_level'); t.string('ead_otherlevel'); t.string('ead_unit_description');   // 010
     t.boolean('is_active').defaultTo(true);
+    t.boolean('can_be_root').notNullable().defaultTo(false); t.boolean('has_activities').notNullable().defaultTo(false);   // 012
   });
   await knex.schema.createTable('node_type_rules', (t) => { t.integer('parent_type_id'); t.integer('child_type_id'); });
   await knex.schema.createTable('nodes', (t) => {
