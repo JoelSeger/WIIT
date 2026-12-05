@@ -8,6 +8,10 @@ export interface Structure {
   validFrom: Date | null;
   validTo: Date | null;
   isPublished: boolean;
+  // Migration 013 (12). Always set when read from the database; optional so that code and
+  // tests that build a Structure without them still compile. The database defaults apply.
+  isUnderWork?: boolean;          // "Under arbete"
+  isListedInNavigator?: boolean;  // "Listas i navigatorn"
   agencyCode: string | null;
   agencyName: string | null;
   languageCode: string;
