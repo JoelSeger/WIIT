@@ -22,7 +22,7 @@ export function createStructureRouter(db: Knex): Router {
   //FIX IN FRONTEND
 
   // Rework this to fit the current pattern
-  router.get("/summeries", controller.findSummeries);
+  router.get("/summaries", controller.findSummaries);
 
   router.put("/:id/publish", requireRole("editor"), controller.flipPublished);
 

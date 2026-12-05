@@ -19,11 +19,11 @@ export class StructureController extends BaseController {
         }
     }
 
-    findSummeries = async (req: Request, res: Response): Promise<void> => {
+    findSummaries = async (req: Request, res: Response): Promise<void> => {
         try {
             const type = typeof req.query.type === "string" ? req.query.type : undefined;
             const publicOnly = !hasRole(req, "editor");
-            const data = await this.service.findSummeries(type, publicOnly)
+            const data = await this.service.findSummaries(type, publicOnly)
             this.success(res, data)
         } catch (err: any) {
             this.handleError(res, err);

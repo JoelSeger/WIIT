@@ -3,7 +3,7 @@ import { BaseController } from "./baseController";
 import { TreeService } from "../services/treeService";
 
 export class TreeController extends BaseController {
-  constructor(private readonly nodeService: TreeService) {
+  constructor(private readonly treeService: TreeService) {
     super();
   }
 
@@ -15,7 +15,7 @@ export class TreeController extends BaseController {
     }
 
     try {
-      const tree = await this.nodeService.getTree(structureId, publicOnly);
+      const tree = await this.treeService.getTree(structureId, publicOnly);
       if (tree === null) {
         this.error(res, "Structure not found", 404);
         return;
