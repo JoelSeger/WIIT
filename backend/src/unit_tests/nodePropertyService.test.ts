@@ -1,4 +1,4 @@
-import type { Knex } from "knex";
+import type { UnitOfWork } from "../config/db";
 import type { Node } from "../models/node/node";
 import type { NodeType } from "../models/node/nodeType";
 import type { PropertyDefinition } from "../models/property/propertyDefinition";
@@ -105,19 +105,15 @@ describe("NodePropertyService", () => {
   let structures: { findById: jest.Mock };
   let propertyDefinitions: { findActiveByNodeType: jest.Mock; findActiveOptions: jest.Mock };
   let nodeProperties: { findByNodeId: jest.Mock; replaceValues: jest.Mock };
-  // Repository factories. They are jest.fn so we can see whether they were called with trx or without it.
-  let repos: {
-    nodes: jest.Mock;
-    nodeTypes: jest.Mock;
-    structures: jest.Mock;
-    propertyDefinitions: jest.Mock;
-    nodeProperties: jest.Mock;
-  };
-  let knex: Knex;
-  let trx: Knex.Transaction;
+  // Two sets of repositories built from the same fakes: repos is what uow.repos gives (reads outside a
+  // transaction) and trxRepos is what uow.run gives (inside the transaction). They are different objects,
+  // so a test can see which set the service used.
+  let repos: NodePropertyRepos;
+  let trxRepos: NodePropertyRepos;
+  let uow: { repos: NodePropertyRepos; run: jest.Mock };
   let service: NodePropertyService;
 
-  // Before each test: fake repositories + a fake knex whose transaction runs the callback immediately with a fake trx.
+  // Before each test: fake repositories + a fake UnitOfWork whose run calls the work right away with trxRepos.
   // The node, node type and structure exist by default (tests that need otherwise override them).
   beforeEach(() => {
     nodes = { findById: jest.fn().mockResolvedValue(makeNode()) };
@@ -131,18 +127,13 @@ describe("NodePropertyService", () => {
       findByNodeId: jest.fn().mockResolvedValue([]),
       replaceValues: jest.fn().mockResolvedValue(undefined),
     };
-    repos = {
-      nodes: jest.fn((_trx?: Knex.Transaction) => nodes),
-      nodeTypes: jest.fn((_trx?: Knex.Transaction) => nodeTypes),
-      structures: jest.fn((_trx?: Knex.Transaction) => structures),
-      propertyDefinitions: jest.fn((_trx?: Knex.Transaction) => propertyDefinitions),
-      nodeProperties: jest.fn((_trx?: Knex.Transaction) => nodeProperties),
+    repos = { nodes, nodeTypes, structures, propertyDefinitions, nodeProperties } as unknown as NodePropertyRepos;
+    trxRepos = { nodes, nodeTypes, structures, propertyDefinitions, nodeProperties } as unknown as NodePropertyRepos;
+    uow = {
+      repos,
+      run: jest.fn(async (work: (r: NodePropertyRepos) => Promise<unknown>) => work(trxRepos)),
     };
-    trx = { name: "transaction" } as unknown as Knex.Transaction;
-    knex = {
-      transaction: jest.fn(async (callback: (transaction: Knex.Transaction) => Promise<unknown>) => callback(trx)),
-    } as unknown as Knex;
-    service = new NodePropertyService(knex, repos as unknown as NodePropertyRepos);
+    service = new NodePropertyService(uow as unknown as UnitOfWork);
   });
 
   // =========================================================================
@@ -443,7 +434,7 @@ describe("NodePropertyService", () => {
     //  1. snapshotValues is called with an empty key list and returns {} immediately.
     //  2. No queries are made: neither findActiveByNodeType nor findByNodeId.
     test("_TC216_snapshotValues_returnsEmptyWithoutKeys", async () => {
-      await expect(service.snapshotValues(trx, { id: 1, nodeTypeId: 20 }, [])).resolves.toEqual({});
+      await expect(service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, [])).resolves.toEqual({});
       expect(propertyDefinitions.findActiveByNodeType).not.toHaveBeenCalled();
       expect(nodeProperties.findByNodeId).not.toHaveBeenCalled();
     });
@@ -463,7 +454,7 @@ describe("NodePropertyService", () => {
         makeStored({ propertyDefinitionId: 101, valueText: "ignored" }),
       ]);
 
-      await expect(service.snapshotValues(trx, { id: 1, nodeTypeId: 20 }, ["name", "unknown"])).resolves.toEqual({
+      await expect(service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["name", "unknown"])).resolves.toEqual({
         name: [{ rowIndex: 0, value: "value", isOwn: null, publishedText: null }],
       });
       expect(propertyDefinitions.findActiveByNodeType).toHaveBeenCalledWith(20);
@@ -479,7 +470,7 @@ describe("NodePropertyService", () => {
         makeDefinition({ key: "other" }),
       ]);
 
-      await expect(service.snapshotValues(trx, { id: 1, nodeTypeId: 20 }, ["missing"])).resolves.toEqual({});
+      await expect(service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["missing"])).resolves.toEqual({});
       expect(nodeProperties.findByNodeId).toHaveBeenCalledWith(1);
     });
 
@@ -496,7 +487,7 @@ describe("NodePropertyService", () => {
         makeStored({ id: 501, valueText: "second", valueOrder: 1 }),
       ]);
 
-      await expect(service.snapshotValues(trx, { id: 1, nodeTypeId: 20 }, ["name"])).resolves.toEqual({
+      await expect(service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["name"])).resolves.toEqual({
         name: [
           { rowIndex: 0, value: "first", isOwn: null, publishedText: null },
           { rowIndex: 1, value: "second", isOwn: null, publishedText: null },
@@ -506,15 +497,23 @@ describe("NodePropertyService", () => {
 
     // TC255 (new): snapshotValues must read inside the given transaction.
     // What happens:
-    //  1. We call snapshotValues(trx, ...) with one key.
-    //  2. The propertyDefinitions and nodeProperties factories are called with trx (not without it), otherwise the read would happen outside the transaction and could see different data from what the edit saves.
+    //  1. We call snapshotValues with a separate set of repositories (as if they came from a transaction) and one key.
+    //  2. The reads go to that set, and the normal repositories are not touched. Otherwise the read would happen outside the transaction and could see different data from what the edit saves.
     test("_TC255_snapshotValues_readsInsideTheGivenTransaction", async () => {
-      propertyDefinitions.findActiveByNodeType.mockResolvedValue([makeDefinition()]);
+      const given = {
+        propertyDefinitions: {
+          findActiveByNodeType: jest.fn().mockResolvedValue([makeDefinition()]),
+          findActiveOptions: jest.fn().mockResolvedValue([]),
+        },
+        nodeProperties: { findByNodeId: jest.fn().mockResolvedValue([]) },
+      };
 
-      await service.snapshotValues(trx, { id: 1, nodeTypeId: 20 }, ["name"]);
+      await service.snapshotValues(given as unknown as NodePropertyRepos, { id: 1, nodeTypeId: 20 }, ["name"]);
 
-      expect(repos.propertyDefinitions).toHaveBeenCalledWith(trx);
-      expect(repos.nodeProperties).toHaveBeenCalledWith(trx);
+      expect(given.propertyDefinitions.findActiveByNodeType).toHaveBeenCalledWith(20);
+      expect(given.nodeProperties.findByNodeId).toHaveBeenCalledWith(1);
+      expect(propertyDefinitions.findActiveByNodeType).not.toHaveBeenCalled();
+      expect(nodeProperties.findByNodeId).not.toHaveBeenCalled();
     });
   });
 
@@ -530,7 +529,7 @@ describe("NodePropertyService", () => {
       nodes.findById.mockResolvedValue(undefined);
 
       await expect(service.saveValues(99, [], 7)).rejects.toThrow(NotFoundError);
-      expect(knex.transaction).toHaveBeenCalledTimes(1);
+      expect(uow.run).toHaveBeenCalledTimes(1);
       expect(nodeProperties.replaceValues).not.toHaveBeenCalled();
     });
 
@@ -547,7 +546,7 @@ describe("NodePropertyService", () => {
 
       const form = await service.saveValues(1, [{ key: "name", value: "new" }], 7);
 
-      expect(knex.transaction).toHaveBeenCalledTimes(1);
+      expect(uow.run).toHaveBeenCalledTimes(1);
       expect(nodeProperties.replaceValues).toHaveBeenCalledWith(1, [100], [
         expect.objectContaining({ valueText: "new", updatedBy: 7 }),
       ]);
@@ -560,33 +559,34 @@ describe("NodePropertyService", () => {
 
     // TC240: Checks that an error from the transaction callback is not swallowed and is propagated to the caller unchanged.
     // What happens:
-    //  1. knex.transaction itself rejects with the error "transaction failed".
+    //  1. uow.run itself rejects with the error "transaction failed".
     //  2. saveValues passes that very same error object through (toBe) without swallowing it.
-    //  3. nodes.findById was not called because the callback never ran.
+    //  3. nodes.findById was not called because the work given to run never ran.
     test("_TC240_saveValues_propagatesTransactionCallbackErrors", async () => {
       const error = new Error("transaction failed");
-      (knex.transaction as jest.Mock).mockRejectedValue(error);
+      uow.run.mockRejectedValue(error);
 
       await expect(service.saveValues(1, [], 7)).rejects.toBe(error);
       expect(nodes.findById).not.toHaveBeenCalled();
     });
 
-    // TC241: Checks that repository factories receive the transaction during the save, and are called without a transaction when the form is reloaded after the save.
+    // TC241: Checks that the save uses the repositories of the transaction, and that the form is reloaded with the normal repositories after the save.
     // What happens:
-    //  1. We run saveValues successfully (the factories are the shared jest.fn, so no second service is needed).
-    //  2. During the save: nodes, propertyDefinitions and nodeProperties are called with trx.
-    //  3. When the form is reloaded after the save: the last call of each of nodes, propertyDefinitions and nodeProperties has no arguments.
+    //  1. We run saveValues successfully and watch the two inner steps (save and reload form).
+    //  2. The save got trxRepos, the set that uow.run gives inside the transaction.
+    //  3. The reload after the save got repos, the normal set from uow.repos (outside the transaction).
     test("_TC241_saveValues_passesTransactionToRepositoryFactories", async () => {
       propertyDefinitions.findActiveByNodeType.mockResolvedValue([makeDefinition()]);
+      const saveStep = jest.spyOn(service, "saveValuesInTransaction");
+      const reloadStep = jest.spyOn(service, "buildForm");
 
       await service.saveValues(1, [{ key: "name", value: "new" }], 7);
 
-      expect(repos.nodes).toHaveBeenCalledWith(trx);
-      expect(repos.propertyDefinitions).toHaveBeenCalledWith(trx);
-      expect(repos.nodeProperties).toHaveBeenCalledWith(trx);
-      expect(repos.nodes).toHaveBeenLastCalledWith();
-      expect(repos.propertyDefinitions).toHaveBeenLastCalledWith();
-      expect(repos.nodeProperties).toHaveBeenLastCalledWith();
+      expect(saveStep).toHaveBeenCalledTimes(1);
+      expect(saveStep.mock.calls[0][0]).toBe(trxRepos);
+      expect(reloadStep).toHaveBeenCalledTimes(1);
+      expect(reloadStep.mock.calls[0][0]).toBe(repos);
+      expect(reloadStep.mock.calls[0][1]).toBe(1);
     });
 
     // TC256 (new): a validation failure inside the transaction prevents saving and does not reload the form.
@@ -615,7 +615,7 @@ describe("NodePropertyService", () => {
     // Helper: runs the save in edit mode (requireAll=false) with userId=7 by default.
     // userId is deliberately a rest argument: we pass the value as is (even undefined); a default parameter would turn undefined into 7.
     const save = (inputs: unknown[] | undefined, requireAll = false, ...userId: Array<number | null | undefined>) =>
-      service.saveValuesInTransaction(trx, { id: 1, nodeTypeId: 20 }, inputs as never, userId.length ? userId[0] : 7, requireAll);
+      service.saveValuesInTransaction(trxRepos, { id: 1, nodeTypeId: 20 }, inputs as never, userId.length ? userId[0] : 7, requireAll);
 
     // --- Basic inputs ------------------------------------------------------
 
@@ -1209,20 +1209,31 @@ describe("NodePropertyService", () => {
       ]);
     });
 
-    // TC273 (new): saving inside the transaction uses trx for every repository it touches.
+    // TC273 (new): saving inside the transaction uses the given repositories for everything it reads and writes.
     // What happens:
-    //  1. We call saveValuesInTransaction directly.
-    //  2. The propertyDefinitions and nodeProperties factories are called with trx.
-    //  3. No factory is called without trx (no reads outside the transaction).
+    //  1. We call saveValuesInTransaction directly with a separate set of repositories (as if they came from a transaction).
+    //  2. The definitions are read and the values are saved through that set.
+    //  3. The normal repositories are never touched (no reads or writes outside the transaction).
     test("_TC273_saveValuesInTransaction_usesTransactionForEveryRepository", async () => {
-      configure([makeDefinition()]);
+      const given = {
+        propertyDefinitions: {
+          findActiveByNodeType: jest.fn().mockResolvedValue([makeDefinition()]),
+          findActiveOptions: jest.fn().mockResolvedValue([]),
+        },
+        nodeProperties: {
+          findByNodeId: jest.fn().mockResolvedValue([]),
+          replaceValues: jest.fn().mockResolvedValue(undefined),
+        },
+      };
 
-      await save([{ key: "name", value: "x" }]);
+      await service.saveValuesInTransaction(
+        given as unknown as NodePropertyRepos, { id: 1, nodeTypeId: 20 }, [{ key: "name", value: "x" }], 7, false,
+      );
 
-      expect(repos.propertyDefinitions).toHaveBeenCalledWith(trx);
-      expect(repos.nodeProperties).toHaveBeenCalledWith(trx);
-      expect(repos.propertyDefinitions).not.toHaveBeenCalledWith();
-      expect(repos.nodeProperties).not.toHaveBeenCalledWith();
+      expect(given.propertyDefinitions.findActiveByNodeType).toHaveBeenCalledWith(20);
+      expect(given.nodeProperties.replaceValues).toHaveBeenCalledTimes(1);
+      expect(propertyDefinitions.findActiveByNodeType).not.toHaveBeenCalled();
+      expect(nodeProperties.replaceValues).not.toHaveBeenCalled();
     });
   });
 });

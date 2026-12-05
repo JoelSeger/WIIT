@@ -1,7 +1,7 @@
 /**
  Unit tests for UserService.
- The repository is passed in through the constructor, so it is mocked with jest.fn().
- Nothing here touches any db.
+ The service gets its repositories from a UnitOfWork. The test gives it a fake one, where
+ uow.repos.user is a mock made with jest.fn(). Nothing here touches any db.
  Covers getAllUsers: limit and offset are passed on and the users come back as they are.
 
 
@@ -17,6 +17,7 @@
  */
 
 
+import type { UnitOfWork } from '../config/db';
 import type { User } from '../models/user';
 import type { UserRepository } from '../repos/userRepository';
 import { UserService } from '../services/userService';
@@ -48,7 +49,8 @@ describe('UserService', () => {
 
     beforeEach(() =>{
         users = { findAll: jest.fn() } as unknown as jest.Mocked<UserRepository>;
-        service = new UserService(users);
+        const uow = { repos: { user: users } } as unknown as UnitOfWork;
+        service = new UserService(uow);
 
     });
 

@@ -2,11 +2,12 @@
  Unit tests for NodeActivityService (the Aktiviteter tab of a node, for example a process).
  Which node types have activities is now data: node_types.has_activities (migration 012),
  not a fixed check on the 'process' code anymore.
- Like the structure service it builds its own repositories, so NodeRepository,
- NodeTypeRepository and NodeActivityRepository are replaced with jest.mock.
- knex.transaction runs the callback right away with a jest.fn() as trx, which gives back
- a fake query builder (makeQuery) for the two raw checks in replace. Nothing here touches
- any db.
+ The service gets its repositories from a UnitOfWork. The test gives it a fake one:
+ uow.repos holds three plain objects full of jest.fn() (nodes, nodeTypes and
+ nodeActivities), and uow.run, which normally opens a transaction, just runs the work
+ right away with those same objects. The two type checks in replace (is it a
+ handlingstyp, is it a strukturenhet) are done by nodes.findStructureUnitIds, so the
+ tests decide what that mock gives back. Nothing here touches any db.
  Covers list (missing node, mapping + checklist ids) and replace from start to end: missing
  node, node type without activities or missing, the checklist checks (right type and below
  the node), the strukturenhet check, ids used twice, blank names and a full replace with
@@ -25,20 +26,12 @@
  */
 
 
-import type { Knex } from 'knex';
+import type { UnitOfWork } from '../config/db';
 import type { Node } from '../models/node/node';
 import type { NodeActivity } from '../models/node/nodeActivity';
 import type { NodeType } from '../models/node/nodeType';
-import { NodeActivityRepository } from '../repos/nodeActivityRepository';
-import { NodeRepository } from '../repos/nodeRepository';
-import { NodeTypeRepository } from '../repos/nodeTypeRepository';
 import { NotFoundError, ValidationError } from '../services/errorService';
 import { NodeActivityService } from '../services/nodeActivityService';
-
-
-jest.mock('../repos/nodeRepository', () => ({ NodeRepository: jest.fn() }));
-jest.mock('../repos/nodeTypeRepository', () => ({ NodeTypeRepository: jest.fn() }));
-jest.mock('../repos/nodeActivityRepository', () => ({ NodeActivityRepository: jest.fn() }));
 
 
 // Setup for the tests
@@ -95,23 +88,6 @@ const makeActivity =(overrides: Partial<NodeActivity> = {}): NodeActivity =>({
 
 });
 
-//// Fake knex query builder for the raw trx(...) queries in replace:every chain method returns the same object
-//// and select()gives back the rows
-const makeQuery = (rows: { id: number }[]) =>{
-    const q = {
-        join: jest.fn(),
-        where: jest.fn(),
-        whereIn: jest.fn(),
-        select: jest.fn().mockResolvedValue(rows),
-
-    };
-    q.join.mockReturnValue(q);
-    q.where.mockReturnValue(q);
-    q.whereIn.mockReturnValue(q);
-    return q;
-
-};
-
 
 // ──────────────────────────────────────
 // The Tests
@@ -120,7 +96,8 @@ const makeQuery = (rows: { id: number }[]) =>{
 describe('NodeActivityService', () =>{
 
     let nodes: { findById: jest.Mock;
-        filterDescendantsOf: jest.Mock };
+        filterDescendantsOf: jest.Mock;
+        findStructureUnitIds: jest.Mock };
     let nodeTypes: { findOne: jest.Mock };
     let activities: {
         findByNodeId: jest.Mock;
@@ -129,14 +106,12 @@ describe('NodeActivityService', () =>{
         create: jest.Mock;
         addHandlingstyp: jest.Mock; };
 
-    let trx: jest.Mock;
-    let knex: Knex;
     let service: NodeActivityService;
 
     beforeEach(() => {
         jest.clearAllMocks();
 
-        nodes= { findById: jest.fn(),filterDescendantsOf: jest.fn() };
+        nodes= { findById: jest.fn(),filterDescendantsOf: jest.fn(), findStructureUnitIds: jest.fn() };
         nodeTypes ={ findOne: jest.fn() };
         activities = {
             findByNodeId: jest.fn(),
@@ -147,23 +122,21 @@ describe('NodeActivityService', () =>{
 
         };
 
-        jest.mocked(NodeRepository).mockImplementation(() => nodes as unknown as NodeRepository);
-        jest.mocked(NodeTypeRepository).mockImplementation(() => nodeTypes as unknown as NodeTypeRepository);
-        jest.mocked(NodeActivityRepository).mockImplementation(() => activities as unknown as NodeActivityRepository);
-
         nodes.findById.mockResolvedValue(makeNode());
+        nodes.findStructureUnitIds.mockImplementation(async (ids: number[]) => ids.map((id) => ({ id })));
         //Bydefault every id we ask about is below the node!
         nodes.filterDescendantsOf.mockImplementation(async(_nodeId: number, ids: number[]) => new Set(ids));
         nodeTypes.findOne.mockResolvedValue(makeNodeType());
         activities.findByNodeId.mockResolvedValue([]);
         activities.findHandlingstypIds.mockResolvedValue(new Map());
 
-        trx = jest.fn();
-        knex = {
-            transaction: jest.fn(async (cb: (t: unknown) => Promise<unknown>) => cb(trx)),
-        } as unknown as Knex;
+        const repos = { nodes, nodeTypes, nodeActivities: activities };
+        const uow = {
+            repos,
+            run: jest.fn(async (work: (r: typeof repos) => Promise<unknown>) => work(repos)),
+        } as unknown as UnitOfWork;
 
-        service = new NodeActivityService(knex);
+        service = new NodeActivityService(uow);
 
     });
 
@@ -291,7 +264,7 @@ describe('NodeActivityService', () =>{
             expect(activities.addHandlingstyp).toHaveBeenCalledWith(60,[]);
             expect(activities.addHandlingstyp).toHaveBeenCalledWith(61, []);
 
-            expect(trx).not.toHaveBeenCalled();
+            expect(nodes.findStructureUnitIds).not.toHaveBeenCalled();
             expect(result.map((a) =>a.id)).toEqual([60, 61]);
         });
 
@@ -329,18 +302,14 @@ describe('NodeActivityService', () =>{
          before anything is deleted.
          */
         test('_TC066_replace_rejectsChecklistIdOutsideTheNode', async () => {
-            const checklistQuery = makeQuery([{ id: 7 }, { id: 8 }]);
-
-            trx.mockReturnValueOnce(checklistQuery);
+            nodes.findStructureUnitIds.mockResolvedValueOnce([{ id: 7 }, { id: 8 }]);
             nodes.filterDescendantsOf.mockResolvedValue(new Set([7])); //(only 7 is below node 1)
 
             await expect(
                 service.replace(1, [{name: 'Diarieföra', handlingstypNodeIds: [7, 8] }]),
             ).rejects.toThrow('The checklist may only contain handlingstyp nodes that belong to this node');
 
-            expect(trx).toHaveBeenCalledWith('nodes as n');
-            expect(checklistQuery.where).toHaveBeenCalledWith('t.code', 'handlingstyp');
-            expect(checklistQuery.whereIn).toHaveBeenCalledWith('n.id', [7, 8]);
+            expect(nodes.findStructureUnitIds).toHaveBeenCalledWith([7, 8], 'handlingstyp');
             expect(nodes.filterDescendantsOf).toHaveBeenCalledWith(1, [7, 8]);
             expect(activities.deleteByNodeId).not.toHaveBeenCalled();
 
@@ -353,8 +322,7 @@ describe('NodeActivityService', () =>{
          than asked for gives a ValidationError and nothing is deleted.
          */
         test('_TC291_replace_rejectsChecklistIdOfWrongType', async () =>{
-            const checklistQuery = makeQuery([{ id: 7}]);
-            trx.mockReturnValueOnce(checklistQuery);
+            nodes.findStructureUnitIds.mockResolvedValueOnce([{ id: 7}]);
 
             await expect(
                 service.replace(1, [{ name: 'Diarieföra', handlingstypNodeIds: [7, 8] }]),
@@ -392,15 +360,13 @@ describe('NodeActivityService', () =>{
          is deleted.
          */
         test('_TC067_replace_rejectsStructureUnitOfWrongType', async() =>{
-            const unitQuery = makeQuery([]);
-            trx.mockReturnValueOnce(unitQuery);
+            nodes.findStructureUnitIds.mockResolvedValueOnce([]);
 
             await expect(
                 service.replace(1, [{ name: 'Diarieföra', structureUnitNodeId: 99 }]),
             ).rejects.toThrow('structureUnitNodeId must be a strukturenhet node');
 
-            expect(unitQuery.where).toHaveBeenCalledWith('t.code', 'strukturenhet');
-            expect(unitQuery.whereIn).toHaveBeenCalledWith('n.id', [99]);
+            expect(nodes.findStructureUnitIds).toHaveBeenCalledWith([99], 'strukturenhet');
             expect(activities.deleteByNodeId).not.toHaveBeenCalled();
 
         });
@@ -413,9 +379,6 @@ describe('NodeActivityService', () =>{
          */
         test('_TC068_replace_checksEachIdOnlyOnce', async () =>{
 
-            const checklistQuery = makeQuery([{ id: 7 }, { id: 8 }]);
-            const unitQuery = makeQuery([{ id: 70 }]);
-            trx.mockReturnValueOnce(checklistQuery).mockReturnValueOnce(unitQuery);
             activities.create
                 .mockResolvedValueOnce(makeActivity({ id: 60 }))
                 .mockResolvedValueOnce(makeActivity({id: 61 }));
@@ -426,9 +389,9 @@ describe('NodeActivityService', () =>{
 
             ]);
 
-            expect(checklistQuery.whereIn).toHaveBeenCalledWith('n.id', [7,8]);
+            expect(nodes.findStructureUnitIds).toHaveBeenCalledWith([7,8], 'handlingstyp');
             expect(nodes.filterDescendantsOf).toHaveBeenCalledWith(1, [7, 8]);
-            expect(unitQuery.whereIn).toHaveBeenCalledWith('n.id', [70]);
+            expect(nodes.findStructureUnitIds).toHaveBeenCalledWith([70], 'strukturenhet');
 
             expect(activities.create).toHaveBeenNthCalledWith(1,expect.objectContaining({structureUnitNodeId: 70 }));
             expect(activities.addHandlingstyp).toHaveBeenCalledWith(60, [7,8]);
