@@ -1,9 +1,10 @@
 /**
  Unit tests for StructureCreationService (services/structureCreatorService.ts).
- The service builds its repositories itself (new XRepository(knex, trx)), so the four
- repository modules are replaced with jest.mock and every "new" gets back a plain object
- full of jest.fn(). knex.transaction is faked too, it just runs the callback right away
- with a dummy trx. Nothing here touches any db.
+ The service gets its repositories from a UnitOfWork. The test gives it a fake one:
+ uow.repos holds four plain objects full of jest.fn() (structures, archives,
+ archiveCreators and archiveStructures), and uow.run, which normally opens a
+ transaction, just runs the work right away with those same objects. Nothing here
+ touches any db.
  Covers create from start to end: the checks on code and name, the duplicate code check,
  picking an existing archive or making a new one, picking an existing archive creator or
  making a new one, the "both/neither given" checks, the default values the new structure
@@ -22,24 +23,13 @@
  */
 
 
-import type { Knex } from 'knex';
+import type { UnitOfWork } from '../config/db';
 import type { Archive } from '../models/archive/archive';
 import type { ArchiveCreator } from '../models/archive/archiveCreator';
 import type { Structure } from '../models/structure/structure';
 import type { CreateStructureRequest } from '../types/structureCreation.types';
-import { ArchiveCreatorRepository } from '../repos/archiveCreatorRepository';
-import { ArchiveRepository } from '../repos/archiveRepository';
-import { ArchiveStructureRepository } from '../repos/archiveStructureRepository';
-import { StructureRepository } from '../repos/structureRepository';
 import { ConflictError, NotFoundError, ValidationError } from '../services/errorService';
 import { StructureCreationService } from '../services/structureCreatorService';
-
-
-// the repo classes become empty jest.fn() constructors, what they return is set in beforeEach
-jest.mock('../repos/archiveCreatorRepository', () => ({ ArchiveCreatorRepository: jest.fn() }));
-jest.mock('../repos/archiveRepository', () => ({ ArchiveRepository: jest.fn() }));
-jest.mock('../repos/archiveStructureRepository', () => ({ ArchiveStructureRepository: jest.fn() }));
-jest.mock('../repos/structureRepository', () => ({ StructureRepository: jest.fn() }));
 
 
 // setup for the tests
@@ -108,8 +98,7 @@ describe('StructureCreationService', () =>{
     let archives: { findById: jest.Mock; create: jest.Mock };
     let structures: {findByCode: jest.Mock; create: jest.Mock };
     let links: { create: jest.Mock };
-    let trx: Knex.Transaction;
-    let knex: Knex;
+    let uow: { repos: unknown; run: jest.Mock };
     let service: StructureCreationService;
 
     beforeEach(() => {
@@ -120,11 +109,6 @@ describe('StructureCreationService', () =>{
         structures= { findByCode: jest.fn(), create: jest.fn() };
         links = { create: jest.fn() };
 
-        jest.mocked(ArchiveCreatorRepository).mockImplementation(() => creators as unknown as ArchiveCreatorRepository);
-        jest.mocked(ArchiveRepository).mockImplementation(() => archives as unknown as ArchiveRepository);
-        jest.mocked(StructureRepository).mockImplementation(() => structures as unknown as StructureRepository);
-        jest.mocked(ArchiveStructureRepository).mockImplementation(() => links as unknown as ArchiveStructureRepository);
-
         structures.findByCode.mockResolvedValue(undefined);
         structures.create.mockResolvedValue(makeStructure());
         archives.findById.mockResolvedValue(makeArchive());
@@ -132,12 +116,13 @@ describe('StructureCreationService', () =>{
         creators.create.mockResolvedValue(makeCreator({ id: 31 }));
         links.create.mockResolvedValue({ id: 1 });
 
-        trx = { isTrx: true } as unknown as Knex.Transaction;
-        knex = {
-            transaction: jest.fn(async (cb: (t: Knex.Transaction) => Promise<unknown>) => cb(trx)),
-        } as unknown as Knex;
+        const repos = { structures, archives, archiveCreators: creators, archiveStructures: links };
+        uow = {
+            repos,
+            run: jest.fn(async (work: (r: typeof repos) => Promise<unknown>) => work(repos)),
+        };
 
-        service = new StructureCreationService(knex);
+        service = new StructureCreationService(uow as unknown as UnitOfWork);
 
     });
 
@@ -155,7 +140,7 @@ describe('StructureCreationService', () =>{
             await expect(service.create(request)).rejects.toThrow(ValidationError);
             await expect(service.create(request)).rejects.toThrow('Structure code is required.');
             expect(structures.findByCode).not.toHaveBeenCalled();
-            expect(knex.transaction).not.toHaveBeenCalled();
+            expect(uow.run).not.toHaveBeenCalled();
 
         });
 
@@ -169,7 +154,7 @@ describe('StructureCreationService', () =>{
 
             await expect(service.create(makeRequest())).rejects.toThrow(ConflictError);
             await expect(service.create(makeRequest())).rejects.toThrow("A structure with code 'KLA-1' already exists.");
-            expect(knex.transaction).not.toHaveBeenCalled();
+            expect(uow.run).not.toHaveBeenCalled();
             expect(structures.create).not.toHaveBeenCalled();
 
         });
@@ -399,7 +384,7 @@ describe('StructureCreationService', () =>{
 
             await expect(service.create(request)).rejects.toThrow('Structure name is required.');
             expect(structures.findByCode).not.toHaveBeenCalled();
-            expect(knex.transaction).not.toHaveBeenCalled();
+            expect(uow.run).not.toHaveBeenCalled();
 
         });
 

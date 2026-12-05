@@ -1,8 +1,10 @@
 /**
  Unit tests for NodeCreationService (services/nodeCreationService.ts).
- The repositories and the NodePropertyService are handed to the constructor, so there is no
- jest.mock here: the tests pass plain objects full of jest.fn(). knex.transaction is faked, it
- just runs the callback right away with a dummy trx. Nothing here touches any db.
+ The service gets a UnitOfWork and a NodePropertyService through the constructor, and the
+ tests give it fakes for both: plain objects full of jest.fn(). The service does all its
+ work inside uow.run, which normally opens a transaction. Here run just calls the work
+ right away with the fake repositories (structures, nodeTypes and nodes).
+ Nothing here touches any db.
  Covers createNode from start to end: missing structure, unknown node type, node type of the
  wrong structure type, root rules (allowed and not allowed), parent checks (missing, other
  structure, child type not allowed), the duplicate reference code check and the save of the
@@ -21,17 +23,13 @@
  */
 
 
-import type { Knex } from 'knex';
+import type { UnitOfWork } from '../config/db';
 import type { Node } from '../models/node/node';
 import type { NodeType } from '../models/node/nodeType';
 import type { Structure } from '../models/structure/structure';
 import { ConflictError, NotFoundError, ValidationError } from '../services/errorService';
-import {
-    NodeCreationService,
-    type CreateNodeRequest,
-    type NodeCreationProperties,
-    type NodeCreationRepos,
-} from '../services/nodeCreationService';
+import { NodeCreationService, type CreateNodeRequest } from '../services/nodeCreationService';
+import type { NodeEditProperties } from '../services/nodeEditService';
 
 
 // setup for the tests
@@ -116,8 +114,8 @@ describe('NodeCreationService', () => {
     let nodeTypes: { findByCode: jest.Mock; isAllowedChild: jest.Mock };
     let nodes: { findById: jest.Mock; existsByStructureParentAndReferenceCode: jest.Mock; createNode: jest.Mock };
     let properties: { saveValuesInTransaction: jest.Mock };
-    let trx: Knex.Transaction;
-    let knex: Knex;
+    let repos: { structures: unknown; nodeTypes: unknown; nodes: unknown };
+    let uow: { run: jest.Mock };
     let service: NodeCreationService;
 
     beforeEach(() => {
@@ -134,19 +132,10 @@ describe('NodeCreationService', () => {
         nodes.createNode.mockResolvedValue(makeNode({ id: 99 }));
         properties.saveValuesInTransaction.mockResolvedValue(undefined);
 
-        trx = { isTrx: true } as unknown as Knex.Transaction;
-        knex = {
-            transaction: jest.fn(async (cb: (t: Knex.Transaction) => Promise<unknown>) => cb(trx)),
-        } as unknown as Knex;
+        repos = { structures, nodeTypes, nodes };
+        uow = { run: jest.fn(async (work: (r: typeof repos) => Promise<unknown>) => work(repos)) };
 
-        // the repos are functions that give back the fake, like createRepositories() does
-        const repos = {
-            structures: () => structures,
-            nodeTypes: () => nodeTypes,
-            nodes: () => nodes,
-        } as unknown as NodeCreationRepos;
-
-        service = new NodeCreationService(knex, repos, properties as unknown as NodeCreationProperties);
+        service = new NodeCreationService(uow as unknown as UnitOfWork, properties as unknown as NodeEditProperties);
     });
 
 
@@ -307,7 +296,8 @@ describe('NodeCreationService', () => {
 
         /*
          Verifies the full happy path: the node is built from the request and the node type id,
-         and the property values are saved with the SAME trx, the creating user and
+         and the property values are saved with the SAME repositories from uow.run (so in the
+         same transaction), the creating user and
          requireAll = true (every required field must be present when a node is created).
          */
         test('_TC210_createNode_savesNodeAndPropertiesInSameTransaction', async () => {
@@ -315,17 +305,18 @@ describe('NodeCreationService', () => {
 
             await service.createNode(makeRequest({ referenceCode: 'A.1', properties: inputs }));
 
-            expect(knex.transaction).toHaveBeenCalledTimes(1);
+            expect(uow.run).toHaveBeenCalledTimes(1);
             expect(nodes.createNode).toHaveBeenCalledWith(expect.objectContaining({
                 structureId: 10, parentId: 5, nodeTypeId: 200, referenceCode: 'A.1', title: 'Ny nod', createdBy: 7,
             }));
-            expect(properties.saveValuesInTransaction).toHaveBeenCalledWith(trx, expect.objectContaining({ id: 99 }), inputs, 7, true);
+            expect(properties.saveValuesInTransaction).toHaveBeenCalledWith(repos, expect.objectContaining({ id: 99 }), inputs, 7, true);
+            expect(properties.saveValuesInTransaction.mock.calls[0][0]).toBe(repos);
         });
 
 
         /*
          Verifies that an invalid property value makes createNode fail with that error: the
-         error leaves the transaction callback, so the real knex rolls the new node back.
+         error leaves the work given to uow.run, so the real transaction rolls the new node back.
          */
         test('_TC211_createNode_propagatesPropertyErrorSoTheTransactionRollsBack', async () => {
             properties.saveValuesInTransaction.mockRejectedValue(new ValidationError("Field 'Namn' is required"));

@@ -1,7 +1,8 @@
 /**
  Unit tests for AuthService (the shared part of dev login and real SSO).
- Both repositories are passed in through the constructor, so they are mocked with
- jest.fn(). Nothing here touches any db.
+ The service gets its repositories from a UnitOfWork. The test gives it a fake one, where
+ uow.repos.user and uow.repos.adGroupRoles are mocks made with jest.fn().
+ Nothing here touches any db.
  Covers the normal login: the user is found/created and gets the roles of their AD groups.
 
 
@@ -17,6 +18,7 @@
  */
 
 
+import type { UnitOfWork } from '../config/db';
 import type { User } from '../models/user';
 import type { AdGroupRoleRepository } from '../repos/adGroupRoleRepository';
 import type { UserRepository } from '../repos/userRepository';
@@ -63,7 +65,8 @@ describe('AuthService', () =>{
         users = { upsertOnLogin: jest.fn() } as unknown as jest.Mocked<UserRepository>;
         groupRoles = { rolesForGroups: jest.fn() } as unknown as jest.Mocked<AdGroupRoleRepository>;
 
-        service = new AuthService(users, groupRoles);
+        const uow = { repos: { user: users, adGroupRoles: groupRoles } } as unknown as UnitOfWork;
+        service = new AuthService(uow);
     });
 
 

@@ -1,9 +1,10 @@
 /**
   Unit tests for SearchService.
- The repository is mocked with jest.fn() - these cover the service'sorchestration logic (ranking, path resolution, pagination, publicOnly
- filtering, snippet extraction). The SQL that SearchRepository runs is
- tested separately in searchRepository.test.ts against a real in-memory
- SQLite DB.
+ The service gets its repositories from a UnitOfWork. The test gives it a fake one, where
+ uow.repos.search is a mock made with jest.fn(), so nothing here touches any db.
+ These tests cover what the service itself does with the rows it gets back: ranking,
+ building the path, paging, hiding unpublished nodes for the public and making the
+ snippets. The SQL inside SearchRepository is not tested here.
  Test Naming Convention: _TCnnn_<function>_<description> for verification-doc match.
 
  IMPORTANT : test IDs are permanent!!
@@ -16,6 +17,7 @@
  */
 
 
+import type { UnitOfWork } from '../config/db';
 import type { SearchInput } from '../models/search/search';
 import type {
     NodeHitRow,
@@ -85,7 +87,8 @@ describe('SearchService', () => {
             findSkeleton: jest.fn(),
         } as unknown as jest.Mocked<SearchRepository>;
 
-        service = new SearchService(repo);
+        const uow = { repos: { search: repo } } as unknown as UnitOfWork;
+        service = new SearchService(uow);
     });
 
 
