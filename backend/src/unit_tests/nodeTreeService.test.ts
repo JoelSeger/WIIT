@@ -32,7 +32,7 @@ import type { NodeRepository } from '../repos/nodeRepository';
 import type { NodeTypeRepository } from '../repos/nodeTypeRepository';
 import type { PropertyDefinitionRepository } from '../repos/propertyDefinitionRepository';
 import type { StructureRepository } from '../repos/structureRepository';
-import { NodeTreeService } from '../services/nodeTreeService';
+import { TreeService } from '../services/treeService';
 
 
 // setup for the tests
