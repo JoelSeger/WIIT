@@ -55,7 +55,7 @@ export class NodeDetailPage {
     this.selectedNode.set(null);
     this.ancestors.set([]);
 
-    this.http.get<TreeNode[]>(`/api/node/structures/${structureId}/tree`)
+    this.http.get<TreeNode[]>(`/api/tree/structures/${structureId}`)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (tree) => {

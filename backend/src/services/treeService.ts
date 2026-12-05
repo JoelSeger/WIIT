@@ -6,7 +6,8 @@ import { UnitOfWork } from "../config/db";
 /** sort_order for a value whose field is not linked to the node type: after the linked fields. */
 const UNPLACED_ORDER = 1000;
 
-export class NodeTreeService {
+export class TreeService {
+
   constructor(private readonly uow: UnitOfWork) {}
 
   /**

@@ -2,7 +2,9 @@
  Unit tests for NodeTreeService (services/nodeTreeService.ts).
  This used to be nodeService.test.ts. NodeService was split up on develop and getTree
  now lives in NodeTreeService (same code), so the tests moved here and kept their ids.
- All four repositories are mocked with jest.fn(), so nothing here touches any db.
+ The service gets its repositories from a UnitOfWork. The test gives it a fake one that
+ holds four mocks made with jest.fn() (nodes, nodeTypes, propertyDefinitions and
+ structures), so nothing here touches any db.
  Covers getTree from start to end: the early exits, how the flat node rows are
  turned into a nested tree, how field values get attached and sorted, and what
  the public site is allowed to see (publicOnly filtering of fields and the
@@ -20,6 +22,7 @@
  */
 
 
+import type { UnitOfWork } from '../config/db';
 import type { Node } from '../models/node/node';
 import type { NodePropertyValues } from '../models/node/nodePropertyValues';
 import type { NodeType } from '../models/node/nodeType';
@@ -29,7 +32,7 @@ import type { NodeRepository } from '../repos/nodeRepository';
 import type { NodeTypeRepository } from '../repos/nodeTypeRepository';
 import type { PropertyDefinitionRepository } from '../repos/propertyDefinitionRepository';
 import type { StructureRepository } from '../repos/structureRepository';
-import { NodeTreeService } from '../services/nodeTreeService';
+import { TreeService } from '../services/treeService';
 
 
 // setup for the tests
@@ -144,7 +147,10 @@ describe('NodeTreeService', () => {
         nodes.findValuesByStructure.mockResolvedValue([]);
         definitions.findByIds.mockResolvedValue([]);
 
-        service = new NodeTreeService(nodes, nodeTypes, definitions, structures);
+        const uow = {
+            repos: { nodes, nodeTypes, propertyDefinitions: definitions, structures },
+        } as unknown as UnitOfWork;
+        service = new NodeTreeService(uow);
     });
 
 

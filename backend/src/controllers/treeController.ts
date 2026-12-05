@@ -1,9 +1,9 @@
 import { Request, Response } from "express";
 import { BaseController } from "./baseController";
-import { NodeTreeService } from "../services/nodeTreeService";
+import { TreeService } from "../services/treeService";
 
-export class NodeController extends BaseController {
-  constructor(private readonly nodeService: NodeTreeService) {
+export class TreeController extends BaseController {
+  constructor(private readonly treeService: TreeService) {
     super();
   }
 
@@ -15,7 +15,7 @@ export class NodeController extends BaseController {
     }
 
     try {
-      const tree = await this.nodeService.getTree(structureId, publicOnly);
+      const tree = await this.treeService.getTree(structureId, publicOnly);
       if (tree === null) {
         this.error(res, "Structure not found", 404);
         return;
