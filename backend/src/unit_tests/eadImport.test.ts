@@ -166,6 +166,14 @@ const FILE_TYPE: Row = {
     ead_level: 'file', ead_otherlevel: null, ead_unit_description: null,
 };
 
+// Fields that already exist and are linked to one node type. Since migration 013 a field has no
+// node type of its own: node_type_properties says which node types use it.
+const linkedFields = (nodeTypeId: number, defs: Row[]) => ({
+    property_definitions: defs,
+    node_type_properties: defs.map((d, i) => ({
+        node_type_id: nodeTypeId, property_definition_id: d.id, tab_key: 'allmant', sort_order: i + 1,
+    })),
+});
 const nodeByTitle = (db: FakeDb, title: string): Row => db.tables.nodes!.find((n) => n.title === title)!;
 const valuesOf = (db: FakeDb, nodeId: number): Row[] =>
     (db.tables.node_property_values ?? []).filter((v) => v.node_id === nodeId);
@@ -697,10 +705,10 @@ describe('eadImport', () => {
         test('_TC359_importEad_reusesFieldsByEadElementThenKey', async () => {
             const db = makeFakeDb({
                 node_types: [FILE_TYPE],
-                property_definitions: [
-                    { id: 10, node_type_id: 1, key: 'gallring', label: 'Gallring', data_type: 'longtext', ead_element: 'appraisal', is_repeatable: false },
-                    { id: 11, node_type_id: 1, key: 'Sekretess', label: 'Sekretess', data_type: 'longtext', ead_element: null, is_repeatable: false },
-                ],
+                ...linkedFields(1, [
+                    { id: 10, key: 'gallring', label: 'Gallring', data_type: 'longtext', ead_element: 'appraisal', is_repeatable: false },
+                    { id: 11, key: 'Sekretess', label: 'Sekretess', data_type: 'longtext', ead_element: null, is_repeatable: false },
+                ]),
             });
 
             await importEad(db.knex, makeInput(makeRoot([makeNode({ appraisal: 'Bevaras', accessRestrict: 'OSL 21:7' })]), { userId: 7 }));
@@ -714,26 +722,37 @@ describe('eadImport', () => {
 
 
         /*
-         Verifies that a missing field is created on the node type with the spec's key,
-         label, element, type and public flag, sorted after the archivist's fields
-         (100 + number of fields the type already has). The unitid label gets its own field.
+         Verifies that a missing field is created with the spec's key, label, element, type and
+         public flag, and linked to the node type in node_type_properties, sorted after the
+         archivist's fields (100 + number of fields already linked to that type, here 1, so
+         101 and 102). The unitid label gets its own field. Fields linked to another node type
+         do not count.
          */
         test('_TC360_importEad_createsMissingFields', async () => {
             const db = makeFakeDb({
                 node_types: [FILE_TYPE],
                 property_definitions: [
-                    { id: 1, node_type_id: 1, key: 'egen', label: 'Eget', data_type: 'text', ead_element: null, is_repeatable: false },
-                    { id: 2, node_type_id: 99, key: 'annan_typ', label: 'Annan', data_type: 'text', ead_element: null, is_repeatable: false },
+                    { id: 1, key: 'egen', label: 'Eget', data_type: 'text', ead_element: null, is_repeatable: false },
+                    { id: 2, key: 'annan_typ', label: 'Annan', data_type: 'text', ead_element: null, is_repeatable: false },
+                ],
+                node_type_properties: [
+                    { node_type_id: 1, property_definition_id: 1, tab_key: 'allmant', sort_order: 1 },
+                    { node_type_id: 99, property_definition_id: 2, tab_key: 'allmant', sort_order: 1 },
                 ],
             });
 
             await importEad(db.knex, makeInput(makeRoot([makeNode({ description: 'Kort', unitidLabel: 'Kod' })])));
 
             expect(definitionByKey(db, 'abstract')).toEqual({
-                id: 3, node_type_id: 1, key: 'abstract', label: 'Sammanfattning', data_type: 'longtext',
-                ead_element: 'did/abstract', is_public: true, is_repeatable: false, sort_order: 101,
+                id: 3, key: 'abstract', label: 'Sammanfattning', data_type: 'longtext',
+                ead_element: 'did/abstract', is_public: true, is_repeatable: false,
             });
-            expect(definitionByKey(db, 'beteckning_etikett')).toMatchObject({ label: 'Etikett för beteckning', ead_element: null, sort_order: 102 });
+            const label = definitionByKey(db, 'beteckning_etikett');
+            expect(label).toMatchObject({ label: 'Etikett för beteckning', ead_element: null });
+            expect(db.tables.node_type_properties!.slice(2)).toEqual([
+                expect.objectContaining({ node_type_id: 1, property_definition_id: 3, tab_key: 'allmant', sort_order: 101 }),
+                expect.objectContaining({ node_type_id: 1, property_definition_id: label.id, tab_key: 'allmant', sort_order: 102 }),
+            ]);
             expect(valuesOf(db, 1).map((v) => v.value_text)).toEqual(['Kort', 'Kod']);
         });
 
@@ -746,9 +765,9 @@ describe('eadImport', () => {
         test('_TC361_importEad_handlesRepeatedValuesOfOneField', async () => {
             const db = makeFakeDb({
                 node_types: [FILE_TYPE],
-                property_definitions: [
-                    { id: 12, node_type_id: 1, key: 'placering', label: 'Placering', data_type: 'text', ead_element: 'did/physloc', is_repeatable: false },
-                ],
+                ...linkedFields(1, [
+                    { id: 12, key: 'placering', label: 'Placering', data_type: 'text', ead_element: 'did/physloc', is_repeatable: false },
+                ]),
             });
 
             await importEad(db.knex, makeInput(makeRoot([makeNode({
@@ -805,9 +824,9 @@ describe('eadImport', () => {
         test('_TC363_importEad_convertsBooleanValues', async () => {
             const db = makeFakeDb({
                 node_types: [FILE_TYPE],
-                property_definitions: [
-                    { id: 1, node_type_id: 1, key: 'arkiverad', label: 'Arkiverad', data_type: 'boolean', ead_element: null, is_repeatable: true },
-                ],
+                ...linkedFields(1, [
+                    { id: 1, key: 'arkiverad', label: 'Arkiverad', data_type: 'boolean', ead_element: null, is_repeatable: true },
+                ]),
             });
             const values = ['Ja', 'yes', 'TRUE', '1', 'x', 'nej', 'No', 'false', '0', 'kanske'];
 
@@ -829,10 +848,10 @@ describe('eadImport', () => {
         test('_TC364_importEad_convertsDateAndNumberValues', async () => {
             const db = makeFakeDb({
                 node_types: [FILE_TYPE],
-                property_definitions: [
-                    { id: 1, node_type_id: 1, key: 'beslutad', label: 'Beslutad', data_type: 'date', ead_element: null, is_repeatable: true },
-                    { id: 2, node_type_id: 1, key: 'antal', label: 'Antal', data_type: 'number', ead_element: null, is_repeatable: true },
-                ],
+                ...linkedFields(1, [
+                    { id: 1, key: 'beslutad', label: 'Beslutad', data_type: 'date', ead_element: null, is_repeatable: true },
+                    { id: 2, key: 'antal', label: 'Antal', data_type: 'number', ead_element: null, is_repeatable: true },
+                ]),
             });
             const odd = (localtype: string, value: string) => ({ element: 'odd', localtype, label: null, value });
 
@@ -865,10 +884,10 @@ describe('eadImport', () => {
         test('_TC365_importEad_checksEnumValuesAgainstOptions', async () => {
             const db = makeFakeDb({
                 node_types: [FILE_TYPE],
-                property_definitions: [
-                    { id: 1, node_type_id: 1, key: 'frekvens', label: 'Frekvens', data_type: 'enum', ead_element: null, is_repeatable: true },
-                    { id: 2, node_type_id: 1, key: 'tom_lista', label: 'Tom lista', data_type: 'enum', ead_element: null, is_repeatable: true },
-                ],
+                ...linkedFields(1, [
+                    { id: 1, key: 'frekvens', label: 'Frekvens', data_type: 'enum', ead_element: null, is_repeatable: true },
+                    { id: 2, key: 'tom_lista', label: 'Tom lista', data_type: 'enum', ead_element: null, is_repeatable: true },
+                ]),
                 property_options: [
                     { property_definition_id: 1, value: 'Ja, alltid', is_active: true },
                     { property_definition_id: 1, value: 'Aldrig', is_active: true },
@@ -894,9 +913,9 @@ describe('eadImport', () => {
         test('_TC366_importEad_batchInsertsValuesGroupedByColumns', async () => {
             const db = makeFakeDb({
                 node_types: [FILE_TYPE],
-                property_definitions: [
-                    { id: 1, node_type_id: 1, key: 'arkiverad', label: 'Arkiverad', data_type: 'boolean', ead_element: null, is_repeatable: true },
-                ],
+                ...linkedFields(1, [
+                    { id: 1, key: 'arkiverad', label: 'Arkiverad', data_type: 'boolean', ead_element: null, is_repeatable: true },
+                ]),
             });
 
             await importEad(db.knex, makeInput(makeRoot([
@@ -910,6 +929,87 @@ describe('eadImport', () => {
             expect(valueBatches[0]!.rows.every((r) => 'value_text' in r)).toBe(true);
             expect(valueBatches[1]!.rows[0]).toHaveProperty('value_boolean', true);
             expect(valueBatches.every((c) => c.trx === db.trx)).toBe(true);
+        });
+
+
+        /*
+         Verifies that fields are shared between node types (migration 013): when the node's
+         type has no matching field, an existing field with the same key is reused if its type
+         fits (text and longtext count as the same), and it is linked to the node type instead
+         of a new field being created.
+         */
+        test('_TC409_importEad_reusesSharedFieldOfAnotherNodeType', async () => {
+            const db = makeFakeDb({
+                node_types: [FILE_TYPE],
+                property_definitions: [
+                    { id: 20, key: 'anteckning', label: 'Anteckning', data_type: 'text', ead_element: null, is_repeatable: false },
+                ],
+                node_type_properties: [
+                    { node_type_id: 99, property_definition_id: 20, tab_key: 'allmant', sort_order: 1 },
+                ],
+            });
+
+            await importEad(db.knex, makeInput(makeRoot([makeNode({
+                properties: [{ element: 'odd', localtype: 'anteckning', label: null, value: 'En rad' }],
+            })])));
+
+            expect(db.tables.property_definitions).toHaveLength(1);
+            expect(db.tables.node_type_properties).toContainEqual(
+                expect.objectContaining({ node_type_id: 1, property_definition_id: 20, tab_key: 'allmant', sort_order: 100 }),
+            );
+            expect(valuesOf(db, 1)).toEqual([expect.objectContaining({ property_definition_id: 20, value_text: 'En rad' })]);
+        });
+
+
+        /*
+         Verifies what happens when the key is already used by a field of another kind (here a
+         number field "antal"): a new field is created, and its key gets the node type's code
+         added ("antal_process"). That key is taken too, so it gets a number ("antal_process_2").
+         */
+        test('_TC410_importEad_makesKeyUniqueWhenTakenByOtherKindOfField', async () => {
+            const db = makeFakeDb({
+                node_types: [FILE_TYPE],
+                property_definitions: [
+                    { id: 30, key: 'antal', label: 'Antal', data_type: 'number', ead_element: null, is_repeatable: false },
+                    { id: 31, key: 'antal_process', label: 'Antal', data_type: 'number', ead_element: null, is_repeatable: false },
+                ],
+                node_type_properties: [
+                    { node_type_id: 99, property_definition_id: 30, tab_key: 'allmant', sort_order: 1 },
+                    { node_type_id: 99, property_definition_id: 31, tab_key: 'allmant', sort_order: 2 },
+                ],
+            });
+
+            await importEad(db.knex, makeInput(makeRoot([makeNode({
+                properties: [{ element: 'odd', localtype: 'antal', label: null, value: 'tre stycken' }],
+            })])));
+
+            const created = definitionByKey(db, 'antal_process_2');
+            expect(created).toMatchObject({ label: 'antal', data_type: 'longtext' });
+            expect(valuesOf(db, 1)).toEqual([expect.objectContaining({ property_definition_id: created.id, value_text: 'tre stycken' })]);
+        });
+
+
+        /*
+         Verifies whole-number fields (data type 'integer', new in migration 013): spaces are
+         allowed ("1 200" becomes 1200), but a value that is not a whole number is kept as
+         text with a warning.
+         */
+        test('_TC411_importEad_convertsIntegerValues', async () => {
+            const db = makeFakeDb({
+                node_types: [FILE_TYPE],
+                ...linkedFields(1, [
+                    { id: 1, key: 'antal', label: 'Antal', data_type: 'integer', ead_element: null, is_repeatable: true },
+                ]),
+            });
+            const odd = (value: string) => ({ element: 'odd', localtype: 'antal', label: null, value });
+
+            const result = await importEad(db.knex, makeInput(makeRoot([makeNode({
+                properties: [odd('1 200'), odd('3,5')],
+            })])));
+
+            const stored = valuesOf(db, 1).sort((a, b) => a.value_order - b.value_order);
+            expect(stored.map((v) => v.value_number ?? v.value_text)).toEqual([1200, '3,5']);
+            expect(result.warnings).toEqual(['nod 1, fält "Antal": "3,5" är inget heltal – sparad som text, syns inte i fältet.']);
         });
 
     });
