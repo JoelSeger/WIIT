@@ -1,6 +1,8 @@
+import type { UnitOfWork } from "../config/db";
 import type { Node } from "../models/node/node";
 import type { NodeType } from "../models/node/nodeType";
 import type { PropertyDefinition } from "../models/property/propertyDefinition";
+import type { PropertyTab } from "../models/property/propertyTab";
 import type { Structure } from "../models/structure/structure";
 import type { NodePropertyValues } from "../models/node/nodePropertyValues";
 import { NotFoundError, ValidationError } from "../services/errorService";
@@ -64,6 +66,18 @@ const makeStored = (overrides: Partial<NodePropertyValues> = {}): NodePropertyVa
   ...overrides,
 });
 
+// The tabs as migration 013 creates them in property_tabs. Since 013 the service reads the tab
+// list, its order and the labels from there (findActiveTabs) instead of a fixed list in the code.
+const TABS: PropertyTab[] = [
+  { key: "allmant", label: "Allmänt", kind: "fields", sortOrder: 1, isActive: true },
+  { key: "handlingsslag", label: "Handlingsslag", kind: "fields", sortOrder: 2, isActive: true },
+  { key: "handlingstyper", label: "Handlingstyper", kind: "children", sortOrder: 3, isActive: true },
+  { key: "aktiviteter", label: "Aktiviteter", kind: "activities", sortOrder: 4, isActive: true },
+  { key: "diagram", label: "Diagram", kind: "diagram", sortOrder: 5, isActive: true },
+  { key: "beskrivning", label: "Beskrivning", kind: "fields", sortOrder: 6, isActive: true },
+  { key: "referenser", label: "Referenser", kind: "fields", sortOrder: 7, isActive: true },
+];
+
 const makeNodeType = (overrides: Partial<NodeType> = {}): NodeType => ({
   id: 20,
   code: "process",
@@ -102,19 +116,17 @@ describe("NodePropertyService", () => {
   let nodes: { findById: jest.Mock };
   let nodeTypes: { findOne: jest.Mock };
   let structures: { findById: jest.Mock };
-  let propertyDefinitions: { findActiveByNodeType: jest.Mock; findActiveOptions: jest.Mock };
+  let propertyDefinitions: { findActiveByNodeType: jest.Mock; findActiveOptions: jest.Mock; findActiveTabs: jest.Mock };
   let nodeProperties: { findByNodeId: jest.Mock; replaceValues: jest.Mock };
-  // Repository factories. They are jest.fn so we can see whether they were called with trx or without it.
+  // Two sets of repositories built from the same fakes: repos is what uow.repos gives (reads outside a
+  // transaction) and trxRepos is what uow.run gives (inside the transaction). They are different objects,
+  // so a test can see which set the service used.
   let repos: NodePropertyRepos;
-
-  let uow: {
-    repos: NodePropertyRepos;
-    run: jest.Mock;
-  };
-
+  let trxRepos: NodePropertyRepos;
+  let uow: { repos: NodePropertyRepos; run: jest.Mock };
   let service: NodePropertyService;
 
-  // Before each test: fake repositories + a fake knex whose transaction runs the callback immediately with a fake trx.
+  // Before each test: fake repositories + a fake UnitOfWork whose run calls the work right away with trxRepos.
   // The node, node type and structure exist by default (tests that need otherwise override them).
   beforeEach(() => {
     nodes = {
@@ -132,34 +144,20 @@ describe("NodePropertyService", () => {
     propertyDefinitions = {
       findActiveByNodeType: jest.fn().mockResolvedValue([]),
       findActiveOptions: jest.fn().mockResolvedValue([]),
+      findActiveTabs: jest.fn().mockResolvedValue(TABS),
     };
 
     nodeProperties = {
       findByNodeId: jest.fn().mockResolvedValue([]),
       replaceValues: jest.fn().mockResolvedValue(undefined),
     };
-
-    // Repositories are now objects, not factory functions.
-    repos = {
-      nodes,
-      nodeTypes,
-      structures,
-      propertyDefinitions,
-      nodeProperties,
-    } as unknown as NodePropertyRepos;
-
-    // Mock UnitOfWork
+    repos = { nodes, nodeTypes, structures, propertyDefinitions, nodeProperties } as unknown as NodePropertyRepos;
+    trxRepos = { nodes, nodeTypes, structures, propertyDefinitions, nodeProperties } as unknown as NodePropertyRepos;
     uow = {
       repos,
-
-      run: jest.fn(async (callback) => {
-        return callback(repos);
-      }),
+      run: jest.fn(async (work: (r: NodePropertyRepos) => Promise<unknown>) => work(trxRepos)),
     };
-
-    service = new NodePropertyService(
-      uow as unknown as UnitOfWork
-    );
+    service = new NodePropertyService(uow as unknown as UnitOfWork);
   });
 
   // =========================================================================
@@ -234,11 +232,13 @@ describe("NodePropertyService", () => {
           {
             tabKey: "allmant",
             label: "Allmänt",
+            kind: "fields",
             fields: [expect.objectContaining({ key: "name", values: [{ rowIndex: 0, value: "Hello", isOwn: null, publishedText: null }] })],
           },
           {
             tabKey: "beskrivning",
             label: "Beskrivning",
+            kind: "fields",
             fields: [
               expect.objectContaining({
                 key: "count",
@@ -433,12 +433,13 @@ describe("NodePropertyService", () => {
       expect(field.values).toEqual([{ rowIndex: 0, value: "stored", isOwn: true, publishedText: "Pub" }]);
     });
 
-    // TC254 (new, exposes a service bug): a tabKey equal to an inherited Object property such as "toString".
+    // TC254: a tabKey equal to an inherited Object property such as "toString".
     // What happens:
     //  1. A field with tabKey="toString".
-    //  2. asTabKey uses `value in TAB_LABELS`, and "toString" exists on every object through inheritance, so it is treated as a valid tab.
-    //  3. "toString" is not in TAB_ORDER, so the field silently disappears from the form.
-    //  4. Correct behavior: the field falls into allmant. This test fails until the service is fixed (use hasOwnProperty / Object.hasOwn).
+    //  2. "toString" is not one of the tabs in property_tabs, so it is not a valid tab.
+    //  3. The field falls into allmant instead of disappearing from the form.
+    //  (This test used to fail: the service checked `value in TAB_LABELS`, which is true for "toString". Since migration 013 the
+    //  service checks the tab list from property_tabs instead, which fixed it.)
     test("_TC254_getForm_doesNotTreatInheritedObjectKeysAsTabs", async () => {
       propertyDefinitions.findActiveByNodeType.mockResolvedValue([
         makeDefinition({ tabKey: "toString" }),
@@ -460,7 +461,7 @@ describe("NodePropertyService", () => {
     //  1. snapshotValues is called with an empty key list and returns {} immediately.
     //  2. No queries are made: neither findActiveByNodeType nor findByNodeId.
     test("_TC216_snapshotValues_returnsEmptyWithoutKeys", async () => {
-      await expect(service.snapshotValues(repos, { id: 1, nodeTypeId: 20 }, [])).resolves.toEqual({});
+      await expect(service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, [])).resolves.toEqual({});
       expect(propertyDefinitions.findActiveByNodeType).not.toHaveBeenCalled();
       expect(nodeProperties.findByNodeId).not.toHaveBeenCalled();
     });
@@ -480,7 +481,9 @@ describe("NodePropertyService", () => {
         makeStored({ propertyDefinitionId: 101, valueText: "ignored" }),
       ]);
 
-      await expect(service.snapshotValues(repos, { id: 1, nodeTypeId: 20 }, ["name", "unknown"])).resolves.toEqual({
+      await expect(service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["name", "unknown"])).resolves.toEqual({
+        name: [{ rowIndex: 0, value: "value", isOwn: null, publishedText: null }],
+      });
         name: [{ rowIndex: 0, value: "value", isOwn: null, publishedText: null }],
       });
       expect(propertyDefinitions.findActiveByNodeType).toHaveBeenCalledWith(20);
@@ -496,7 +499,7 @@ describe("NodePropertyService", () => {
         makeDefinition({ key: "other" }),
       ]);
 
-      await expect(service.snapshotValues(repos, { id: 1, nodeTypeId: 20 }, ["missing"])).resolves.toEqual({});
+      await expect(service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["missing"])).resolves.toEqual({});
       expect(nodeProperties.findByNodeId).toHaveBeenCalledWith(1);
     });
 
@@ -513,7 +516,12 @@ describe("NodePropertyService", () => {
         makeStored({ id: 501, valueText: "second", valueOrder: 1 }),
       ]);
 
-      await expect(service.snapshotValues(repos, { id: 1, nodeTypeId: 20 }, ["name"])).resolves.toEqual({
+      await expect(service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["name"])).resolves.toEqual({
+        name: [
+          { rowIndex: 0, value: "first", isOwn: null, publishedText: null },
+          { rowIndex: 1, value: "second", isOwn: null, publishedText: null },
+        ],
+      });
         name: [
           { rowIndex: 0, value: "first", isOwn: null, publishedText: null },
           { rowIndex: 1, value: "second", isOwn: null, publishedText: null },
@@ -523,41 +531,23 @@ describe("NodePropertyService", () => {
 
     // TC255 (new): snapshotValues must read inside the given transaction.
     // What happens:
-    //  1. We call snapshotValues(trx, ...) with one key.
-    //  2. The propertyDefinitions and nodeProperties factories are called with trx (not without it), otherwise the read would happen outside the transaction and could see different data from what the edit saves.
+    //  1. We call snapshotValues with a separate set of repositories (as if they came from a transaction) and one key.
+    //  2. The reads go to that set, and the normal repositories are not touched. Otherwise the read would happen outside the transaction and could see different data from what the edit saves.
     test("_TC255_snapshotValues_readsInsideTheGivenTransaction", async () => {
-      propertyDefinitions.findActiveByNodeType.mockResolvedValue([
-        makeDefinition({ id: 100, key: "name" }),
-      ]);
+      const given = {
+        propertyDefinitions: {
+          findActiveByNodeType: jest.fn().mockResolvedValue([makeDefinition()]),
+          findActiveOptions: jest.fn().mockResolvedValue([]),
+        },
+        nodeProperties: { findByNodeId: jest.fn().mockResolvedValue([]) },
+      };
 
-      nodeProperties.findByNodeId.mockResolvedValue([
-        makeStored({ propertyDefinitionId: 100, valueText: "Hello" }),
-      ]);
+      await service.snapshotValues(given as unknown as NodePropertyRepos, { id: 1, nodeTypeId: 20 }, ["name"]);
 
-      const result = await service.snapshotValues(
-          repos,
-          { id: 1, nodeTypeId: 20 },
-          ["name"]
-      );
-
-      expect(result).toEqual({
-        name: [
-          {
-            rowIndex: 0,
-            value: "Hello",
-            isOwn: null,
-            publishedText: null,
-          },
-        ],
-      });
-
-      expect(
-          propertyDefinitions.findActiveByNodeType
-      ).toHaveBeenCalledWith(20);
-
-      expect(
-          nodeProperties.findByNodeId
-      ).toHaveBeenCalledWith(1);
+      expect(given.propertyDefinitions.findActiveByNodeType).toHaveBeenCalledWith(20);
+      expect(given.nodeProperties.findByNodeId).toHaveBeenCalledWith(1);
+      expect(propertyDefinitions.findActiveByNodeType).not.toHaveBeenCalled();
+      expect(nodeProperties.findByNodeId).not.toHaveBeenCalled();
     });
   });
 
@@ -603,9 +593,9 @@ describe("NodePropertyService", () => {
 
     // TC240: Checks that an error from the transaction callback is not swallowed and is propagated to the caller unchanged.
     // What happens:
-    //  1. knex.transaction itself rejects with the error "transaction failed".
+    //  1. uow.run itself rejects with the error "transaction failed".
     //  2. saveValues passes that very same error object through (toBe) without swallowing it.
-    //  3. nodes.findById was not called because the callback never ran.
+    //  3. nodes.findById was not called because the work given to run never ran.
     test("_TC240_saveValues_propagatesTransactionCallbackErrors", async () => {
       const error = new Error("transaction failed");
       uow.run.mockRejectedValue(error);
@@ -614,18 +604,18 @@ describe("NodePropertyService", () => {
       expect(nodes.findById).not.toHaveBeenCalled();
     });
 
-    // TC241: Checks that repository factories receive the transaction during the save, and are called without a transaction when the form is reloaded after the save.
+    // TC241: Checks that the save uses the repositories of the transaction, and that the form is reloaded with the normal repositories after the save.
     // What happens:
-    //  1. We run saveValues successfully (the factories are the shared jest.fn, so no second service is needed).
-    //  2. During the save: nodes, propertyDefinitions and nodeProperties are called with trx.
-    //  3. When the form is reloaded after the save: the last call of each of nodes, propertyDefinitions and nodeProperties has no arguments.
+    //  1. We run saveValues successfully and watch the two inner steps (save and reload form).
+    //  2. The save got trxRepos, the set that uow.run gives inside the transaction.
+    //  3. The reload after the save got repos, the normal set from uow.repos (outside the transaction).
     test("_TC241_saveValues_passesTransactionToRepositoryFactories", async () => {
-      propertyDefinitions.findActiveByNodeType.mockResolvedValue([
-        makeDefinition(),
-      ]);
+      propertyDefinitions.findActiveByNodeType.mockResolvedValue([makeDefinition()]);
       nodeProperties.findByNodeId.mockResolvedValue([
         makeStored({ valueText: "new" }),
       ]);
+      const saveStep = jest.spyOn(service, "saveValuesInTransaction");
+      const reloadStep = jest.spyOn(service, "buildForm");
 
       const form = await service.saveValues(
           1,
@@ -649,6 +639,11 @@ describe("NodePropertyService", () => {
           nodeTypes.findOne.mock.invocationCallOrder[0]
       );
 
+      expect(saveStep).toHaveBeenCalledTimes(1);
+      expect(saveStep.mock.calls[0][0]).toBe(trxRepos);
+      expect(reloadStep).toHaveBeenCalledTimes(1);
+      expect(reloadStep.mock.calls[0][0]).toBe(repos);
+      expect(reloadStep.mock.calls[0][1]).toBe(1);
       expect(form.nodeId).toBe(1);
       expect(form.tabs[0].fields[0].values[0].value).toBe("new");
 
@@ -681,7 +676,7 @@ describe("NodePropertyService", () => {
     // Helper: runs the save in edit mode (requireAll=false) with userId=7 by default.
     // userId is deliberately a rest argument: we pass the value as is (even undefined); a default parameter would turn undefined into 7.
     const save = (inputs: unknown[] | undefined, requireAll = false, ...userId: Array<number | null | undefined>) =>
-      service.saveValuesInTransaction(repos, { id: 1, nodeTypeId: 20 }, inputs as never, userId.length ? userId[0] : 7, requireAll);
+      service.saveValuesInTransaction(trxRepos, { id: 1, nodeTypeId: 20 }, inputs as never, userId.length ? userId[0] : 7, requireAll);
 
     // --- Basic inputs ------------------------------------------------------
 
@@ -1273,6 +1268,33 @@ describe("NodePropertyService", () => {
         expect.objectContaining({ propertyDefinitionId: 101, valueText: "o" }),
         expect.objectContaining({ propertyDefinitionId: 100, valueText: "n" }),
       ]);
+    });
+
+    // TC273 (new): saving inside the transaction uses the given repositories for everything it reads and writes.
+    // What happens:
+    //  1. We call saveValuesInTransaction directly with a separate set of repositories (as if they came from a transaction).
+    //  2. The definitions are read and the values are saved through that set.
+    //  3. The normal repositories are never touched (no reads or writes outside the transaction).
+    test("_TC273_saveValuesInTransaction_usesTransactionForEveryRepository", async () => {
+      const given = {
+        propertyDefinitions: {
+          findActiveByNodeType: jest.fn().mockResolvedValue([makeDefinition()]),
+          findActiveOptions: jest.fn().mockResolvedValue([]),
+        },
+        nodeProperties: {
+          findByNodeId: jest.fn().mockResolvedValue([]),
+          replaceValues: jest.fn().mockResolvedValue(undefined),
+        },
+      };
+
+      await service.saveValuesInTransaction(
+        given as unknown as NodePropertyRepos, { id: 1, nodeTypeId: 20 }, [{ key: "name", value: "x" }], 7, false,
+      );
+
+      expect(given.propertyDefinitions.findActiveByNodeType).toHaveBeenCalledWith(20);
+      expect(given.nodeProperties.replaceValues).toHaveBeenCalledTimes(1);
+      expect(propertyDefinitions.findActiveByNodeType).not.toHaveBeenCalled();
+      expect(nodeProperties.replaceValues).not.toHaveBeenCalled();
     });
   });
 });

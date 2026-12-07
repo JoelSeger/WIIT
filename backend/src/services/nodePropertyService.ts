@@ -3,9 +3,8 @@ import { createRepositories, type Repositories } from "../repos/repositories";
 import type { PropertyDefinition } from "../models/property/propertyDefinition";
 import type { NodePropertyValues } from "../models/node/nodePropertyValues";
 import type { Node } from "../models/node/node";
+import type { PropertyTab } from "../models/property/propertyTab";
 import {
-  TAB_LABELS,
-  TAB_ORDER,
   type FormField,
   type FormFieldValue,
   type FormTab,
@@ -13,7 +12,6 @@ import {
   type NodeHeader,
   type PropertyScalar,
   type PropertyValueInput,
-  type TabKey,
 } from "../types/node.properties.types";
 import { NotFoundError, ValidationError } from "../services/errorService";
 import { UnitOfWork } from "../config/db";
@@ -29,8 +27,8 @@ const EMPTY: StoredValue = { valueText: null, valueNumber: null, valueDate: null
 
 /** The repositories this service uses. A test only has to fake these. */
 export type NodePropertyRepos = Pick<
-  Repositories,
-  "nodes" | "nodeTypes" | "structures" | "propertyDefinitions" | "nodeProperties"
+    Repositories,
+    "nodes" | "nodeTypes" | "structures" | "propertyDefinitions" | "nodeProperties"
 >;
 
 export class NodePropertyService {
@@ -41,7 +39,7 @@ export class NodePropertyService {
   // ---------------------------------------------------------------------------
 
   async getForm(nodeId: number): Promise<NodeForm> {
-      return this.buildForm(this.uow.repos, nodeId);
+    return this.buildForm(this.uow.repos, nodeId);
   }
 
   async buildForm(repos: NodePropertyRepos, nodeId: number): Promise<NodeForm> {
@@ -53,10 +51,11 @@ export class NodePropertyService {
     const defs = await repos.propertyDefinitions.findActiveByNodeType(node.nodeTypeId);
     const options = await repos.propertyDefinitions.findActiveOptions(defs.filter((d) => d.dataType === "enum").map((d) => d.id));
     const stored = await repos.nodeProperties.findByNodeId(nodeId);
+    const allTabs = await repos.propertyDefinitions.findActiveTabs();
 
-    const byTab = new Map<TabKey, FormField[]>();
+    const byTab = new Map<string, FormField[]>();
     for (const def of defs) {
-      const tabKey = this.asTabKey(def.tabKey);
+      const tabKey = this.asTabKey(def.tabKey, allTabs);
       const field: FormField = {
         key: def.key,
         label: def.label,
@@ -69,16 +68,18 @@ export class NodePropertyService {
         helpText: def.helpText,
         options: options.filter((o) => o.propertyDefinitionId === def.id).map((o) => o.value),
         values: stored
-          .filter((v) => v.propertyDefinitionId === def.id)
-          .map((v) => this.toFormValue(def, v)),
+            .filter((v) => v.propertyDefinitionId === def.id)
+            .map((v) => this.toFormValue(def, v)),
       };
       byTab.set(tabKey, [...(byTab.get(tabKey) ?? []), field]);
     }
 
-    const tabs: FormTab[] = TAB_ORDER.filter((k) => byTab.has(k)).map((k) => ({
-      tabKey: k,
-      label: TAB_LABELS[k],
-      fields: byTab.get(k)!,
+    // Tab order and labels come from property_tabs (migration 013). Only tabs with fields are sent.
+    const tabs: FormTab[] = allTabs.filter((t) => byTab.has(t.key)).map((t) => ({
+      tabKey: t.key,
+      label: t.label,
+      kind: t.kind,
+      fields: byTab.get(t.key)!,
     }));
 
     // The columns of the node itself (Namn, Beteckning, Giltig från/till …). They are not property
@@ -108,21 +109,21 @@ export class NodePropertyService {
    * what an edit changed (change_log). Call inside the transaction that does the edit.
    */
   async snapshotValues(
-    repos: NodePropertyRepos,
-    node: Pick<Node, "id" | "nodeTypeId">,
-    keys: string[],
+      repos: NodePropertyRepos,
+      node: Pick<Node, "id" | "nodeTypeId">,
+      keys: string[],
   ): Promise<Record<string, FormFieldValue[]>> {
     const result: Record<string, FormFieldValue[]> = {};
     if (keys.length === 0) return result;
 
     const defs = (await repos.propertyDefinitions.findActiveByNodeType(node.nodeTypeId))
-      .filter((d) => keys.includes(d.key));
+        .filter((d) => keys.includes(d.key));
     const stored = await repos.nodeProperties.findByNodeId(node.id);
 
     for (const def of defs) {
       result[def.key] = stored
-        .filter((v) => v.propertyDefinitionId === def.id)
-        .map((v) => this.toFormValue(def, v));
+          .filter((v) => v.propertyDefinitionId === def.id)
+          .map((v) => this.toFormValue(def, v));
     }
     return result;
   }
@@ -145,11 +146,11 @@ export class NodePropertyService {
    * requireAll = false (editing): only the fields sent are checked.
    */
   async saveValuesInTransaction(
-    repos: NodePropertyRepos,
-    node: Pick<Node, "id" | "nodeTypeId">,
-    inputs: PropertyValueInput[] | undefined,
-    userId: number | null | undefined,
-    requireAll: boolean,
+      repos: NodePropertyRepos,
+      node: Pick<Node, "id" | "nodeTypeId">,
+      inputs: PropertyValueInput[] | undefined,
+      userId: number | null | undefined,
+      requireAll: boolean,
   ): Promise<void> {
     const list = inputs ?? [];
     const defRepo = repos.propertyDefinitions;
@@ -188,9 +189,9 @@ export class NodePropertyService {
         }
         if (seenRows.has(rowIndex)) {
           throw new ValidationError(
-            def.isRepeatable
-              ? `Field '${key}': row ${rowIndex} was sent twice`
-              : `Field '${key}' can only have one value`,
+              def.isRepeatable
+                  ? `Field '${key}': row ${rowIndex} was sent twice`
+                  : `Field '${key}' can only have one value`,
           );
         }
         seenRows.add(rowIndex);
@@ -242,8 +243,12 @@ export class NodePropertyService {
     };
   }
 
-  private asTabKey(value: string | null): TabKey {
-    return value && value in TAB_LABELS ? (value as TabKey) : "allmant";
+  /**
+   * A field on a tab that is retired (or missing) is shown on Allmänt, so its values do not
+   * disappear from the form.
+   */
+  private asTabKey(value: string | null, tabs: PropertyTab[]): string {
+    return value && tabs.some((t) => t.key === value) ? value : "allmant";
   }
 
   private toDateString(d: unknown): string | null {
@@ -260,8 +265,8 @@ export class NodePropertyService {
    * What "Eget" means is not known yet, so it is stored as given and nothing depends on it.
    */
   private checkOwnPublished(
-    def: PropertyDefinition,
-    input: PropertyValueInput,
+      def: PropertyDefinition,
+      input: PropertyValueInput,
   ): { isOwn: boolean | null; publishedText: string | null } {
     const hasOwn = input.isOwn !== null && input.isOwn !== undefined;
     const published = typeof input.publishedText === "string" ? input.publishedText.trim() : "";
@@ -306,6 +311,13 @@ export class NodePropertyService {
         return { ...EMPTY, valueNumber: n };
       }
 
+      case "integer": {
+        // heltal (migration 013): stored in value_number like decimals, but must be whole
+        const n = typeof raw === "number" ? raw : Number(String(raw).trim());
+        if (!Number.isSafeInteger(n)) throw bad("a whole number");
+        return { ...EMPTY, valueNumber: n };
+      }
+
       case "date": {
         const text = String(raw).trim();
 
@@ -337,6 +349,7 @@ export class NodePropertyService {
   private readValue(def: PropertyDefinition, row: NodePropertyValues): PropertyScalar {
     switch (def.dataType) {
       case "number":
+      case "integer":
         return row.valueNumber === null || row.valueNumber === undefined ? null : Number(row.valueNumber);
       case "date": {
         const d = row.valueDate;

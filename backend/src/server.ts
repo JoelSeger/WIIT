@@ -8,7 +8,7 @@ import { createIndexRouter } from './routers/indexRoutes';
 import { createEadExportRouter } from './ead/exportRoute';
 import { createEadImportRouter } from './ead/importRoute';
 import { createNodeCreationRouter } from './routers/nodeCreationRoute';
-import { createNodeRouter } from './routers/nodeRoutes';
+import { createTreeRouter } from './routers/treeRoutes';
 import { createSearchRouter } from './routers/searchRoutes';
 import { createAuthRouter, devLoginAllowed } from './routers/authRoutes';
 import { createStructureRouter } from './routers/structureRoutes';
@@ -38,7 +38,7 @@ app.use((req, res, next) => {
 app.use('/', createIndexRouter());
 app.use('/api/auth', createAuthRouter(db));
 app.use('/api/users', createUserRouter(db));
-app.use('/api/node', createNodeRouter(db))
+app.use('/api/tree', createTreeRouter(db))
 app.use('/api/search', createSearchRouter(db));
 app.use('/api', createEadExportRouter({ knex: dbRaw, requireRole }));
 app.use('/api', createEadImportRouter({ knex: dbRaw, requireRole }));

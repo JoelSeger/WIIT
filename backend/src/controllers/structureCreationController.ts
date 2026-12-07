@@ -38,11 +38,8 @@ function validateBody(body: unknown): void {
 }
 
 export class StructureCreationController extends BaseController {
-  private readonly structureCreationService: StructureCreationService;
-
-  constructor(private readonly uow: UnitOfWork) {
+  constructor(private readonly structureCreationService: StructureCreationService) {
     super();
-    this.structureCreationService = new StructureCreationService(uow);
   }
 
   /** POST /api/structures */
