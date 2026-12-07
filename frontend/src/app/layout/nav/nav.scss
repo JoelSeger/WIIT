@@ -8,20 +8,19 @@ $hover-background: rgba(0, 0, 0, 0.1);
   justify-content: space-between;
   background-color: $nav-background;
   width: 100%;
-  min-height: 32px;
+  min-height: 40px;
   padding: 3px 0.6rem;
   box-sizing: border-box;
+  overflow: hidden;
 
   .nav-search {
   position: relative;
   width: 350px;
   margin-left: auto;
   margin-right: 2rem;
-  padding: 7px;
 
   input {
     width: 100%;
-    padding: 6px 10px;
     border: 1px solid #cccccc;
     border-radius: 4px;
     box-sizing: border-box;

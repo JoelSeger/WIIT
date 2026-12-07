@@ -1,11 +1,9 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { LoadingSpinner } from './components/loading-spinner/loading-spinner';
-import { NotificationPopup } from './components/notification-popup/notification-popup';
 import { LoginService } from './core/services/login.service';
 
 @Component({
-  imports: [RouterOutlet, LoadingSpinner, NotificationPopup],
+  imports: [RouterOutlet],
   standalone: true,
   selector: 'app-root',
   styleUrl: './app.scss',
