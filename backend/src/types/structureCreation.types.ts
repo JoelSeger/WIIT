@@ -12,7 +12,6 @@ export interface NewArchiveInput {
   name: string;
 }
 
-
 export interface NewStructureInput {
   code: string;
   name: string;

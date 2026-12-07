@@ -1,9 +1,9 @@
-    import { Structure } from "../models/structure/structure";
+import { Structure } from "../models/structure/structure";
 import { Node } from "../models/node/node";
 import { UnitOfWork } from "../config/db";
 import type {
-    StructureExtras,
-    StructureExtrasPatch,
+    StructureTabData,
+    StructureTabDataPatch,
     StructureFieldDefinition,
     StructureFieldValue,
     StructureTabKey,
@@ -91,8 +91,8 @@ export class StructureEditService {
         const previous = structure.previousStructureId
             ? await repos.structures.findById(structure.previousStructureId)
             : undefined;
-        const extras = await repos.structureExtras.find(structure.id);
-        const definitions = await repos.structureExtras.findDefinitions(structure.structureType);
+        const tabData = await repos.structureTabData.find(structure.id);
+        const definitions = await repos.structureTabData.findDefinitions(structure.structureType);
 
         return {
             id: structure.id,
@@ -102,19 +102,19 @@ export class StructureEditService {
                 name: structure.name,
                 version: structure.version ?? null,
                 isPublished: Boolean(structure.isPublished),
-                isUnderWork: extras.isUnderWork,
-                isListedInNavigator: extras.isListedInNavigator,
+                isUnderWork: tabData.isUnderWork,
+                isListedInNavigator: tabData.isListedInNavigator,
                 previousStructure: previous
                     ? { id: previous.id, name: previous.name, version: previous.version ?? null }
                     : null,
                 archives: await this.findArchives(structure.id),
                 validFrom: this.toDateString(structure.validFrom),
                 validTo: this.toDateString(structure.validTo),
-                fields: this.fieldsOfTab("allmant", definitions, extras),
+                fields: this.fieldsOfTab("allmant", definitions, tabData),
             },
             beskrivning: {
                 description: structure.description ?? null,
-                fields: this.fieldsOfTab("beskrivning", definitions, extras),
+                fields: this.fieldsOfTab("beskrivning", definitions, tabData),
             },
             strukturenheter: {
                 total: await repos.nodes.countByStructure(structure.id),
@@ -128,7 +128,7 @@ export class StructureEditService {
                 updatedAt: structure.updatedAt ?? null,
                 updatedBy: structure.updatedBy ?? null,
             },
-            extrasPersistent: repos.structureExtras.persistent,
+            tabDataPersistent: repos.structureTabData.persistent,
         };
     }
 
@@ -167,39 +167,39 @@ export class StructureEditService {
                     repos.structures, structure.id, structure.structureType, changes.previousStructureId);
             }
 
-            // --- extras: work out what changes, still without writing ---------------------------
-            const before = await repos.structureExtras.find(structure.id);
-            const patch: StructureExtrasPatch = {};
-            const extrasOld: Record<string, unknown> = {};
-            const extrasNew: Record<string, unknown> = {};
+            // --- tab data: work out what changes, still without writing -------------------------
+            const before = await repos.structureTabData.find(structure.id);
+            const patch: StructureTabDataPatch = {};
+            const tabDataOld: Record<string, unknown> = {};
+            const tabDataNew: Record<string, unknown> = {};
 
             for (const flag of ["isUnderWork", "isListedInNavigator"] as const) {
                 const sent = request[flag];
                 if (sent === undefined || sent === before[flag]) continue;
                 patch[flag] = sent;
-                extrasOld[flag] = before[flag];
-                extrasNew[flag] = sent;
+                tabDataOld[flag] = before[flag];
+                tabDataNew[flag] = sent;
             }
 
             if (request.fields && request.fields.length > 0) {
-                const definitions = await repos.structureExtras.findDefinitions(structure.structureType);
+                const definitions = await repos.structureTabData.findDefinitions(structure.structureType);
                 const wanted = validateFieldInputs(definitions, request.fields);
                 const changed = wanted.filter((w) => !this.sameField(w, before.fields.find((f) => f.key === w.key)));
                 if (changed.length > 0) {
                     patch.fields = changed;
-                    extrasOld.fields = Object.fromEntries(
+                    tabDataOld.fields = Object.fromEntries(
                         changed.map((c) => [c.key, before.fields.find((f) => f.key === c.key) ?? null]));
-                    extrasNew.fields = Object.fromEntries(
+                    tabDataNew.fields = Object.fromEntries(
                         changed.map((c) => [c.key, this.isEmpty(c) ? null : c]));
                 }
             }
 
             const columnsChanged = Object.keys(changes).length > 0;
-            const extrasChanged = Object.keys(patch).length > 0;
-            if (!columnsChanged && !extrasChanged) return; // nothing changed: write nothing, log nothing
+            const tabDataChanged = Object.keys(patch).length > 0;
+            if (!columnsChanged && !tabDataChanged) return; // nothing changed: write nothing, log nothing
 
             // --- 2. columns ---------------------------------------------------------------------
-            // updatedAt / updatedBy are stamped even when only the extras changed: the page was edited.
+            // updatedAt / updatedBy are stamped even when only the tab data changed: the page was edited.
             // Dates go in as YYYY-MM-DD text, like everywhere else in the app (the model says Date).
             await repos.structures.update(structure.id, {
                 ...(changes as unknown as Partial<Structure>),
@@ -207,13 +207,13 @@ export class StructureEditService {
                 updatedBy: request.updatedBy,
             });
 
-            // --- 3. extras (last: the in-memory store cannot be rolled back) --------------------
-            if (extrasChanged) await repos.structureExtras.save(structure.id, patch, request.updatedBy);
+            // --- 3. tab data (last: the in-memory store cannot be rolled back) ------------------
+            if (tabDataChanged) await repos.structureTabData.save(structure.id, patch, request.updatedBy);
 
             // --- 4. traceability ----------------------------------------------------------------
-            if (extrasChanged) {
-                oldValues.extras = extrasOld;
-                newValues.extras = extrasNew;
+            if (tabDataChanged) {
+                oldValues.tabData = tabDataOld;
+                newValues.tabData = tabDataNew;
             }
             await repos.changeLog.record({
                 entityType: "structure",
@@ -237,12 +237,12 @@ export class StructureEditService {
     private fieldsOfTab(
         tab: StructureTabKey,
         definitions: StructureFieldDefinition[],
-        extras: StructureExtras,
+        tabData: StructureTabData,
     ): StructureFieldDto[] {
         return definitions
             .filter((def) => def.tab === tab)
             .map((def) => {
-                const stored = extras.fields.find((f) => f.key === def.key);
+                const stored = tabData.fields.find((f) => f.key === def.key);
                 return {
                     key: def.key,
                     label: def.label,

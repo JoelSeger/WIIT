@@ -5,7 +5,7 @@ import type { Structure } from "../models/structure/structure";
 import type {
   CreateStructureRequest,
 } from "../types/structureCreation.types";
-import type { StructureExtras, StructureExtrasPatch } from "../models/structure/structureTabData";
+import type { StructureTabData, StructureTabDataPatch } from "../models/structure/structureTabData";
 import { ConflictError, NotFoundError, ValidationError } from "./errorService";
 import { assertValidPreviousVersion, validateFieldInputs } from "./structureTabDataRules";
 import { UnitOfWork } from "../config/db";
@@ -15,7 +15,7 @@ export interface CreateStructureResult {
   archive: Archive;
   structure: Structure;
   /** Under arbete, Listas i navigatorn and Beskrivningsfält of the new structure. */
-  extras: StructureExtras;
+  tabData: StructureTabData;
 }
 
 export class StructureCreationService {
@@ -129,7 +129,7 @@ export class StructureCreationService {
         await assertValidPreviousVersion(repos.structures, null, "klassificering", previousStructureId);
       }
       const fieldValues = request.structure.fields && request.structure.fields.length > 0
-          ? validateFieldInputs(await repos.structureExtras.findDefinitions("klassificering"), request.structure.fields)
+          ? validateFieldInputs(await repos.structureTabData.findDefinitions("klassificering"), request.structure.fields)
           : [];
 
       // Create structure
@@ -166,22 +166,22 @@ export class StructureCreationService {
       });
 
       // Under arbete, Listas i navigatorn and Beskrivningsfält. Last in the transaction because
-      // the in-memory store cannot be rolled back (see structureExtrasRepository.ts).
-      const extrasPatch: StructureExtrasPatch = {};
-      if (request.structure.isUnderWork !== undefined) extrasPatch.isUnderWork = request.structure.isUnderWork;
+      // the in-memory store cannot be rolled back (see structureTabDataRepository.ts).
+      const tabDataPatch: StructureTabDataPatch = {};
+      if (request.structure.isUnderWork !== undefined) tabDataPatch.isUnderWork = request.structure.isUnderWork;
       if (request.structure.isListedInNavigator !== undefined) {
-        extrasPatch.isListedInNavigator = request.structure.isListedInNavigator;
+        tabDataPatch.isListedInNavigator = request.structure.isListedInNavigator;
       }
-      if (fieldValues.length > 0) extrasPatch.fields = fieldValues;
-      if (Object.keys(extrasPatch).length > 0) {
-        await repos.structureExtras.save(structure.id, extrasPatch, request.createdBy);
+      if (fieldValues.length > 0) tabDataPatch.fields = fieldValues;
+      if (Object.keys(tabDataPatch).length > 0) {
+        await repos.structureTabData.save(structure.id, tabDataPatch, request.createdBy);
       }
 
       return {
         archiveCreator: createdCreator,
         archive,
         structure,
-        extras: await repos.structureExtras.find(structure.id),
+        tabData: await repos.structureTabData.find(structure.id),
       };
     });
   }

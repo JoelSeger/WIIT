@@ -13,7 +13,9 @@ import { StructureRepository } from "./structureRepository";
 import { UserRepository } from "./userRepository";
 import { AdGroupRoleRepository } from "./adGroupRoleRepository";
 import { SearchRepository } from "./searchRepository";
-import { StructureExtrasRepository } from "./structureTabRepository";
+import { DbStructureTabDataRepository } from "./dbStructureTabDataRepository";   // instead of StructureTabDataRepository
+// Tillfälligt, ska tas bort sedan
+import { StructureTabDataRepository } from "./structureTabDataRepository";
 
 
 // This is currently a very cheap to run but if we ever increase the amout of repos substantionally,
@@ -33,8 +35,9 @@ const registry = {
   user: UserRepository,
   adGroupRoles: AdGroupRoleRepository,
   search: SearchRepository,
-  // Temporary in-memory store. Swap for DbStructureExtrasRepository once the migration exists (handoff/README.md).
-  structureExtras: StructureExtrasRepository,
+  // Temporary in-memory store. Swap for DbStructureTabDataRepository once the migration exists (handoff/README.md).
+  structureTabData: StructureTabDataRepository,
+  dbStructureTabData: DbStructureTabDataRepository,
 } satisfies Record<string, new (db: Knex) => unknown>;   // compile error if a repo has another constructor
 
 export type Repositories = {

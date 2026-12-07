@@ -7,10 +7,6 @@
  * Everything else on the page (Namn, Version, Giltig fr o m / t o m, Föregående version,
  * Beskrivning) already has a column in `structures`.
  *
- * The code only talks to the StructureExtrasStore interface. Today it is answered by an
- * in-memory store (repos/structureTabRepository.ts). When the database has the columns and
- * tables, the same interface is answered by repos/dbStructureExtrasRepository.ts and nothing
- * else changes. See handoff/README.md.
  */
 
 export type StructureFieldDataType = "text" | "longtext" | "url" | "date";
@@ -43,21 +39,21 @@ export interface StructureFieldValue {
     publishedText: string | null;
 }
 
-export interface StructureExtras {
+export interface StructureTabData {
     isUnderWork: boolean;
     isListedInNavigator: boolean;
     fields: StructureFieldValue[];
 }
 
 /** What a save changes. Left out = not touched. A field with nothing in it is removed. */
-export interface StructureExtrasPatch {
+export interface StructureTabDataPatch {
     isUnderWork?: boolean;
     isListedInNavigator?: boolean;
     fields?: StructureFieldValue[];
 }
 
-/** What a structure that has never been given extras looks like (the defaults of the page). */
-export const DEFAULT_STRUCTURE_EXTRAS: Readonly<StructureExtras> = {
+/** What a structure that has never been given tab data looks like (the defaults of the page). */
+export const DEFAULT_STRUCTURE_TAB_DATA: Readonly<StructureTabData> = {
     isUnderWork: false,
     isListedInNavigator: true,
     fields: [],
@@ -66,12 +62,12 @@ export const DEFAULT_STRUCTURE_EXTRAS: Readonly<StructureExtras> = {
 export const isEmptyFieldValue = (f: StructureFieldValue): boolean =>
     f.value === null && f.isOwn === null && f.publishedText === null;
 
-export interface StructureExtrasStore {
+export interface StructureTabDataStore {
     /** false = lost when the server restarts. Shown in the API answer so nobody is surprised. */
     readonly persistent: boolean;
     /** The Beskrivningsfält a kind of structure has, in table order. */
     findDefinitions(structureType: string): Promise<StructureFieldDefinition[]>;
     /** What is stored for one structure; the defaults if nothing is. */
-    find(structureId: number): Promise<StructureExtras>;
-    save(structureId: number, patch: StructureExtrasPatch, userId: number | null): Promise<void>;
+    find(structureId: number): Promise<StructureTabData>;
+    save(structureId: number, patch: StructureTabDataPatch, userId: number | null): Promise<void>;
 }

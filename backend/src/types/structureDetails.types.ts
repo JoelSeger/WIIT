@@ -119,7 +119,7 @@ export interface StructureDetails {
     strukturenheter: StructureUnitsTab;
     metadata: StructureMetadata;
     /** false = isUnderWork, isListedInNavigator and the fields are kept in memory only (lost on restart). */
-    extrasPersistent: boolean;
+    tabDataPersistent: boolean;
 }
 
 /** One row of the Strukturenheter table. */
