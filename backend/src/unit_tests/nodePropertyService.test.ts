@@ -1,4 +1,3 @@
-import type { UnitOfWork } from "../config/db";
 import type { Node } from "../models/node/node";
 import type { NodeType } from "../models/node/nodeType";
 import type { PropertyDefinition } from "../models/property/propertyDefinition";
@@ -481,9 +480,9 @@ describe("NodePropertyService", () => {
         makeStored({ propertyDefinitionId: 101, valueText: "ignored" }),
       ]);
 
-      await expect(service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["name", "unknown"])).resolves.toEqual({
-        name: [{ rowIndex: 0, value: "value", isOwn: null, publishedText: null }],
-      });
+      await expect(
+          service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["name", "unknown"])
+      ).resolves.toEqual({
         name: [{ rowIndex: 0, value: "value", isOwn: null, publishedText: null }],
       });
       expect(propertyDefinitions.findActiveByNodeType).toHaveBeenCalledWith(20);
@@ -516,12 +515,9 @@ describe("NodePropertyService", () => {
         makeStored({ id: 501, valueText: "second", valueOrder: 1 }),
       ]);
 
-      await expect(service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["name"])).resolves.toEqual({
-        name: [
-          { rowIndex: 0, value: "first", isOwn: null, publishedText: null },
-          { rowIndex: 1, value: "second", isOwn: null, publishedText: null },
-        ],
-      });
+      await expect(
+          service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["name"])
+      ).resolves.toEqual({
         name: [
           { rowIndex: 0, value: "first", isOwn: null, publishedText: null },
           { rowIndex: 1, value: "second", isOwn: null, publishedText: null },

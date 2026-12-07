@@ -22,7 +22,7 @@ export function createStructureRouter(db: Knex): Router {
   const uow = new UnitOfWork(db);
   const structureEdit= new StructureEditController(new StructureEditService(uow), new StructureUnitsService(uow));
   const creationController = new StructureCreationController(new StructureCreationService(new UnitOfWork(db)));
-  
+
   // Rework this to fit the current pattern
   router.get("/summaries", controller.findSummaries);
 

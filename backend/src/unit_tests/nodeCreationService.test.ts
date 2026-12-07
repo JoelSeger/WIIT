@@ -27,8 +27,6 @@ import type { UnitOfWork } from '../config/db';
 import type { Node } from '../models/node/node';
 import type { NodeType } from '../models/node/nodeType';
 import type { Structure } from '../models/structure/structure';
-import type { UnitOfWork } from '../config/db';
-import type { NodeEditProperties } from '../services/nodeEditService';
 import { ConflictError, NotFoundError, ValidationError } from '../services/errorService';
 import {
     NodeCreationService,
