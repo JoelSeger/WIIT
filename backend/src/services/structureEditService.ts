@@ -91,8 +91,8 @@ export class StructureEditService {
         const previous = structure.previousStructureId
             ? await repos.structures.findById(structure.previousStructureId)
             : undefined;
-        const tabData = await repos.structureTabData.find(structure.id);
-        const definitions = await repos.structureTabData.findDefinitions(structure.structureType);
+        const tabData = await repos.dbStructureTabData.find(structure.id);
+        const definitions = await repos.dbStructureTabData.findDefinitions(structure.structureType);
 
         return {
             id: structure.id,
@@ -128,7 +128,7 @@ export class StructureEditService {
                 updatedAt: structure.updatedAt ?? null,
                 updatedBy: structure.updatedBy ?? null,
             },
-            tabDataPersistent: repos.structureTabData.persistent,
+            tabDataPersistent: repos.dbStructureTabData.persistent,
         };
     }
 
@@ -168,7 +168,7 @@ export class StructureEditService {
             }
 
             // --- tab data: work out what changes, still without writing -------------------------
-            const before = await repos.structureTabData.find(structure.id);
+            const before = await repos.dbStructureTabData.find(structure.id);
             const patch: StructureTabDataPatch = {};
             const tabDataOld: Record<string, unknown> = {};
             const tabDataNew: Record<string, unknown> = {};
@@ -182,7 +182,7 @@ export class StructureEditService {
             }
 
             if (request.fields && request.fields.length > 0) {
-                const definitions = await repos.structureTabData.findDefinitions(structure.structureType);
+                const definitions = await repos.dbStructureTabData.findDefinitions(structure.structureType);
                 const wanted = validateFieldInputs(definitions, request.fields);
                 const changed = wanted.filter((w) => !this.sameField(w, before.fields.find((f) => f.key === w.key)));
                 if (changed.length > 0) {
@@ -208,7 +208,7 @@ export class StructureEditService {
             });
 
             // --- 3. tab data (last: the in-memory store cannot be rolled back) ------------------
-            if (tabDataChanged) await repos.structureTabData.save(structure.id, patch, request.updatedBy);
+            if (tabDataChanged) await repos.dbStructureTabData.save(structure.id, patch, request.updatedBy);
 
             // --- 4. traceability ----------------------------------------------------------------
             if (tabDataChanged) {
