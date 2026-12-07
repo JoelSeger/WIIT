@@ -129,7 +129,7 @@ export class StructureCreationService {
         await assertValidPreviousVersion(repos.structures, null, "klassificering", previousStructureId);
       }
       const fieldValues = request.structure.fields && request.structure.fields.length > 0
-          ? validateFieldInputs(await repos.structureTabData.findDefinitions("klassificering"), request.structure.fields)
+          ? validateFieldInputs(await repos.dbStructureTabData.findDefinitions("klassificering"), request.structure.fields)
           : [];
 
       // Create structure
@@ -174,14 +174,14 @@ export class StructureCreationService {
       }
       if (fieldValues.length > 0) tabDataPatch.fields = fieldValues;
       if (Object.keys(tabDataPatch).length > 0) {
-        await repos.structureTabData.save(structure.id, tabDataPatch, request.createdBy);
+        await repos.dbStructureTabData.save(structure.id, tabDataPatch, request.createdBy);
       }
 
       return {
         archiveCreator: createdCreator,
         archive,
         structure,
-        tabData: await repos.structureTabData.find(structure.id),
+        tabData: await repos.dbStructureTabData.find(structure.id),
       };
     });
   }
