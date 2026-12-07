@@ -43,7 +43,7 @@ export class StructureEditService {
      })
   }
 
-    async findSummeries(type: string | undefined, publicOnly: boolean): Promise<Array<Pick<Structure,
+    async findSummaries(type: string | undefined, publicOnly: boolean): Promise<Array<Pick<Structure,
         "id" | "code" | "name" | "structureType" | "isPublished" | "version">>> {
         return this.uow.repos.structures.findSummaries(type, publicOnly);
     }

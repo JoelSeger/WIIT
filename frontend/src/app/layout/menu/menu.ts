@@ -36,7 +36,7 @@ export class Menu implements OnInit {
   structureError = signal<boolean>(false);
 
   ngOnInit() {
-    this.http.get<{ success: boolean; data: StructureSummary[] }>('/api/structures').subscribe({
+    this.http.get<{ success: boolean; data: StructureSummary[] }>('/api/structures/summaries').subscribe({
       next: (res) => {
         const published = res.data ?? [];
         // Struktur först, sedan Förvaring

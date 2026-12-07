@@ -112,6 +112,28 @@ for (const [, suiteAttrs, suiteBody] of suites) {
     }
 }
 
+// Integration tests (backend to database), from their own XML (see src/u_Integration_tests/jest.config.js).
+// Shown in a separate table at the bottom. Skipped if the file is missing or not from this test run.
+const integrationPath = `${reportsDir}/junit-integration.xml`;
+if (existsSync(integrationPath) && Math.abs(statSync(integrationPath).mtimeMs - junitMtime) < 5 * 60 * 1000) {
+    const integrationXml = readFileSync(integrationPath, 'utf8');
+    md += '\n## 🔗 Integration Tests (backend to database)\n\n';
+    md += '| ID | Endpoint / function | Status |\n';
+    md += '|----|---------------------|--------|\n';
+    for (const [, suiteAttrs, suiteBody] of integrationXml.matchAll(/<testsuite\s+([^>]*)>([\s\S]*?)<\/testsuite>/g)) {
+        const endpoint = (suiteAttrs.match(/\bname="([^"]*)"/) || [])[1] || 'unknown';
+        for (const [, attrs, body = ''] of suiteBody.matchAll(testcaseRe)) {
+            // "GET /api/search _IT01_search_publicUserOnlyFindsPublishedNodes" → IT01 + the test's description
+            const fullName = (attrs.match(/\bname="([^"]*)"/) || [])[1] || '';
+            const m = fullName.match(/_([^_\s]+)_(.+)$/);
+            const id = m ? m[1] : '—';
+            const what = m ? m[2] : fullName;
+            const failed = body.includes('<failure') || body.includes('<error');
+            md += `| ${id} | \`${endpoint}\` – ${what} | ${failed ? '❌ Failed' : '✅ Passed'} |\n`;
+        }
+    }
+}
+
 writeFileSync(summaryLatest, md);
 const archiveMd = `${reportsDir}/test-summary_${ts}.md`;
 writeFileSync(archiveMd, md);

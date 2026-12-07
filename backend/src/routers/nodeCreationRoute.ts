@@ -36,7 +36,7 @@ export function createNodeCreationRouter(db: Knex): Router {
   router.get("/:id/activities", requireRole("editor"), properties.getActivities);
     // Can be created on a process
   router.put("/:id/activities", requireRole("editor"), properties.saveActivities);
-  router.put("/:id/publish", requireRole("editor"), properties.publishUnpublishNode)
+  router.patch("/:id/publish", requireRole("editor"), properties.publishUnpublishNode)
 
   return router;
 }
