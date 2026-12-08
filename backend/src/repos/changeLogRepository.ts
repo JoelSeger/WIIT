@@ -8,6 +8,7 @@ export class ChangeLogRepository extends CrudRepository<ChangeLog> {
     super(knex, "change_log");
   }
 
+    //TODO: DOES THE DATABASE CHANGE "CHANGEDAT" WHEN UPDATED???
   //ID and changedAt should be handled by the database not the program.
     async record(entry: Omit<ChangeLog, "id" | "changedAt">): Promise<void> {
         await this.qb()

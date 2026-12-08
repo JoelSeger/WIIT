@@ -27,7 +27,7 @@ export class NodeActivityService {
       return this.buildList(this.uow.repos, nodeId);
   }
 
-  async buildList(repos: NodeActivityRepos, nodeId: number): Promise<ActivityDto[]> {
+  private async buildList(repos: NodeActivityRepos, nodeId: number): Promise<ActivityDto[]> {
     const node = await repos.nodes.findById(nodeId);
     if (!node) throw new NotFoundError(`Node ${nodeId} was not found`);
 
@@ -45,6 +45,7 @@ export class NodeActivityService {
     }));
   }
 
+    //TODO: SKA DETTA CHANGELOGGAS?
   /** Replaces the whole activity list of a node. The order of the array becomes the sort order. */
   async replace(nodeId: number, inputs: ActivityInput[]): Promise<ActivityDto[]> {
     await this.uow.run(async (repos) => {

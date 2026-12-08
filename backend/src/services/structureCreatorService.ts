@@ -117,6 +117,17 @@ export class StructureCreationService {
           updatedAt: now,
           updatedBy: request.createdBy,
         });
+
+        await repos.changeLog.record({
+          entityType: "archive",
+          entityId: archive.id,
+          structureId: archive.archiveCreatorId,
+          action: "create",
+          oldValue: null,
+          newValue: JSON.stringify(archive),
+          comment: null,
+          changedBy: request.createdBy
+        })
       }
 
       // Create structure
@@ -143,14 +154,36 @@ export class StructureCreationService {
         updatedBy: request.createdBy,
       });
 
+      await repos.changeLog.record({
+        entityType: "structure",
+        entityId: structure.id,
+        structureId: structure.id,
+        action: "create",
+        oldValue: null,
+        newValue: JSON.stringify(structure),
+        comment: null,
+        changedBy: request.createdBy
+      });
+
       // 5. Link an archive to a structure
-      await repos.archiveStructures.create({
+      const link = await repos.archiveStructures.create({
         archiveId: archive.id,
         structureId: structure.id,
         validFrom: null,
         validTo: null,
         createdBy: request.createdBy,
       });
+
+        await repos.changeLog.record({
+            entityType: "archiveStructures",
+            entityId: link.id,
+            structureId: link.structureId,
+            action: "create",
+            oldValue: null,
+            newValue: JSON.stringify(link),
+            comment: `Added a link between structure: ${link.structureId} and archive: ${link.archiveId}`,
+            changedBy: request.createdBy
+        });
 
 
       return {
