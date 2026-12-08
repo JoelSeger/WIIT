@@ -63,6 +63,49 @@ export class NodeRepository extends CrudRepository<Node> {
     return found;
   }
 
+  /**
+   * Which of `nodeIds` the public may see (F1.4.4, F2.1): the node, every node above it and its
+   * structure are published. The same rule as the public tree, where an unpublished node hides
+   * its whole branch.
+   *
+   * Climbs the parent_id chain of all nodes at the same time, one query per level, the same way
+   * as filterDescendantsOf.
+   */
+  async filterPubliclyVisible(nodeIds: number[]): Promise<Set<number>> {
+    // nodeId -> the node on its path we have climbed to so far (starts at the node itself)
+    let climbing = new Map<number, number>([...new Set(nodeIds)].map((id) => [id, id]));
+    const structureOf = new Map<number, number>();   // nodeId -> its structure, once the top is reached
+
+    for (let level = 0; level < 100 && climbing.size > 0; level++) {
+      const current = [...new Set(climbing.values())];
+      const rows = new Map<number, { parent: number | null; published: unknown; structure: number }>();
+      for (let i = 0; i < current.length; i += 500) {   // MSSQL allows at most 2100 parameters
+        const part: { id: number; parent: number | null; published: unknown; structure: number }[] = await this.qb()
+          .whereIn("id", current.slice(i, i + 500))
+          .select({ id: "id", parent: "parent_id", published: "is_published", structure: "structure_id" });
+        for (const r of part) rows.set(r.id, r);
+      }
+
+      const next = new Map<number, number>();
+      for (const [nodeId, at] of climbing) {
+        const row = rows.get(at);
+        if (!row || !row.published) continue;            // unpublished on the way: hidden
+        if (row.parent == null) structureOf.set(nodeId, row.structure);
+        else next.set(nodeId, row.parent);
+      }
+      climbing = next;
+    }
+
+    if (structureOf.size === 0) return new Set();
+    const published = new Set<number>(
+      await this.qb("structures")
+        .whereIn("id", [...new Set(structureOf.values())])
+        .where("is_published", true)
+        .pluck("id"),
+    );
+    return new Set([...structureOf].filter(([, s]) => published.has(s)).map(([nodeId]) => nodeId));
+  }
+
   async findById(id: number): Promise<Node | undefined> {
     const row = await this.qb().where({ id }).first();
     return row ? this.mapNode(row) : undefined;

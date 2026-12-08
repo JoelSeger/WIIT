@@ -17,6 +17,11 @@
  *    and the table Alternativa namn. Beteckning is left out: kunden do
  *    not use it. The fields that are lists in Klara (Huvudkategori, Depåer …) come later.
  *
+ * 6. relation_type_rules: which node type may have a relation of a given type, and in which
+ *    structure type the other node must lie. Works like node_type_rules does for parent and
+ *    child. The first rule: a handlingstyp förvaras i a node in a Förvaring. An arkivschema
+ *    (EAD2) never gets one: its own structure already says where things are kept.
+ *
  * 3 and 4 find a node type the way the EAD import does (eadImport.ts findNodeType), or create
  * it, so the import uses these types instead of making new ones.
  *
@@ -76,6 +81,12 @@ const KLASS_RULES = {
   processgrupp:      ['processgrupp', 'process'],
   process:           ['handlingstyp'],
 };
+
+// Which node type may have which relation, and where the other node must lie (6).
+// from = the code of a node type in KLASS_TYPES or FE_TYPES, to = a structure type.
+const RELATION_RULES = [
+  { relation: 'forvaras_i', from: { structureType: 'klassificering', code: 'handlingstyp' }, toStructureType: 'forvaring' },
+];
 
 // Fields on an arkivbildare (5), all on the Allmänt tab as in Klara. None is required: only
 // Namn is, and that is a column. Fields with the same group_key are the columns of one table,
@@ -173,6 +184,42 @@ async function addAllNodeTypes(knex) {
   await addNodeTypes(knex, 'klassificering', KLASS_TYPES, KLASS_RULES);
 }
 
+/** The table of 6. The key is the whole row, so the same rule cannot be added twice. */
+async function createRelationTypeRules(knex) {
+  await knex.schema.createTable('relation_type_rules', (t) => {
+    // Removing a relation type removes its rules (only one cascade path, so SQL Server allows it)
+    t.integer('relation_type_id').notNullable()
+      .references('id').inTable('relation_types').onDelete('CASCADE');
+    // A node type that a rule uses cannot be removed, the same as in node_type_rules
+    t.integer('from_node_type_id').notNullable()
+      .references('id').inTable('node_types').onDelete('NO ACTION');
+    t.string('to_structure_type', 20).notNullable()
+      .references('code').inTable('structure_types').onDelete('NO ACTION');
+    t.primary(['relation_type_id', 'from_node_type_id', 'to_structure_type']);
+  });
+}
+
+/** The rules in RELATION_RULES (6). Adds only what is missing. The node type is found the
+ *  same way as in 3 and 4, so it is the row the import and the tree already use.
+ *  Exported for seed 07: seed 01 empties the table and inserts forvaras_i again. */
+async function addRelationTypeRules(knex) {
+  const allTypes = [...KLASS_TYPES.map((t) => ['klassificering', t]), ...FE_TYPES.map((t) => ['forvaring', t])];
+
+  for (const r of RELATION_RULES) {
+    const relation = await knex('relation_types').where({ code: r.relation }).first('id');
+    if (!relation) continue;   // seed 01 inserts it; a real database got it in 2
+
+    const [structureType, type] = allTypes.find(([st, t]) => st === r.from.structureType && t.code === r.from.code);
+    const rule = {
+      relation_type_id: relation.id,
+      from_node_type_id: await findOrCreateNodeType(knex, structureType, type),
+      to_structure_type: r.toStructureType,
+    };
+    const exists = await knex('relation_type_rules').where(rule).first('relation_type_id');
+    if (!exists) await knex('relation_type_rules').insert(rule);
+  }
+}
+
 /** The fields of an arkivbildare and where they are shown (5). Idempotent like
  *  addStructureFields in 015: a field that exists is placed, not created again, and a
  *  placement that exists is left as it is (an admin may have moved it). */
@@ -232,10 +279,17 @@ exports.up = async function (knex) {
     t.boolean('is_under_work').notNullable().defaultTo(false);
   });
   await addArchiveCreatorFields(knex);
+
+  // 6. Which node type may have which relation
+  await createRelationTypeRules(knex);
+  await addRelationTypeRules(knex);
 };
 
 exports.down = async function (knex) {
   // In reverse order: the last part first.
+  // 6. The rules, before forvaras_i is removed in 2
+  await knex.schema.dropTableIfExists('relation_type_rules');
+
   // 5. The fields (and their values) on arkivbildare, then the column
   await removeArchiveCreatorFields(knex);
   await knex.schema.alterTable('archive_creators', (t) => {
@@ -253,6 +307,7 @@ exports.down = async function (knex) {
   await renameStructureType(knex, 'arkivschema', { code: 'arkivforteckning', name: 'Arkivförteckning' });
 };
 
-// For seeds 05 and 06: the lists are written in one place
+// For seeds 05, 06 and 07: the lists are written in one place
 exports._nodeTypes = { addAllNodeTypes };
 exports._archiveCreatorFields = { addArchiveCreatorFields };
+exports._relationTypeRules = { addRelationTypeRules };

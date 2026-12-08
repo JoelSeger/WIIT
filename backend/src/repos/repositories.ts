@@ -8,6 +8,7 @@ import { NodePropertyRepository } from "./nodePropertyRepository";
 import { NodeRelationRepository } from "./nodeRelationRepository";
 import { NodeRepository } from "./nodeRepository";
 import { NodeTypeRepository } from "./nodeTypeRepository";
+import { RelationTypeRepository } from "./relationTypeRepository";
 import { PropertyDefinitionRepository } from "./propertyDefinitionRepository";
 import { StructureRepository } from "./structureRepository";
 import { UserRepository } from "./userRepository";
@@ -25,6 +26,7 @@ const registry = {
   nodeProperties: NodePropertyRepository,
   nodeActivities: NodeActivityRepository,
   nodeRelations: NodeRelationRepository,
+  relationTypes: RelationTypeRepository,
   changeLog: ChangeLogRepository,
   archives: ArchiveRepository,
   archiveCreators: ArchiveCreatorRepository,
