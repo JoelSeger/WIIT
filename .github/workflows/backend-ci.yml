@@ -41,6 +41,12 @@ jobs:
       - name: Run tests
         run: npm run test:ci
 
+      # Backend-to-database integration tests (SQLite in memory, never the real database).
+      # Runs even if a unit test failed, so the report always has both tables.
+      - name: Run integration tests
+        if: ${{ !cancelled() }}
+        run: npx jest -c src/u_Integration_tests/jest.config.js --ci
+
       - name: Summarize test results
         if: ${{ !cancelled() }}
         run: npm run report:summarize
@@ -50,7 +56,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: JEST Tests
-          path: backend/src/unit_tests/reports/junit.xml
+          path: backend/src/unit_tests/reports/junit.xml,backend/src/unit_tests/reports/junit-integration.xml
           reporter: jest-junit
 
       - name: Upload test report as artifact
@@ -60,6 +66,7 @@ jobs:
           name: test-results
           path: |
             backend/src/unit_tests/reports/junit.xml
+            backend/src/unit_tests/reports/junit-integration.xml
             backend/src/unit_tests/reports/test-summary.md
 
       # Keep only the dated .md summary in the repo (XML is discarded)

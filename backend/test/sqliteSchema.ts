@@ -1,11 +1,34 @@
 /**
  * The WIIT tables in SQLite, for tests that run without SQL Server.
- * Same columns as the MSSQL migrations 001–011, without MSSQL-only details
+ * Same columns as the MSSQL migrations 001–015, without MSSQL-only details
  * (filtered unique indexes, CHECK constraints, foreign keys).
  * Add a column here when a migration adds one.
+ * The rows that the migrations themselves insert (structure types, tabs) are added too. They
+ * are read from the migrations, so they can not drift apart.
  */
 
 import type { Knex } from 'knex';
+
+const { _dataSteps } = require('../migrations/20261119000013_shared_fields_and_tabs') as {
+  _dataSteps: { TABS: Array<{ key: string; label: string; kind: string; sort_order: number }> };
+};
+const { _ownerTabs } = require('../migrations/20261204000014_tabs_per_owner') as {
+  _ownerTabs: {
+    OWNER_TABS: Array<{ key: string; label: string; kind: string; sort_order: number }>;
+    STRUCTURE_TYPE_TABS: Record<string, string[]>;
+    ARCHIVE_CREATOR_TABS: string[];
+  };
+};
+
+// same as STRUCTURE_TYPES in migration 008 (that migration does not export them)
+const STRUCTURE_TYPES = [
+  { code: 'klassificering', name: 'Klassificeringsstruktur' },
+  { code: 'arkivforteckning', name: 'Arkivförteckning' },
+  { code: 'forvaring', name: 'Förvaring' },
+];
+
+// tab_key + sort_order 10, 20, 30 … in the given order, like migration 014
+const ordered = (keys: string[]) => keys.map((tab_key, i) => ({ tab_key, sort_order: (i + 1) * 10 }));
 
 export async function createTables(knex: Knex): Promise<void> {
   const audit = (t: Knex.CreateTableBuilder): void => {
@@ -31,7 +54,12 @@ export async function createTables(knex: Knex): Promise<void> {
     t.date('valid_from'); t.date('valid_to'); t.boolean('is_published').defaultTo(false);
     t.string('agency_code'); t.string('agency_name'); t.string('language_code').defaultTo('swe'); t.string('license');
     t.string('version'); t.integer('previous_structure_id'); t.string('external_id'); audit(t);   // external_id: 008
+    t.boolean('is_under_work').notNullable().defaultTo(false); t.boolean('is_listed_in_navigator').notNullable().defaultTo(true);   // 015
   });
+  await knex.schema.createTable('structure_types', (t) => {          // migration 008
+    t.string('code').primary(); t.string('name'); t.text('description'); t.boolean('is_active').defaultTo(true);
+  });
+  await knex('structure_types').insert(STRUCTURE_TYPES);
   await knex.schema.createTable('archive_structures', (t) => {
     t.increments('id'); t.integer('archive_id'); t.integer('structure_id');
     t.date('valid_from'); t.date('valid_to'); t.datetime('created_at'); t.integer('created_by');
@@ -40,6 +68,7 @@ export async function createTables(knex: Knex): Promise<void> {
     t.increments('id'); t.string('code'); t.string('name'); t.string('structure_type');
     t.string('ead_level'); t.string('ead_otherlevel'); t.string('ead_unit_description');   // 010
     t.boolean('is_active').defaultTo(true);
+    t.boolean('can_be_root').notNullable().defaultTo(false); t.boolean('has_activities').notNullable().defaultTo(false);   // 012
   });
   await knex.schema.createTable('node_type_rules', (t) => { t.integer('parent_type_id'); t.integer('child_type_id'); });
   await knex.schema.createTable('nodes', (t) => {
@@ -49,12 +78,58 @@ export async function createTables(knex: Knex): Promise<void> {
     t.date('valid_from'); t.date('valid_to'); t.text('description'); t.string('portal_url');
     t.datetime('source_updated_at'); t.string('source_updated_by'); audit(t);   // source_updated_*: 008
   });
+  // 013: a field no longer belongs to one node type. node_type_id, sort_order, is_required, tab_key
+  // and group_key moved to node_type_properties (and the *_properties tables of 014)
   await knex.schema.createTable('property_definitions', (t) => {
-    t.increments('id'); t.integer('node_type_id'); t.string('key'); t.string('label'); t.string('data_type');
-    t.boolean('is_public').defaultTo(true); t.string('ead_element'); t.text('help_text'); t.integer('sort_order').defaultTo(0);
-    t.boolean('is_required').defaultTo(false); t.boolean('is_active').defaultTo(true); t.boolean('is_repeatable').defaultTo(false);   // 008
-    t.string('tab_key'); t.string('group_key'); t.boolean('has_own_published').defaultTo(false);   // 011
+    t.increments('id'); t.string('key'); t.string('label'); t.string('data_type');
+    t.boolean('is_public').defaultTo(true); t.string('ead_element'); t.text('help_text');
+    t.boolean('is_active').defaultTo(true); t.boolean('is_repeatable').defaultTo(false);   // 008
+    t.boolean('has_own_published').defaultTo(false);   // 011
   });
+  await knex.schema.createTable('property_tabs', (t) => {           // migrations 013 and 014
+    t.string('key').primary(); t.string('label'); t.string('kind').defaultTo('fields');
+    t.integer('sort_order').defaultTo(0); t.boolean('is_active').defaultTo(true);
+  });
+  await knex('property_tabs').insert([..._dataSteps.TABS, ..._ownerTabs.OWNER_TABS].map((tab) => ({ ...tab, is_active: true })));
+
+  // where a field is shown, per owner (013 for node types, 014 for structure types and arkivbildare)
+  const placement = (t: Knex.CreateTableBuilder): void => {
+    t.integer('property_definition_id'); t.string('tab_key').defaultTo('allmant'); t.string('group_key');
+    t.integer('sort_order').defaultTo(0); t.boolean('is_required').defaultTo(false); t.string('label_override');
+  };
+  await knex.schema.createTable('node_type_properties', (t) => {
+    t.integer('node_type_id'); placement(t); t.primary(['node_type_id', 'property_definition_id']);
+  });
+  await knex.schema.createTable('structure_type_properties', (t) => {
+    t.string('structure_type'); placement(t); t.primary(['structure_type', 'property_definition_id']);
+  });
+  await knex.schema.createTable('archive_creator_properties', (t) => {
+    placement(t); t.primary(['property_definition_id']);
+  });
+
+  // which tabs each owner shows (014), with the rows migration 014 inserts
+  await knex.schema.createTable('node_type_tabs', (t) => {
+    t.integer('node_type_id'); t.string('tab_key'); t.integer('sort_order').defaultTo(0); t.primary(['node_type_id', 'tab_key']);
+  });
+  await knex.schema.createTable('structure_type_tabs', (t) => {
+    t.string('structure_type'); t.string('tab_key'); t.integer('sort_order').defaultTo(0); t.primary(['structure_type', 'tab_key']);
+  });
+  await knex.schema.createTable('archive_creator_tabs', (t) => {
+    t.string('tab_key').primary(); t.integer('sort_order').defaultTo(0);
+  });
+  for (const [structure_type, tabs] of Object.entries(_ownerTabs.STRUCTURE_TYPE_TABS)) {
+    await knex('structure_type_tabs').insert(ordered(tabs).map((r) => ({ structure_type, ...r })));
+  }
+  await knex('archive_creator_tabs').insert(ordered(_ownerTabs.ARCHIVE_CREATOR_TABS));
+
+  // values on structures and arkivbildare (014), same columns as node_property_values
+  const values = (t: Knex.CreateTableBuilder): void => {
+    t.integer('property_definition_id'); t.text('value_text'); t.decimal('value_number'); t.date('value_date');
+    t.boolean('value_boolean'); t.integer('value_order').defaultTo(0); t.boolean('is_own'); t.text('published_text');
+    t.datetime('updated_at'); t.integer('updated_by');
+  };
+  await knex.schema.createTable('structure_property_values', (t) => { t.increments('id'); t.integer('structure_id'); values(t); });
+  await knex.schema.createTable('archive_creator_property_values', (t) => { t.increments('id'); t.integer('archive_creator_id'); values(t); });
   await knex.schema.createTable('property_options', (t) => {          // migration 009
     t.increments('id'); t.integer('property_definition_id'); t.string('value');
     t.integer('sort_order').defaultTo(0); t.boolean('is_active').defaultTo(true);

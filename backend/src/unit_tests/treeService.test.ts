@@ -1,10 +1,13 @@
 /**
- Unit tests for NodeTreeService (services/nodeTreeService.ts).
- This used to be nodeService.test.ts. NodeService was split up on develop and getTree
- now lives in NodeTreeService (same code), so the tests moved here and kept their ids.
+ Unit tests for TreeService (services/treeService.ts).
+ This used to be nodeService.test.ts and then nodeTreeService.test.ts: the service was
+ renamed twice on develop, the tests moved along and kept their ids.
  The service gets its repositories from a UnitOfWork. The test gives it a fake one that
  holds four mocks made with jest.fn() (nodes, nodeTypes, propertyDefinitions and
  structures), so nothing here touches any db.
+ Since migration 013 a field can be used by several node types, each with its own order,
+ so the fields come from propertyDefinitions.findPlacedByNodeTypes (one row per node type
+ and field). A value whose field is not linked to the node's type is still shown, last.
  Covers getTree from start to end: the early exits, how the flat node rows are
  turned into a nested tree, how field values get attached and sorted, and what
  the public site is allowed to see (publicOnly filtering of fields and the
@@ -126,12 +129,12 @@ const makeValue = (overrides: Partial<NodePropertyValues> = {}): NodePropertyVal
 // The Tests
 // ──────────────────────────────────────
 
-describe('NodeTreeService', () => {
+describe('TreeService', () => {
     let nodes: jest.Mocked<NodeRepository>;
     let nodeTypes: jest.Mocked<NodeTypeRepository>;
     let definitions: jest.Mocked<PropertyDefinitionRepository>;
     let structures: jest.Mocked<StructureRepository>;
-    let service: NodeTreeService;
+    let service: TreeService;
 
     beforeEach(() => {
         nodes = {
@@ -141,16 +144,17 @@ describe('NodeTreeService', () => {
 
         nodeTypes = { findByIds: jest.fn() } as unknown as jest.Mocked<NodeTypeRepository>;
 
-        definitions = { findByIds: jest.fn() } as unknown as jest.Mocked<PropertyDefinitionRepository>;
+        definitions = { findPlacedByNodeTypes: jest.fn(), findByIds: jest.fn() } as unknown as jest.Mocked<PropertyDefinitionRepository>;
         structures = { findById: jest.fn() } as unknown as jest.Mocked<StructureRepository>;
 
         nodes.findValuesByStructure.mockResolvedValue([]);
+        definitions.findPlacedByNodeTypes.mockResolvedValue([]);
         definitions.findByIds.mockResolvedValue([]);
 
         const uow = {
             repos: { nodes, nodeTypes, propertyDefinitions: definitions, structures },
         } as unknown as UnitOfWork;
-        service = new NodeTreeService(uow);
+        service = new TreeService(uow);
     });
 
 
@@ -354,7 +358,7 @@ describe('NodeTreeService', () => {
                 makeValue({ id: 900, nodeId: 1, propertyDefinitionId: 500, valueText: 'hej' }),
 
             ]);
-            definitions.findByIds.mockResolvedValue([note]);
+            definitions.findPlacedByNodeTypes.mockResolvedValue([note]);
 
             const tree = (await service.getTree(10))!;
 
@@ -366,9 +370,9 @@ describe('NodeTreeService', () => {
 
 
         /*
-         Verifies the order of values on one node: first by the field's sortOrder,
-         and when it's the same field (repeatable) by valueOrder. The repo hands them
-         over mixed up on purpose.
+         Verifies the order of values on one node: first by the field's sortOrder on the
+         node's type, and when it's the same field (repeatable) by valueOrder. The repo
+         hands them over mixed up on purpose.
          */
         test('_TC037_getTree_sortsValuesByFieldThenValueOrder', async () => {
             nodes.findByStructure.mockResolvedValue([makeNode({ id: 1 })]);
@@ -377,7 +381,7 @@ describe('NodeTreeService', () => {
                 makeValue({id: 2, propertyDefinitionId: 501, valueText: 'row 2', valueOrder: 1 }),
                 makeValue({ id: 3, propertyDefinitionId: 501, valueText: 'row 1', valueOrder: 0 }),
             ]);
-            definitions.findByIds.mockResolvedValue([
+            definitions.findPlacedByNodeTypes.mockResolvedValue([
                 makeDefinition({ id: 501, key: 'rows', sortOrder: 1, isRepeatable: true }),
                 makeDefinition({ id: 502, key: 'heading', sortOrder: 5 }),
             ]);
@@ -388,8 +392,9 @@ describe('NodeTreeService', () => {
 
 
         /*
-         Verifies that a value pointing to a field definition we couldn't find
-         (e.g. deleted or inactive field) is skipped instead of crashing the tree.
+         Verifies that a value pointing to a field we couldn't find at all (not linked to the
+         node's type and not in the field list either, e.g. deleted) is skipped instead of
+         crashing the tree. The service did look for it once.
          */
         test('_TC038_getTree_skipsValuesWithUnknownDefinition', async () => {
             nodes.findByStructure.mockResolvedValue([makeNode({ id: 1 })]);
@@ -398,34 +403,69 @@ describe('NodeTreeService', () => {
                 makeValue({ id: 2, propertyDefinitionId: 666, valueText: 'ghost' }),
             ]);
 
-            definitions.findByIds.mockResolvedValue([makeDefinition({ id: 500 })]);
+            definitions.findPlacedByNodeTypes.mockResolvedValue([makeDefinition({ id: 500 })]);
+            definitions.findByIds.mockResolvedValue([]);
 
             const tree = (await service.getTree(10))!;
             expect(tree[0].values.map((v) => v.valueText)).toEqual(['kept']);
+            expect(definitions.findByIds).toHaveBeenCalledWith([666]);
 
         });
 
 
         /*
-         Verifies that the field definitions are fetched in one call and every
-         definition id is asked for only once, even if lots of values share it.
+         Verifies that the fields are fetched in one call for all node types in the tree,
+         each node type asked for only once even if lots of nodes share it. When every value's
+         field is linked to its node type, no extra lookup is needed.
          */
         test('_TC039_getTree_looksUpEachDefinitionOnlyOnce', async () => {
-            nodes.findByStructure.mockResolvedValue([makeNode({ id: 1 }), makeNode({ id: 2 })]);
+            nodes.findByStructure.mockResolvedValue([
+                makeNode({ id: 1, nodeTypeId: 100 }),
+                makeNode({ id: 2, nodeTypeId: 100 }),
+                makeNode({ id: 3, nodeTypeId: 101 }),
+            ]);
             nodes.findValuesByStructure.mockResolvedValue([
                 makeValue({ id: 1, nodeId: 1, propertyDefinitionId: 500 }),
                 makeValue({ id: 2, nodeId: 2, propertyDefinitionId: 500 }),
-                makeValue({ id: 3, nodeId: 2, propertyDefinitionId: 501 }),
+                makeValue({ id: 3, nodeId: 3, propertyDefinitionId: 501 }),
             ]);
-            definitions.findByIds.mockResolvedValue([
-                makeDefinition({ id: 500 }),
-                makeDefinition({ id: 501 }),
+            definitions.findPlacedByNodeTypes.mockResolvedValue([
+                makeDefinition({ id: 500, nodeTypeId: 100 }),
+                makeDefinition({ id: 501, nodeTypeId: 101 }),
             ]);
 
             await service.getTree(10);
 
-            expect(definitions.findByIds).toHaveBeenCalledTimes(1);
-            expect(definitions.findByIds).toHaveBeenCalledWith([500, 501]);
+            expect(definitions.findPlacedByNodeTypes).toHaveBeenCalledTimes(1);
+            expect(definitions.findPlacedByNodeTypes).toHaveBeenCalledWith([100, 101]);
+            expect(definitions.findByIds).not.toHaveBeenCalled();
+        });
+
+
+        /*
+         Verifies what happens to a value whose field is not linked to the node's type (the
+         link was removed later, or the field is only used by another node type): it is still
+         shown, after the linked fields, with the field taken from the field list.
+         */
+        test('_TC408_getTree_showsValueOfUnlinkedFieldLast', async () => {
+            nodes.findByStructure.mockResolvedValue([makeNode({ id: 1, nodeTypeId: 100 })]);
+            nodes.findValuesByStructure.mockResolvedValue([
+                makeValue({ id: 1, propertyDefinitionId: 700, valueText: 'unlinked' }),
+                makeValue({ id: 2, propertyDefinitionId: 500, valueText: 'linked' }),
+            ]);
+            definitions.findPlacedByNodeTypes.mockResolvedValue([
+                makeDefinition({ id: 500, nodeTypeId: 100, sortOrder: 50 }),
+                makeDefinition({ id: 700, nodeTypeId: 101, sortOrder: 1 }),
+            ]);
+            definitions.findByIds.mockResolvedValue([makeDefinition({ id: 700, label: 'Gammalt fält' })]);
+
+            const tree = (await service.getTree(10))!;
+
+            expect(definitions.findByIds).toHaveBeenCalledWith([700]);
+            expect(tree[0].values.map((v) => v.valueText)).toEqual(['linked', 'unlinked']);
+            expect(tree[0].values[1].definition).toEqual(expect.objectContaining({
+                id: 700, label: 'Gammalt fält', nodeTypeId: 100, sortOrder: 1000,
+            }));
         });
     });
 
@@ -449,7 +489,7 @@ describe('NodeTreeService', () => {
                 makeValue({ id: 1, propertyDefinitionId: 500, valueText: 'open info' }),
                 makeValue({ id: 2, propertyDefinitionId: 501, valueText: 'secret' }),
             ]);
-            definitions.findByIds.mockResolvedValue([
+            definitions.findPlacedByNodeTypes.mockResolvedValue([
                 makeDefinition({ id: 500, isPublic: true }),
                 makeDefinition({ id: 501, isPublic: false }),
             ]);
@@ -469,7 +509,7 @@ describe('NodeTreeService', () => {
             nodes.findValuesByStructure.mockResolvedValue([
                 makeValue({ id: 1, propertyDefinitionId: 501, valueText: 'secret' }),
             ]);
-            definitions.findByIds.mockResolvedValue([makeDefinition({ id: 501, isPublic: false })]);
+            definitions.findPlacedByNodeTypes.mockResolvedValue([makeDefinition({ id: 501, isPublic: false })]);
 
             const tree = (await service.getTree(10, false))!;
 

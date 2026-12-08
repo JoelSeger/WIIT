@@ -2,6 +2,7 @@ import type { UnitOfWork } from "../config/db";
 import type { Node } from "../models/node/node";
 import type { NodeType } from "../models/node/nodeType";
 import type { PropertyDefinition } from "../models/property/propertyDefinition";
+import type { PropertyTab } from "../models/property/propertyTab";
 import type { Structure } from "../models/structure/structure";
 import type { NodePropertyValues } from "../models/node/nodePropertyValues";
 import { NotFoundError, ValidationError } from "../services/errorService";
@@ -65,6 +66,18 @@ const makeStored = (overrides: Partial<NodePropertyValues> = {}): NodePropertyVa
   ...overrides,
 });
 
+// The tabs as migration 013 creates them in property_tabs. Since 013 the service reads the tab
+// list, its order and the labels from there (findActiveTabs) instead of a fixed list in the code.
+const TABS: PropertyTab[] = [
+  { key: "allmant", label: "Allmänt", kind: "fields", sortOrder: 1, isActive: true },
+  { key: "handlingsslag", label: "Handlingsslag", kind: "fields", sortOrder: 2, isActive: true },
+  { key: "handlingstyper", label: "Handlingstyper", kind: "children", sortOrder: 3, isActive: true },
+  { key: "aktiviteter", label: "Aktiviteter", kind: "activities", sortOrder: 4, isActive: true },
+  { key: "diagram", label: "Diagram", kind: "diagram", sortOrder: 5, isActive: true },
+  { key: "beskrivning", label: "Beskrivning", kind: "fields", sortOrder: 6, isActive: true },
+  { key: "referenser", label: "Referenser", kind: "fields", sortOrder: 7, isActive: true },
+];
+
 const makeNodeType = (overrides: Partial<NodeType> = {}): NodeType => ({
   id: 20,
   code: "process",
@@ -103,7 +116,7 @@ describe("NodePropertyService", () => {
   let nodes: { findById: jest.Mock };
   let nodeTypes: { findOne: jest.Mock };
   let structures: { findById: jest.Mock };
-  let propertyDefinitions: { findActiveByNodeType: jest.Mock; findActiveOptions: jest.Mock };
+  let propertyDefinitions: { findActiveByNodeType: jest.Mock; findActiveOptions: jest.Mock; findActiveTabs: jest.Mock };
   let nodeProperties: { findByNodeId: jest.Mock; replaceValues: jest.Mock };
   // Two sets of repositories built from the same fakes: repos is what uow.repos gives (reads outside a
   // transaction) and trxRepos is what uow.run gives (inside the transaction). They are different objects,
@@ -122,6 +135,7 @@ describe("NodePropertyService", () => {
     propertyDefinitions = {
       findActiveByNodeType: jest.fn().mockResolvedValue([]),
       findActiveOptions: jest.fn().mockResolvedValue([]),
+      findActiveTabs: jest.fn().mockResolvedValue(TABS),
     };
     nodeProperties = {
       findByNodeId: jest.fn().mockResolvedValue([]),
@@ -208,11 +222,13 @@ describe("NodePropertyService", () => {
           {
             tabKey: "allmant",
             label: "Allmänt",
+            kind: "fields",
             fields: [expect.objectContaining({ key: "name", values: [{ rowIndex: 0, value: "Hello", isOwn: null, publishedText: null }] })],
           },
           {
             tabKey: "beskrivning",
             label: "Beskrivning",
+            kind: "fields",
             fields: [
               expect.objectContaining({
                 key: "count",
@@ -407,12 +423,13 @@ describe("NodePropertyService", () => {
       expect(field.values).toEqual([{ rowIndex: 0, value: "stored", isOwn: true, publishedText: "Pub" }]);
     });
 
-    // TC254 (new, exposes a service bug): a tabKey equal to an inherited Object property such as "toString".
+    // TC254: a tabKey equal to an inherited Object property such as "toString".
     // What happens:
     //  1. A field with tabKey="toString".
-    //  2. asTabKey uses `value in TAB_LABELS`, and "toString" exists on every object through inheritance, so it is treated as a valid tab.
-    //  3. "toString" is not in TAB_ORDER, so the field silently disappears from the form.
-    //  4. Correct behavior: the field falls into allmant. This test fails until the service is fixed (use hasOwnProperty / Object.hasOwn).
+    //  2. "toString" is not one of the tabs in property_tabs, so it is not a valid tab.
+    //  3. The field falls into allmant instead of disappearing from the form.
+    //  (This test used to fail: the service checked `value in TAB_LABELS`, which is true for "toString". Since migration 013 the
+    //  service checks the tab list from property_tabs instead, which fixed it.)
     test("_TC254_getForm_doesNotTreatInheritedObjectKeysAsTabs", async () => {
       propertyDefinitions.findActiveByNodeType.mockResolvedValue([
         makeDefinition({ tabKey: "toString" }),
