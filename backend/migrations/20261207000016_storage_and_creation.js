@@ -12,13 +12,18 @@
  *    fields on the process. The old type Handlingsslag and its rules are
  *    not touched here; that belongs to the change of the import.
  *
+ * 5. An arkivbildare gets the column is_under_work ("Under arbete", as structures got in 015)
+ *    and its fields from Klara's Allmänt tab: Organisationskod, Etikettext, Topografiskt namn
+ *    and the table Alternativa namn. Beteckning is left out: kunden do
+ *    not use it. The fields that are lists in Klara (Huvudkategori, Depåer …) come later.
+ *
  * 3 and 4 find a node type the way the EAD import does (eadImport.ts findNodeType), or create
  * it, so the import uses these types instead of making new ones.
  *
  * Only plain schema and query builder: runs on SQL Server and on SQLite.
  */
 
-// Every column that points at structure_types.code (found in migrations 008 and 014).
+// Every column that points at structure_types.code as in migrations 008 and 014.
 const TYPE_COLUMNS = [
   { table: 'structures',                column: 'structure_type' },
   { table: 'node_types',                column: 'structure_type' },
@@ -71,6 +76,26 @@ const KLASS_RULES = {
   processgrupp:      ['processgrupp', 'process'],
   process:           ['handlingstyp'],
 };
+
+// Fields on an arkivbildare (5), all on the Allmänt tab as in Klara. None is required: only
+// Namn is, and that is a column. Fields with the same group_key are the columns of one table,
+// and is_repeatable lets the table have many rows (the same way as Referenser in seed 02).
+// Användes från / till are years: kunden only want from which year to which year.
+const AB_FIELDS_TAB = 'allmant';
+const AB_FIELDS = [
+  { key: 'organisationskod',      label: 'Organisationskod',  data_type: 'text' },
+  { key: 'etikettext',            label: 'Etikettext',        data_type: 'longtext' },
+  { key: 'topografiskt_namn',     label: 'Topografiskt namn', data_type: 'text' },
+  { key: 'alternativt_namn',      label: 'Alternativt namn',  data_type: 'text',
+    group_key: 'alternativa_namn', is_repeatable: true },
+  { key: 'alternativt_namn_fran', label: 'Användes från',     data_type: 'integer',
+    group_key: 'alternativa_namn', is_repeatable: true },
+  { key: 'alternativt_namn_till', label: 'Användes till',     data_type: 'integer',
+    group_key: 'alternativa_namn', is_repeatable: true },
+];
+
+/** SQL Server returns an inserted row as { id }, SQLite as the id itself (same as 015). */
+const idOf = (row) => (typeof row === 'object' ? row.id : row);
 
 /** Renames a structure type: new row, move every row that uses it, delete the old row (1). */
 async function renameStructureType(knex, fromCode, to) {
@@ -125,7 +150,7 @@ async function findOrCreateNodeType(knex, structureType, type) {
     description: type.description ?? null,
     can_be_root: Boolean(type.can_be_root), has_activities: Boolean(type.has_activities),
   }, ['id']);
-  return typeof row === 'object' ? row.id : row;
+  return idOf(row);
 }
 
 /** The node types of one structure type and their rules (3, 4). Adds only what is missing. */
@@ -148,6 +173,50 @@ async function addAllNodeTypes(knex) {
   await addNodeTypes(knex, 'klassificering', KLASS_TYPES, KLASS_RULES);
 }
 
+/** The fields of an arkivbildare and where they are shown (5). Idempotent like
+ *  addStructureFields in 015: a field that exists is placed, not created again, and a
+ *  placement that exists is left as it is (an admin may have moved it). */
+async function addArchiveCreatorFields(knex) {
+  for (const [i, f] of AB_FIELDS.entries()) {
+    let def = await knex('property_definitions').where({ key: f.key }).first('id');
+    if (!def) {
+      const [row] = await knex('property_definitions').insert({
+        key: f.key, label: f.label, data_type: f.data_type, is_repeatable: Boolean(f.is_repeatable),
+      }, ['id']);
+      def = { id: idOf(row) };
+    }
+
+    const placed = await knex('archive_creator_properties')
+      .where({ property_definition_id: def.id }).first('property_definition_id');
+    if (!placed) {
+      await knex('archive_creator_properties').insert({
+        property_definition_id: def.id, tab_key: AB_FIELDS_TAB,
+        group_key: f.group_key ?? null, sort_order: (i + 1) * 10,
+      });
+    }
+  }
+}
+
+/** Takes the fields of 5 off the arkivbildare, values first (down). A field that is also used
+ *  on a node type or a structure type is kept, the same way as 015's down. */
+async function removeArchiveCreatorFields(knex) {
+  const ids = await knex('property_definitions').whereIn('key', AB_FIELDS.map((f) => f.key)).pluck('id');
+  if (!ids.length) return;
+
+  await knex('archive_creator_property_values').whereIn('property_definition_id', ids).del();
+  await knex('archive_creator_properties').whereIn('property_definition_id', ids).del();
+
+  for (const id of ids) {
+    const used = await knex('node_type_properties').where({ property_definition_id: id }).first('node_type_id')
+      || await knex('node_property_values').where({ property_definition_id: id }).first('id')
+      || await knex('structure_type_properties').where({ property_definition_id: id }).first('structure_type')
+      || await knex('structure_property_values').where({ property_definition_id: id }).first('id');
+    if (used) continue;
+    await knex('property_options').where({ property_definition_id: id }).del();
+    await knex('property_definitions').where({ id }).del();
+  }
+}
+
 exports.up = async function (knex) {
   // 1. arkivforteckning -> arkivschema
   await renameStructureType(knex, 'arkivforteckning', { code: 'arkivschema', name: 'Arkivschema' });
@@ -157,10 +226,22 @@ exports.up = async function (knex) {
 
   // 3 and 4. FE-typer, the levels of a klassificeringsstruktur, and their rules
   await addAllNodeTypes(knex);
+
+  // 5. Under arbete on an arkivbildare, and its fields
+  await knex.schema.alterTable('archive_creators', (t) => {
+    t.boolean('is_under_work').notNullable().defaultTo(false);
+  });
+  await addArchiveCreatorFields(knex);
 };
 
 exports.down = async function (knex) {
   // In reverse order: the last part first.
+  // 5. The fields (and their values) on arkivbildare, then the column
+  await removeArchiveCreatorFields(knex);
+  await knex.schema.alterTable('archive_creators', (t) => {
+    t.dropColumn('is_under_work');   // Knex drops the DEFAULT constraint first (as in 015)
+  });
+
   // 4 and 3. The node types and their rules are left in place: a node type is used by nodes,
   //    rules, fields and tabs (five tables), so deleting it could stop the whole rollback.
   //    Leaving them is harmless, since up only adds what is missing.
@@ -172,4 +253,6 @@ exports.down = async function (knex) {
   await renameStructureType(knex, 'arkivschema', { code: 'arkivforteckning', name: 'Arkivförteckning' });
 };
 
+// For seeds 05 and 06: the lists are written in one place
 exports._nodeTypes = { addAllNodeTypes };
+exports._archiveCreatorFields = { addArchiveCreatorFields };
