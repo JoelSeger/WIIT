@@ -1,6 +1,13 @@
 import type { Knex } from "knex";
 import { CrudRepository } from "./crudRepository";
 import type { ChangeLog } from "../models/changeLog";
+import { NotFoundError } from "../services/errorService";
+
+export interface requestChangeLog {
+    requestedLimit: number;
+    returnedCount: number;
+    logs: ChangeLog[];
+}
 
 /** change_log is append-only (migration 005): this repository only adds rows. */
 export class ChangeLogRepository extends CrudRepository<ChangeLog> {
@@ -12,9 +19,31 @@ export class ChangeLogRepository extends CrudRepository<ChangeLog> {
   //ID and changedAt should be handled by the database not the program.
     async record(entry: Omit<ChangeLog, "id" | "changedAt">): Promise<void> {
         await this.qb()
-
             .insert({
                 ...entry
             });
+    }
+
+    async viewChangeLog(page:number = 1): Promise<requestChangeLog> {
+        // number of items on each page
+        const safePageSize = 20;
+        // to not have negative numbers
+        const safePage = Math.max(1, page);
+        // in order to fetch new pages we need to change what to show on each
+        const offset = (safePage - 1) * safePageSize;
+
+        const logs: ChangeLog[] = await this.qb()
+                .select("*")
+                .orderBy("created_at", "desc")
+                .limit(safePageSize)
+                .offset(offset);
+
+        if (logs.length === 0) throw new NotFoundError(`No logs were found`);
+
+        return {
+            requestedLimit: safePageSize,
+            returnedCount: logs.length,
+            logs: logs
+        }
     }
 }
