@@ -52,5 +52,6 @@ app.use((err: Error & { status?: number }, req: Request, res: Response, _next: N
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
+  console.log('Ash fîl durbatulûk, ash fîl gimbatul, ash fîl thrakatulûk, agh burzum-ishi krimpatul.') //This is canon
   if (devLoginAllowed()) logger.warn('DEV_LOGIN is on: POST /api/auth/dev-login lets anyone log in. Never in production.');
 });
