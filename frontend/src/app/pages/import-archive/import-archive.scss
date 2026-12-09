@@ -15,7 +15,8 @@
     border-radius: 4px;
     margin-bottom: 1rem;
     &.alert-error { background: #ffe6e6; color: #b30000; border: 1px solid #ff9999; }
-    &.warning { background: #ffe6e6; color: #8a6d3b; border: 1px solid #faebcc; ul { margin: 0.5rem 0 0 0; padding-left: 1.5rem; } }
+    &.alert-warning { background: #ffe6e6; color: #8a6d3b; border: 1px solid #faebcc; 
+        ul { margin: 0.5rem 0 0 0; padding-left: 1.5rem; } }
 }
 
 .drop-zone {
@@ -26,17 +27,17 @@
     cursor: pointer;
     background-color: #fafafa;
     transition: all 0.2s;
-}
 
-&:hover, &.dragging {
-    background-color: #f0f0f0;
-    border-color: #333;
-}
+    &:hover, &.dragging {
+        background-color: #f0f0f0;
+        border-color: #333;
+    }
 
-&.has-file {
-    border-style: solid;
-    border-color: #4CAF50;
-    background-color: #f1f8f1;
+    &.has-file {
+        border-style: solid;
+        border-color: #4CAF50;
+        background-color: #f1f8f1;
+    }
 }
 
 .drop-content {
@@ -94,6 +95,103 @@
             color: #fff;
             &:hover { background: #333333; }
             &:disabled { background: #ccc; cursor: not-allowed; }
+        }
+    }
+}
+
+.preview-panel {
+    margin-top: 2rem;
+    padding: 2rem;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    background: #fff;
+
+    h2 {
+        margin-top: 0;
+        font-size: 1.2rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .preview-subtitle {
+        color: #919191;
+        margin-bottom: 1.5rem;
+    }
+    
+    .preview-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 1.5rem;
+
+        th, td {
+            padding: 0.75rem 0;
+            text-align: left;
+            padding-left: 1rem;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background-color: #a2a2a2;
+            font-weight: 600;
+        }
+
+        td {
+            color: #9a9a9a;
+        }
+    }
+
+    .warnings-box {
+        margin-bottom: 1.5rem;
+
+        .warning-toggle {
+            background: none;
+            border: none;
+            color: #8a6d3b;
+            cursor: pointer;
+            padding: 0;
+            font-size: 1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+
+            &:hover { 
+                text-decoration: underline; 
+            }
+        }
+
+        .warning-list {
+            margin-top: 0.5rem;
+            padding-left: 1.5rem;
+            color: #8a6d3b;
+            font-size: 0.9rem;
+            background-color: #fff9e6;
+            padding: 1rem;
+            border-radius: 4px;
+            list-style-type: disc;
+        }
+    }
+
+    .archive-select-box {
+        margin-top: 1.5rem;
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+        }
+
+        select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 1rem;
+            background-color: #fff;
+        }
+
+        .help-text {
+            font-size: 0.9rem;
+            color: #666;
+            margin-top: 0.5rem;
         }
     }
 }
