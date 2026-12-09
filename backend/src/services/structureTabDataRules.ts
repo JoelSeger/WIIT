@@ -8,7 +8,6 @@ import { NotFoundError, ValidationError } from "./errorService";
  * editing (F1.1.2) a structure. No database access besides the lookup passed in.
  */
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const URL = /^https?:\/\/\S+$/i;
 const MAX_LENGTH = { text: 1000, longtext: 10000, url: 2000, date: 10 } as const;
 
@@ -58,12 +57,23 @@ function checkValue(def: StructureFieldDefinition, value: string): void {
     if (value.length > MAX_LENGTH[def.dataType]) {
         throw new ValidationError(`Field '${def.label}' must be at most ${MAX_LENGTH[def.dataType]} characters`);
     }
-    if (def.dataType === "date" && (!DATE.test(value) || Number.isNaN(Date.parse(value)))) {
+    if (def.dataType === "date" && !isValidIsoDate(value)) {
         throw new ValidationError(`Field '${def.label}' must be a date as YYYY-MM-DD`);
     }
     if (def.dataType === "url" && !URL.test(value)) {
         throw new ValidationError(`Field '${def.label}' must be a web address starting with http:// or https://`);
     }
+}
+
+/**
+ * True only for a real calendar date written as YYYY-MM-DD.
+ * Date.parse is not enough: it accepts "2026-02-31" and rolls it over to 3 March.
+ * Here the date is built and written back, so a rolled-over date does not match the input.
+ */
+export function isValidIsoDate(text: string): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+    const parsed = new Date(`${text}T00:00:00.000Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === text;
 }
 
 /** The part of the structure repository that the previous version check needs. */

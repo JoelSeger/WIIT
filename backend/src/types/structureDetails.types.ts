@@ -118,8 +118,6 @@ export interface StructureDetails {
     beskrivning: StructureDescriptionTab;
     strukturenheter: StructureUnitsTab;
     metadata: StructureMetadata;
-    /** false = isUnderWork, isListedInNavigator and the fields are kept in memory only (lost on restart). */
-    tabDataPersistent: boolean;
 }
 
 /** One row of the Strukturenheter table. */

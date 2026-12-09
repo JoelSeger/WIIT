@@ -13,7 +13,7 @@ import { StructureRepository } from "./structureRepository";
 import { UserRepository } from "./userRepository";
 import { AdGroupRoleRepository } from "./adGroupRoleRepository";
 import { SearchRepository } from "./searchRepository";
-import { DbStructureTabDataRepository } from "./dbStructureTabDataRepository";   // instead of StructureTabDataRepository
+import { DbStructureTabDataRepository } from "./dbStructureTabDataRepository";
 
 
 // This is currently a very cheap to run but if we ever increase the amout of repos substantionally,

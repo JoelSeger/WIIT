@@ -165,8 +165,7 @@ export class StructureCreationService {
         createdBy: request.createdBy,
       });
 
-      // Under arbete, Listas i navigatorn and Beskrivningsfält. Last in the transaction because
-      // the in-memory store cannot be rolled back (see structureTabDataRepository.ts).
+      // Under arbete, Listas i navigatorn and Beskrivningsfält.
       const tabDataPatch: StructureTabDataPatch = {};
       if (request.structure.isUnderWork !== undefined) tabDataPatch.isUnderWork = request.structure.isUnderWork;
       if (request.structure.isListedInNavigator !== undefined) {

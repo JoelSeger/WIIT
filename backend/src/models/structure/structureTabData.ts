@@ -63,8 +63,6 @@ export const isEmptyFieldValue = (f: StructureFieldValue): boolean =>
     f.value === null && f.isOwn === null && f.publishedText === null;
 
 export interface StructureTabDataStore {
-    /** false = lost when the server restarts. Shown in the API answer so nobody is surprised. */
-    readonly persistent: boolean;
     /** The Beskrivningsfält a kind of structure has, in table order. */
     findDefinitions(structureType: string): Promise<StructureFieldDefinition[]>;
     /** What is stored for one structure; the defaults if nothing is. */

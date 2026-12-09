@@ -12,10 +12,9 @@ import {
 } from "../models/structure/structureTabData";
 
 /**
- * The database version of the structure page tab data (migrations 013-015). It answers the same
- * StructureTabDataStore interface as the in-memory StructureTabDataRepository, so no service
- * changes, and it runs inside the same transaction as the rest of a save (the Knex it is given
- * is the trx).
+ * The structure page tab data in the database (migrations 013-015). It implements
+ * StructureTabDataStore and runs inside the same transaction as the rest of a save (the Knex it
+ * is given is the trx).
  *
  *   Under arbete, Listas i navigatorn   columns of structures (is_under_work, is_listed_in_navigator)
  *   which fields a kind of structure has  property_definitions (the field) + structure_type_properties
@@ -54,8 +53,6 @@ interface ValueRow {
 }
 
 export class DbStructureTabDataRepository implements StructureTabDataStore {
-    readonly persistent = true;
-
     constructor(private readonly knex: Knex) {}
 
     private qb(table: string): Knex.QueryBuilder {

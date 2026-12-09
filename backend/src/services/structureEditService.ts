@@ -128,7 +128,6 @@ export class StructureEditService {
                 updatedAt: structure.updatedAt ?? null,
                 updatedBy: structure.updatedBy ?? null,
             },
-            tabDataPersistent: repos.dbStructureTabData.persistent,
         };
     }
 
@@ -207,7 +206,7 @@ export class StructureEditService {
                 updatedBy: request.updatedBy,
             });
 
-            // --- 3. tab data (last: the in-memory store cannot be rolled back) ------------------
+            // --- 3. tab data --------------------------------------------------------------------
             if (tabDataChanged) await repos.dbStructureTabData.save(structure.id, patch, request.updatedBy);
 
             // --- 4. traceability ----------------------------------------------------------------
