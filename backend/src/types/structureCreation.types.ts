@@ -1,3 +1,5 @@
+import type { StructureFieldInput } from "./structureDetails.types";
+
 export interface NewArchiveCreatorInput {
   name: string;
   startYear?: number | null;
@@ -9,7 +11,6 @@ export interface NewArchiveInput {
   referenceCode: string;
   name: string;
 }
-
 
 export interface NewStructureInput {
   code: string;
@@ -24,6 +25,17 @@ export interface NewStructureInput {
   languageCode?: string | null;
   license?: string | null;
   externalId?: string | null;
+
+  // Allmänt tab
+  /** Föregående version. */
+  previousStructureId?: number | null;
+  /** Under arbete. Default false. */
+  isUnderWork?: boolean;
+  /** Listas i navigatorn. Default true. */
+  isListedInNavigator?: boolean;
+
+  // Beskrivning tab: the rows of the Beskrivningsfält table (description is above)
+  fields?: StructureFieldInput[];
 }
 
 export interface CreateStructureRequest {

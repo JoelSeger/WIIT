@@ -13,6 +13,7 @@ import { StructureRepository } from "./structureRepository";
 import { UserRepository } from "./userRepository";
 import { AdGroupRoleRepository } from "./adGroupRoleRepository";
 import { SearchRepository } from "./searchRepository";
+import { DbStructureTabDataRepository } from "./dbStructureTabDataRepository";
 
 
 // This is currently a very cheap to run but if we ever increase the amout of repos substantionally,
@@ -32,6 +33,7 @@ const registry = {
   user: UserRepository,
   adGroupRoles: AdGroupRoleRepository,
   search: SearchRepository,
+  dbStructureTabData: DbStructureTabDataRepository,
 } satisfies Record<string, new (db: Knex) => unknown>;   // compile error if a repo has another constructor
 
 export type Repositories = {
@@ -40,6 +42,6 @@ export type Repositories = {
 
 export function createRepositories(db: Knex): Repositories {
   return Object.fromEntries(
-    Object.entries(registry).map(([name, Repo]) => [name, new Repo(db)]),
+      Object.entries(registry).map(([name, Repo]) => [name, new Repo(db)]),
   ) as Repositories;
 }
