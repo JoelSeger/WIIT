@@ -16,7 +16,7 @@ export class LoginService {
   private apiUrl = '/api/auth';
 
   currentUser = signal<UserProfile | null>(null);
-  isLoggedIn = computed(() => !!this.currentUser() !== null);
+  isLoggedIn = computed(() => this.currentUser() !== null);
   
   // Checks if user is already logged in.
   checkSession(): void {
@@ -24,7 +24,12 @@ export class LoginService {
       next: (res) => {
         if (res.success && res.data) {
           this.currentUser.set(res.data);
+        } else {
+          this.currentUser.set(null);
         }
+      },
+      error: () => {
+        this.currentUser.set(null);
       }
     });
   }
