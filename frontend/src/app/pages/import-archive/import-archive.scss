@@ -91,9 +91,9 @@
         }
 
         &.btn-primary {
-            background: #E40D0D;
+            background: #333333;
             color: #fff;
-            &:hover { background: #b90124; }
+            &:hover { background: #333333; }
             &:disabled { background: #ccc; cursor: not-allowed; }
         }
     }
