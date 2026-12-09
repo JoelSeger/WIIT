@@ -28,7 +28,10 @@ import type { Node } from '../models/node/node';
 import type { NodeType } from '../models/node/nodeType';
 import type { Structure } from '../models/structure/structure';
 import { ConflictError, NotFoundError, ValidationError } from '../services/errorService';
-import { NodeCreationService, type CreateNodeRequest } from '../services/nodeCreationService';
+import {
+    NodeCreationService,
+    type CreateNodeRequest,
+} from '../services/nodeCreationService';
 import type { NodeEditProperties } from '../services/nodeEditService';
 
 
@@ -227,13 +230,11 @@ describe('NodeCreationService', () => {
             expect(nodes.createNode).toHaveBeenCalledWith(expect.objectContaining({ parentId: null, nodeTypeId: 200 }));
         });
 
-
         /*
          Verifies that a parent id that does not exist gives a NotFoundError.
          */
         test('_TC205_createNode_rejectsMissingParent', async () => {
             nodes.findById.mockResolvedValue(undefined);
-
             await expect(service.createNode(makeRequest())).rejects.toThrow(NotFoundError);
             await expect(service.createNode(makeRequest())).rejects.toThrow('Parent node 5 was not found');
             expect(nodes.createNode).not.toHaveBeenCalled();
@@ -281,7 +282,6 @@ describe('NodeCreationService', () => {
             expect(nodes.createNode).not.toHaveBeenCalled();
         });
 
-
         /*
          Verifies that a node without reference code skips the duplicate check, and that the
          created node is returned.
@@ -292,7 +292,6 @@ describe('NodeCreationService', () => {
             expect(nodes.existsByStructureParentAndReferenceCode).not.toHaveBeenCalled();
             expect(result.id).toBe(99);
         });
-
 
         /*
          Verifies the full happy path: the node is built from the request and the node type id,
@@ -312,7 +311,6 @@ describe('NodeCreationService', () => {
             expect(properties.saveValuesInTransaction).toHaveBeenCalledWith(repos, expect.objectContaining({ id: 99 }), inputs, 7, true);
             expect(properties.saveValuesInTransaction.mock.calls[0][0]).toBe(repos);
         });
-
 
         /*
          Verifies that an invalid property value makes createNode fail with that error: the
