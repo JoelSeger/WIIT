@@ -1,4 +1,3 @@
-import type { UnitOfWork } from "../config/db";
 import type { Node } from "../models/node/node";
 import type { NodeType } from "../models/node/nodeType";
 import type { PropertyDefinition } from "../models/property/propertyDefinition";
@@ -6,8 +5,8 @@ import type { PropertyTab } from "../models/property/propertyTab";
 import type { Structure } from "../models/structure/structure";
 import type { NodePropertyValues } from "../models/node/nodePropertyValues";
 import { NotFoundError, ValidationError } from "../services/errorService";
+import type { UnitOfWork } from "../config/db";
 import { NodePropertyService, type NodePropertyRepos } from "../services/nodePropertyService";
-
 // ---------------------------------------------------------------------------
 // Helpers that build fake data (factories): a complete object with default values,
 // and each test changes only the fields it cares about through overrides.
@@ -129,14 +128,24 @@ describe("NodePropertyService", () => {
   // Before each test: fake repositories + a fake UnitOfWork whose run calls the work right away with trxRepos.
   // The node, node type and structure exist by default (tests that need otherwise override them).
   beforeEach(() => {
-    nodes = { findById: jest.fn().mockResolvedValue(makeNode()) };
-    nodeTypes = { findOne: jest.fn().mockResolvedValue(makeNodeType()) };
-    structures = { findById: jest.fn().mockResolvedValue(makeStructure()) };
+    nodes = {
+      findById: jest.fn().mockResolvedValue(makeNode()),
+    };
+
+    nodeTypes = {
+      findOne: jest.fn().mockResolvedValue(makeNodeType()),
+    };
+
+    structures = {
+      findById: jest.fn().mockResolvedValue(makeStructure()),
+    };
+
     propertyDefinitions = {
       findActiveByNodeType: jest.fn().mockResolvedValue([]),
       findActiveOptions: jest.fn().mockResolvedValue([]),
       findActiveTabs: jest.fn().mockResolvedValue(TABS),
     };
+
     nodeProperties = {
       findByNodeId: jest.fn().mockResolvedValue([]),
       replaceValues: jest.fn().mockResolvedValue(undefined),
@@ -471,7 +480,9 @@ describe("NodePropertyService", () => {
         makeStored({ propertyDefinitionId: 101, valueText: "ignored" }),
       ]);
 
-      await expect(service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["name", "unknown"])).resolves.toEqual({
+      await expect(
+          service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["name", "unknown"])
+      ).resolves.toEqual({
         name: [{ rowIndex: 0, value: "value", isOwn: null, publishedText: null }],
       });
       expect(propertyDefinitions.findActiveByNodeType).toHaveBeenCalledWith(20);
@@ -504,7 +515,9 @@ describe("NodePropertyService", () => {
         makeStored({ id: 501, valueText: "second", valueOrder: 1 }),
       ]);
 
-      await expect(service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["name"])).resolves.toEqual({
+      await expect(
+          service.snapshotValues(trxRepos, { id: 1, nodeTypeId: 20 }, ["name"])
+      ).resolves.toEqual({
         name: [
           { rowIndex: 0, value: "first", isOwn: null, publishedText: null },
           { rowIndex: 1, value: "second", isOwn: null, publishedText: null },
@@ -594,16 +607,43 @@ describe("NodePropertyService", () => {
     //  3. The reload after the save got repos, the normal set from uow.repos (outside the transaction).
     test("_TC241_saveValues_passesTransactionToRepositoryFactories", async () => {
       propertyDefinitions.findActiveByNodeType.mockResolvedValue([makeDefinition()]);
+      nodeProperties.findByNodeId.mockResolvedValue([
+        makeStored({ valueText: "new" }),
+      ]);
       const saveStep = jest.spyOn(service, "saveValuesInTransaction");
       const reloadStep = jest.spyOn(service, "buildForm");
 
-      await service.saveValues(1, [{ key: "name", value: "new" }], 7);
+      const form = await service.saveValues(
+          1,
+          [{ key: "name", value: "new" }],
+          7
+      );
+      expect(uow.run).toHaveBeenCalledTimes(1);
+      expect(nodeProperties.replaceValues).toHaveBeenCalledWith(
+          1,
+          [100],
+          [
+            expect.objectContaining({
+              valueText: "new",
+              updatedBy: 7,
+            }),
+          ]
+      );
+      expect(
+          nodeProperties.replaceValues.mock.invocationCallOrder[0]
+      ).toBeLessThan(
+          nodeTypes.findOne.mock.invocationCallOrder[0]
+      );
 
       expect(saveStep).toHaveBeenCalledTimes(1);
       expect(saveStep.mock.calls[0][0]).toBe(trxRepos);
       expect(reloadStep).toHaveBeenCalledTimes(1);
       expect(reloadStep.mock.calls[0][0]).toBe(repos);
       expect(reloadStep.mock.calls[0][1]).toBe(1);
+      expect(form.nodeId).toBe(1);
+      expect(form.tabs[0].fields[0].values[0].value).toBe("new");
+
+      expect(nodes.findById).toHaveBeenCalledTimes(2);
     });
 
     // TC256 (new): a validation failure inside the transaction prevents saving and does not reload the form.

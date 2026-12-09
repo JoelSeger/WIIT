@@ -4,6 +4,7 @@ import { StructureCreationService } from "../services/structureCreatorService";
 import { ValidationError } from "../services/errorService";
 import type { CreateStructureRequest } from "../types/structureCreation.types";
 import { UnitOfWork } from "../config/db";
+import { parseBoolean, parsePreviousStructureId, parseStructureFields } from "./structureFieldParsers";
 
 const isPositiveInt = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
 
@@ -17,6 +18,12 @@ function validateBody(body: unknown): void {
   if (s.code.trim().length > 50) throw new ValidationError("Structure code must be at most 50 characters.");
   if (typeof s.name !== "string" || s.name.trim() === "") throw new ValidationError("Structure name is required.");
   if (s.name.trim().length > 255) throw new ValidationError("Structure name must be at most 255 characters.");
+
+  // Allmänt and Beskrivning tabs (all optional)
+  if (s.previousStructureId !== undefined) parsePreviousStructureId(s.previousStructureId);
+  if (s.isUnderWork !== undefined) parseBoolean(s.isUnderWork, "structure.isUnderWork");
+  if (s.isListedInNavigator !== undefined) parseBoolean(s.isListedInNavigator, "structure.isListedInNavigator");
+  if (s.fields !== undefined && s.fields !== null) parseStructureFields(s.fields);
 
   if (b.archiveId !== undefined && !isPositiveInt(b.archiveId)) throw new ValidationError("archiveId must be a positive integer.");
   if (b.archiveCreatorId !== undefined && !isPositiveInt(b.archiveCreatorId)) {
