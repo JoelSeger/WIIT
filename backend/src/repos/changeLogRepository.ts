@@ -32,13 +32,15 @@ export class ChangeLogRepository extends CrudRepository<ChangeLog> {
         // in order to fetch new pages we need to change what to show on each
         const offset = (safePage - 1) * safePageSize;
 
-        const logs: ChangeLog[] = await this.qb()
+        let logs: ChangeLog[] = await this.qb()
                 .select("*")
-                .orderBy("created_at", "desc")
+                .orderBy("changed_at", "desc")
                 .limit(safePageSize)
                 .offset(offset);
 
-        if (logs.length === 0) throw new NotFoundError(`No logs were found`);
+        if (!logs) throw new NotFoundError(`No logs were found`);
+
+        if (logs.length === 0) logs = [];
 
         return {
             requestedLimit: safePageSize,

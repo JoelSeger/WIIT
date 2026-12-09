@@ -221,20 +221,6 @@ export class NodePropertyService {
     // 3. replace the stored values of exactly the fields that were sent
     const ids = [...byKey.keys()].map((k) => defsByKey.get(k)!.id);
     await repos.nodeProperties.replaceValues(node.id, ids, rows);
-
-    const newNode = await repos.nodes.findById(node.id);
-
-    await repos.changeLog.record({
-      entityType: "node",
-      entityId: node.id,
-      structureId: node.structureId,
-      action: "update",
-      oldValue: JSON.stringify(node),
-      newValue: JSON.stringify(newNode),
-      comment: "changed attributes",
-      changedBy: userId = null
-    })
-
   }
 
   // ---------------------------------------------------------------------------

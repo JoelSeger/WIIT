@@ -45,7 +45,6 @@ export class NodeActivityService {
     }));
   }
 
-    //TODO: SKA DETTA CHANGELOGGAS?
   /** Replaces the whole activity list of a node. The order of the array becomes the sort order. */
   async replace(nodeId: number, inputs: ActivityInput[]): Promise<ActivityDto[]> {
     await this.uow.run(async (repos) => {
@@ -80,7 +79,7 @@ export class NodeActivityService {
         }
       }
 
-
+      const oldActivites = await repos.nodeActivities.findByNodeId(nodeId);
       await repos.nodeActivities.deleteByNodeId(nodeId);
 
       for (const [index, input] of inputs.entries()) {
@@ -97,6 +96,20 @@ export class NodeActivityService {
         });
         await repos.nodeActivities.addHandlingstyp(created.id, [...new Set(input.handlingstypNodeIds ?? [])]);
       }
+
+        const newActivities = await repos.nodeActivities.findByNodeId(nodeId);
+        // MAYBE REWRITE WHERE ITS USED SINCE NOT ALL INFO IS HERE!
+      await repos.changeLog.record({
+          entityType: "node",
+          entityId: nodeId,
+          structureId: node.structureId,
+          action: "update",
+          oldValue: JSON.stringify(oldActivites),
+          newValue: JSON.stringify(newActivities),
+          comment: "Replaced node activities",
+          changedBy: null
+      })
+
     });
 
     return this.list(nodeId);

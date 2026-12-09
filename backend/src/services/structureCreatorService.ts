@@ -97,7 +97,18 @@ export class StructureCreationService {
             updatedBy: request.createdBy,
           });
 
-          creatorId = createdCreator.id;
+            creatorId = createdCreator.id;
+
+            await repos.changeLog.record({
+                entityType: "archive_cretor",
+                entityId: creatorId,
+                structureId: null,
+                action: "create",
+                oldValue: null,
+                newValue: JSON.stringify(createdCreator),
+                comment: null,
+                changedBy: request.createdBy
+            })
         }
 
         // Create archive
@@ -185,7 +196,7 @@ export class StructureCreationService {
       });
 
         await repos.changeLog.record({
-            entityType: "archiveStructures",
+            entityType: "archive_structure",
             entityId: link.id,
             structureId: link.structureId,
             action: "create",
