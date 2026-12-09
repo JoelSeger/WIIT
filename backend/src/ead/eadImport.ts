@@ -25,7 +25,7 @@
  * through the same code. What is specific to it:
  *
  *   <archdesc level="fonds">                    node type Arkiv, the top node of one structure of
- *                                               type 'arkivforteckning'. The structure is also
+ *                                               type 'arkivschema'. The structure is also
  *                                               linked to a row in archives (found by name, or
  *                                               created), which the EAD3 export uses
  *   <origination><corpname role="arkivbildare"> archive_creators (found, or created)
@@ -50,7 +50,7 @@ import type { Knex } from 'knex';
 import type { EadArchive, EadMetadata, EadNode, EadProperty } from './ead.types';
 
 
-export type StructureType = 'klassificering' | 'arkivforteckning' | 'forvaring';
+export type StructureType = 'klassificering' | 'arkivschema' | 'forvaring';
 
 export interface ImportInput {
   metadata: EadMetadata;
@@ -676,7 +676,7 @@ export async function importEad(knex: Knex, input: ImportInput): Promise<ImportR
 
 /** The structure type a file gets when the caller does not choose one. */
 export function defaultStructureType(metadata: EadMetadata): StructureType {
-  return metadata.format === 'ra-ead' ? 'arkivforteckning' : 'klassificering';
+  return metadata.format === 'ra-ead' ? 'arkivschema' : 'klassificering';
 }
 
 /**

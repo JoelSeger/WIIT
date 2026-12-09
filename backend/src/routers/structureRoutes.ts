@@ -4,8 +4,10 @@ import { requireRole } from "../middleware/auth";
 import { StructureController } from "../controllers/structureController";
 import { StructureEditService } from "../services/structureEditService";
 import { UnitOfWork } from "../config/db";
-import { StructureCreationService } from "../services/structureCreatorService";
 import { StructureCreationController } from "../controllers/structureCreationController";
+import {StructureEditController} from "../controllers/structureEditController";
+import {StructureUnitsService} from "../services/structureUnitsService";
+import { StructureCreationService } from "../services/structureCreatorService";
 
 /**
  * GET /api/structures  - all structures (id, code, name, type …)
@@ -17,15 +19,16 @@ import { StructureCreationController } from "../controllers/structureCreationCon
 export function createStructureRouter(db: Knex): Router {
   const router = Router();
   const controller = new StructureController(new StructureEditService(new UnitOfWork(db)));
+  const uow = new UnitOfWork(db);
+  const structureEdit= new StructureEditController(new StructureEditService(uow), new StructureUnitsService(uow));
   const creationController = new StructureCreationController(new StructureCreationService(new UnitOfWork(db)));
-
 
   // Rework this to fit the current pattern
   router.get("/summaries", controller.findSummaries);
-
   router.patch("/:id/publish", requireRole("editor"), controller.flipPublished);
-
   router.post("/create", requireRole("editor"), creationController.create);
-
+  router.get("/:id/", requireRole("editor"), structureEdit.getDetails);
+  router.patch("/:id/edit", requireRole("editor"), structureEdit.edit);
+  router.get("/:id/units", requireRole("editor"), structureEdit.getUnits);
   return router;
 }

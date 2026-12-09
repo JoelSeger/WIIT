@@ -3,7 +3,7 @@ export interface Structure {
   id: number;
   code: string;
   name: string;
-  structureType: "klassificering" | "arkivforteckning" | "forvaring";
+  structureType: "klassificering" | "arkivschema" | "forvaring";
   description: string | null;
   validFrom: Date | null;
   validTo: Date | null;
