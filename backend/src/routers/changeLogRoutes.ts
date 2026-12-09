@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { Knex } from "knex";
+import type { Knex } from "knex";
 import { ChangeLogController } from "../controllers/changeLogController";
 import { ChangeLogService } from "../services/changeLogService";
 import { UnitOfWork } from "../config/db";
