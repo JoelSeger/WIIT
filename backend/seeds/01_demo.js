@@ -37,7 +37,8 @@ exports.seed = async function (knex) {
   await knex('change_log').del();
   await knex('ad_group_roles').del();
   await knex('node_relations').del();
-  await knex('relation_types').del();
+  if (await knex.schema.hasTable('relation_type_rules'))
+    await knex('relation_type_rules').del();  await knex('relation_types').del();
   await knex('node_property_values').del();
   await knex('structure_property_values').del();        // 014: values on structures
   await knex('archive_creator_property_values').del();  // 014: values on arkivbildare

@@ -30,7 +30,7 @@ export interface EadImportDeps {
   requireRole: (role: string) => RequestHandler;
 }
 
-const STRUCTURE_TYPES: StructureType[] = ['klassificering', 'arkivforteckning', 'forvaring'];
+const STRUCTURE_TYPES: StructureType[] = ['klassificering', 'arkivschema', 'forvaring'];
 
 // D3: the file is read into memory, so its size is limited
 const MAX_IMPORT_FILE_SIZE = 20 * 1024 * 1024;
