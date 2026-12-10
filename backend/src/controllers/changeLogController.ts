@@ -10,7 +10,8 @@ export class ChangeLogController extends BaseController {
 
     viewChangeLog = async (req: Request, res: Response): Promise<void> => {
         try {
-            const rawPage = Number.parseInt(req.query.page, 10);
+            const pageParam = typeof req.query.page === "string" ? req.query.page : undefined;
+            const rawPage = pageParam ? Number.parseInt(pageParam, 10) : Number.NaN;
             const page = Number.isNaN(rawPage) || rawPage < 1 ? 1 : rawPage;
             const logs = await this.service.viewChangeLog(page);
             this.success(res, logs);
