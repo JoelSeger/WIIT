@@ -78,14 +78,15 @@ export class ImportArchiveComponent {
         if (!preview.valid) {
           const reasons = preview.errors.map((e) => e.message).join(' ');
           this.errorMessage.set(reasons || 'Förhandsgranskning misslyckades. Kontrollera filen och försök igen.');
-        }
-
+          this.previewResult.set(null);
+        } else {
           this.previewResult.set(preview);
+        }
       },
       error: (err) => {
         this.isUploading.set(false);
         this.errorMessage.set(err.error?.error || 'Kunde inte läsa filen.');
-      }
+      } 
     });
   }
 
