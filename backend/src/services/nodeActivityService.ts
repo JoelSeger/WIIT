@@ -46,7 +46,7 @@ export class NodeActivityService {
   }
 
   /** Replaces the whole activity list of a node. The order of the array becomes the sort order. */
-  async replace(nodeId: number, inputs: ActivityInput[]): Promise<ActivityDto[]> {
+  async replace(userId: number, nodeId: number, inputs: ActivityInput[]): Promise<ActivityDto[]> {
     await this.uow.run(async (repos) => {
       const node = await repos.nodes.findById(nodeId);
       if (!node) throw new NotFoundError(`Node ${nodeId} was not found`);
@@ -100,14 +100,14 @@ export class NodeActivityService {
         const newActivities = await repos.nodeActivities.findByNodeId(nodeId);
         // MAYBE REWRITE WHERE ITS USED SINCE NOT ALL INFO IS HERE!
       await repos.changeLog.record({
-          entityType: "node",
+          entityType: "node_activitie",
           entityId: nodeId,
           structureId: node.structureId,
           action: "update",
           oldValue: JSON.stringify(oldActivites),
           newValue: JSON.stringify(newActivities),
           comment: "Replaced node activities",
-          changedBy: null
+          changedBy: userId
       })
 
     });
