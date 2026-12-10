@@ -133,7 +133,7 @@ export class StructureCreationService {
         await repos.changeLog.record({
           entityType: "archive",
           entityId: archive.id,
-          structureId: archive.archiveCreatorId,
+          structureId: null,
           action: "create",
           oldValue: null,
           newValue: JSON.stringify(archive),
