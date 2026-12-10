@@ -98,6 +98,18 @@ export class NodeCreationService {
         true,
       );
 
+    // A simple changelogging to make sure creation is stored.
+      await repos.changeLog.record({
+          entityType: "node",
+          entityId: node.id,
+          structureId: node.structureId,
+          action: "create",
+          oldValue: null,
+          newValue: JSON.stringify(node),
+          comment: null,
+          changedBy: data.createdBy
+      });
+
       return node;
     });
   }

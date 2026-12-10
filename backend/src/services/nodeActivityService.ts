@@ -27,7 +27,7 @@ export class NodeActivityService {
       return this.buildList(this.uow.repos, nodeId);
   }
 
-  async buildList(repos: NodeActivityRepos, nodeId: number): Promise<ActivityDto[]> {
+  private async buildList(repos: NodeActivityRepos, nodeId: number): Promise<ActivityDto[]> {
     const node = await repos.nodes.findById(nodeId);
     if (!node) throw new NotFoundError(`Node ${nodeId} was not found`);
 
@@ -46,7 +46,7 @@ export class NodeActivityService {
   }
 
   /** Replaces the whole activity list of a node. The order of the array becomes the sort order. */
-  async replace(nodeId: number, inputs: ActivityInput[]): Promise<ActivityDto[]> {
+  async replace(userId: number, nodeId: number, inputs: ActivityInput[]): Promise<ActivityDto[]> {
     await this.uow.run(async (repos) => {
       const node = await repos.nodes.findById(nodeId);
       if (!node) throw new NotFoundError(`Node ${nodeId} was not found`);
@@ -79,7 +79,7 @@ export class NodeActivityService {
         }
       }
 
-
+      const oldActivites = await repos.nodeActivities.findByNodeId(nodeId);
       await repos.nodeActivities.deleteByNodeId(nodeId);
 
       for (const [index, input] of inputs.entries()) {
@@ -96,6 +96,20 @@ export class NodeActivityService {
         });
         await repos.nodeActivities.addHandlingstyp(created.id, [...new Set(input.handlingstypNodeIds ?? [])]);
       }
+
+        const newActivities = await repos.nodeActivities.findByNodeId(nodeId);
+        // MAYBE REWRITE WHERE ITS USED SINCE NOT ALL INFO IS HERE!
+      await repos.changeLog.record({
+          entityType: "node_activity",
+          entityId: nodeId,
+          structureId: node.structureId,
+          action: "update",
+          oldValue: JSON.stringify(oldActivites),
+          newValue: JSON.stringify(newActivities),
+          comment: "Replaced node activities",
+          changedBy: userId
+      })
+
     });
 
     return this.list(nodeId);

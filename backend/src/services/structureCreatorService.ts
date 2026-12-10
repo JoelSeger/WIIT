@@ -1,10 +1,7 @@
 import type { ArchiveCreator } from "../models/archive/archiveCreator";
 import type { Archive } from "../models/archive/archive";
 import type { Structure } from "../models/structure/structure";
-
-import type {
-  CreateStructureRequest,
-} from "../types/structureCreation.types";
+import type { CreateStructureRequest } from "../types/structureCreation.types";
 import type { StructureTabData, StructureTabDataPatch } from "../models/structure/structureTabData";
 import { ConflictError, NotFoundError, ValidationError } from "./errorService";
 import { assertValidPreviousVersion, validateFieldInputs } from "./structureTabDataRules";
@@ -100,7 +97,18 @@ export class StructureCreationService {
             updatedBy: request.createdBy,
           });
 
-          creatorId = createdCreator.id;
+            creatorId = createdCreator.id;
+
+            await repos.changeLog.record({
+                entityType: "archive_creator",
+                entityId: creatorId,
+                structureId: null,
+                action: "create",
+                oldValue: null,
+                newValue: JSON.stringify(createdCreator),
+                comment: null,
+                changedBy: request.createdBy
+            })
         }
 
         // Create archive
@@ -121,6 +129,17 @@ export class StructureCreationService {
           updatedAt: now,
           updatedBy: request.createdBy,
         });
+
+        await repos.changeLog.record({
+          entityType: "archive",
+          entityId: archive.id,
+          structureId: null,
+          action: "create",
+          oldValue: null,
+          newValue: JSON.stringify(archive),
+          comment: null,
+          changedBy: request.createdBy
+        })
       }
 
       // The Allmänt / Beskrivning tabs: checked before anything about the structure is written.
@@ -156,14 +175,36 @@ export class StructureCreationService {
         updatedBy: request.createdBy,
       });
 
+      await repos.changeLog.record({
+        entityType: "structure",
+        entityId: structure.id,
+        structureId: structure.id,
+        action: "create",
+        oldValue: null,
+        newValue: JSON.stringify(structure),
+        comment: null,
+        changedBy: request.createdBy
+      });
+
       // 5. Link an archive to a structure
-      await repos.archiveStructures.create({
+      const link = await repos.archiveStructures.create({
         archiveId: archive.id,
         structureId: structure.id,
         validFrom: null,
         validTo: null,
         createdBy: request.createdBy,
       });
+
+        await repos.changeLog.record({
+            entityType: "archive_structure",
+            entityId: link.id,
+            structureId: link.structureId,
+            action: "create",
+            oldValue: null,
+            newValue: JSON.stringify(link),
+            comment: `Added a link between structure: ${link.structureId} and archive: ${link.archiveId}`,
+            changedBy: request.createdBy
+        });
 
       // Under arbete, Listas i navigatorn and Beskrivningsfält.
       const tabDataPatch: StructureTabDataPatch = {};
