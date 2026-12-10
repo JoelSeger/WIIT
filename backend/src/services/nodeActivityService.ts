@@ -100,7 +100,7 @@ export class NodeActivityService {
         const newActivities = await repos.nodeActivities.findByNodeId(nodeId);
         // MAYBE REWRITE WHERE ITS USED SINCE NOT ALL INFO IS HERE!
       await repos.changeLog.record({
-          entityType: "node_activitie",
+          entityType: "node_activity",
           entityId: nodeId,
           structureId: node.structureId,
           action: "update",

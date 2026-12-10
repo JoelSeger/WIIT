@@ -100,7 +100,7 @@ export class StructureCreationService {
             creatorId = createdCreator.id;
 
             await repos.changeLog.record({
-                entityType: "archive_cretor",
+                entityType: "archive_creator",
                 entityId: creatorId,
                 structureId: null,
                 action: "create",
