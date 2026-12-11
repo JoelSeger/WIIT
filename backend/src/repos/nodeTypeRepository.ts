@@ -45,4 +45,7 @@ export class NodeTypeRepository extends CrudRepository<NodeType> {
 
     return rule !== undefined;
   }
+
+  // TODO: Add function to couple newly made
+
 }
