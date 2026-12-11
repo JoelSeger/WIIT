@@ -25,9 +25,8 @@
  * box are EXAMPLES. Which fields are fritext / listruta / ja-nej is a PROPOSAL to
  * confirm with Arkivfunktionen.
  *
- * The arkivbildare is reached through archives + archive_structures (migration 007).
- * Whether a klassificeringsstruktur must belong directly to one arkivbildare is an
- * open question for the client.
+ * A klassificeringsstruktur belongs to its arkivbildare directly (structures.archive_creator_id,
+ * migration 017). Only an arkivschema also has an arkiv (archives + archive_structures).
  */
 
 exports.seed = async function (knex) {
@@ -75,31 +74,26 @@ exports.seed = async function (knex) {
   });
   const by = { created_by: admin, updated_by: admin };
 
-  // Arkivbildare and arkiv
+  // Arkivbildare
   const mau = await insert('archive_creators', { name: 'Malmö universitet', is_published: true, ...by });
   await insert('archive_creators', {
     name: 'Malmö högskola 1998–2015', start_year: 1998, end_year: 2015, is_published: true,
     description: 'Föregångare till Malmö universitet. Arkivförteckningarna (GV, LS) importeras senare.', ...by,
-  });
-  const arkivMau = await insert('archives', {
-    archive_creator_id: mau, reference_code: 'MAU-001', name: 'Malmö universitets arkiv', is_published: true, ...by,
   });
 
   // Structures: one per top tree
   const org = { agency_code: 'SE-MAU', agency_name: 'Malmö universitet, Arkivfunktionen', license: 'CC0' };
   const ihp = await insert('structures', {
     code: 'ihp', name: 'Informationshanteringsplan', structure_type: 'klassificering',
-    version: '2', is_published: true, ...org, ...by,
+    archive_creator_id: mau, version: '2', is_published: true, ...org, ...by,
   });
   const forv = await insert('structures', {
     code: 'forvaring', name: 'Förvaringsenheter', structure_type: 'forvaring',
     is_published: true, ...org, ...by,
   });
 
-  await knex('archive_structures').insert([
-    { archive_id: arkivMau, structure_id: ihp, created_by: admin },
-    { archive_id: arkivMau, structure_id: forv, created_by: admin },
-  ]);
+  // The IHP belongs to its arkivbildare directly (migration 017). The Förvaring belongs to no
+  // arkivbildare and no arkiv. Arkiv only come with an arkivschema (the GV and LS import).
 
   // Node types
   // flags (migration 012): { can_be_root: true } = may be the top node of a structure,
