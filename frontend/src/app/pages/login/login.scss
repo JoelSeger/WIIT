@@ -4,12 +4,13 @@
     display: block;
     min-height: 100vh;
 
-    --mau-red: #E4022D; 
     --text-primary: #000000;
-    --border-color: #d0d0d0;
+    --text-muted: #505050;
+    --border-color: #cccccc;
     --error-color: #b31c1c;
     --surface: #ffffff;
-    --button-background: #2c2c2c;
+    --button-background: #333333;
+    --button-hover: #505050;
 }
 
 .login-page {
@@ -52,10 +53,11 @@
 .login-form {
     box-sizing: border-box;
     width: 100%;
-    padding: 24px;
-    background-color: #ffffff;
+    padding: 32px;
+    background-color: var(--surface);
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
     text-align: left;
 }
 
@@ -66,7 +68,7 @@
     label {
         display: block;
         margin-bottom: 8px;
-        font-weight: 600px;
+        font-weight: 400;
         color: var(--text-primary);
     }
 
@@ -77,38 +79,43 @@
         padding: 14px;
         font: inherit;
         color: var(--text-primary);
-        border: 1px solid var(--mau-red);
+        border: 1px solid var(--border-color);
         border-radius: 4px;
         background: var(--surface);
 
         &:focus-visible {
-            outline: 2px solid var(--mau-red);
+            outline: 2px solid var(--border-color);
             outline-offset: 2px;
             border-color: var(--mau-red);
         }
     }
 }
 
-button [type="submit"] {
+button[type="submit"] {
     display: block;
     box-sizing: border-box;
     width: 100%;
-    margin: 8px auto 0;
+    margin: 24px auto 0;
     padding: 12px 16px;
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 400;
+    letter-spacing: 0.5px;
+    text-align: center;
 
     color: #ffffff;
-    background: var(--mau-red);
-    border: 1px solid var(--mau-red);
+    background: var(--button-background);
+    border: 1px solid var(--border-color);
     border-radius: 4px;
 
     cursor: pointer;
     transition: background-color 0.2s ease;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 
     &:hover:not(:disabled) {
-        background: #b90124;
-        border-color: #b90124;
+        background: var(--button-hover);
+        border-color: var(--button-hover);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
     }
 
     &:focus-visible {
@@ -117,9 +124,11 @@ button [type="submit"] {
     }
 
     &:disabled {
-        color: #ffffff;
-        background-color: #b90124;
-        border-color: #b90124;
+        color: #999999;
+        background-color: #eeeeee;
+        border-color: #eeeeee;
+        box-shadow: none;
+        transform: none;
         opacity: 1;
         cursor: not-allowed;
     }
