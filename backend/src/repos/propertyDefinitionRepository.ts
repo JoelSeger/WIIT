@@ -3,6 +3,7 @@ import { CrudRepository } from "./crudRepository";
 import type { FieldDefinition, PropertyDefinition } from "../models/property/propertyDefinition";
 import type { PropertyOption } from "../models/property/propertyOption";
 import type { PropertyTab } from "../models/property/propertyTab";
+import { NotImplemented } from "../services/errorService";
 
 /**
  * The field setup: fields (property_definitions), where each node type has them
@@ -72,4 +73,16 @@ export class PropertyDefinitionRepository extends CrudRepository<FieldDefinition
         .orderBy("sortOrder", "asc")
         .orderBy("key", "asc");
   }
+
+  async createProperty(prop: Omit<FieldDefinition, "id" | "hasOwnPublished">): Promise<PropertyDefinition> {
+      throw new NotImplemented("PropertyDefinitionRepository function createProperty is not implmeneted yet!")
+  }
+
+  async deleteProperty(): Promise<PropertyDefinition> {
+      throw new NotImplemented("PropertyDefinitionRepository function deleteProperty is not implemented yet!")
+  }
+
+    async editProperty(): Promise<PropertyDefinition> {
+        throw new NotImplemented("PropertyDefinitionRepository function editProperty is not implemented yet!")
+    }
 }

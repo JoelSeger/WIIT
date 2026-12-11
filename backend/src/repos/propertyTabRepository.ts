@@ -1,28 +1,61 @@
 import { Knex } from "knex";
 import { CrudRepository } from "./crudRepository"
 import { PropertyTab } from "../models/property/propertyTab";
-import { NotImplemented } from "../services/errorService";
-
-interface CreatePropertyTabRequest {
-
-}
+import { NotFoundError, NotImplemented } from "../services/errorService";
 
 export class PropertyTabRepository extends CrudRepository<PropertyTab> {
   constructor(knex: Knex) {
-    super(knex, "propertyTab");
+    super(knex, "property_tab");
   }
 
-  async createTab(): Promise<PropertyTab> {
-    // Kind in propertyTab must always be "fields" if created by admin
-    throw new NotImplemented("PropertyTabRepository function create is not implemented yet!")
+  async createTab(tab: Omit<PropertyTab, "kind">): Promise<PropertyTab> {
+    const newTab: PropertyTab = {
+      key: tab.key,
+      label: tab.label,
+      kind: "fields",
+      sortOrder: tab.sortOrder,
+      isActive: tab.isActive,
+    };
+
+    await this.qb().insert({
+      key: newTab.key,
+      label: newTab.label,
+      kind: newTab.kind,
+      sort_order: newTab.sortOrder,
+      is_active: newTab.isActive,
+    });
+
+    return newTab;
   }
 
-  async deleteTab(): Promise<PropertyTab> {
-    throw new NotImplemented("PropertyTabRepository function delete is not implemented yet!")
+  async deleteTab(key: string): Promise<PropertyTab> {
+      const tab = await this.findOne({ key: key });
+      if (!tab) throw new NotFoundError(`Tab with key: ${key} does not exist`);
+
+      await this.qb()
+          .where({ key })
+          .update("isActive", false);
+
+      tab.isActive = false;
+
+      return tab;
   }
 
-  async editTab(): Promise<PropertyTab> {
-    // Must only be able to edit tabs with kind = "fields"
-    throw new NotImplemented("PropertyTabRepository function edit is not implemented yet!")
-  }
+// Must only be able to edit tabs with kind = "fields"
+async editTab(originalTabKey: string, editedTab: Omit<PropertyTab, "key" | "fields">): Promise<PropertyTab> {
+    const affectedRows = await this.qb()
+        .where({ key: originalTabKey })
+        .update({ ...editedTab });
+
+    if (affectedRows === 0) {
+        throw new NotFoundError(`Tab with key: ${originalTabKey} was not found!`);
+    }
+
+    const updatedTab = await this.findOne({ key: originalTabKey });
+    if (!updatedTab) {
+        throw new NotFoundError(`Tab with key: ${originalTabKey} was not found!`);
+    }
+
+    return updatedTab;
+}
 }
