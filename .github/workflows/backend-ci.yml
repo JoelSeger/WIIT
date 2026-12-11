@@ -31,7 +31,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24' # better-sqlite3 (integration tests) needs Node 22 or newer
           cache: 'npm'
           cache-dependency-path: backend/package-lock.json
 
@@ -69,3 +69,44 @@ jobs:
             backend/src/unit_tests/reports/junit-integration.xml
             backend/src/unit_tests/reports/test-summary.md
             backend/src/unit_tests/reports/test-summary_*.md
+
+  # Saves the dated report to the branch test_reports after every push to develop,
+  # also when tests failed. Never writes to develop.
+  save-report:
+    name: Save report to test_reports
+    needs: test
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # only this job may push
+
+    steps:
+      - name: Checkout test_reports
+        uses: actions/checkout@v4
+        with:
+          ref: test_reports
+
+      - name: Download the report from the test job
+        uses: actions/download-artifact@v4
+        with:
+          name: test-results-${{ github.run_number }}
+          path: ${{ runner.temp }}/results
+
+      # Reports that are already on the branch are never overwritten
+      - name: Commit and push the new report
+        run: |
+          dir=backend/src/unit_tests/reports
+          mkdir -p "$dir"
+          find "$RUNNER_TEMP/results" -name 'test-summary_*.md' | while read -r file; do
+            target="$dir/$(basename "$file")"
+            [ -e "$target" ] || cp "$file" "$target"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$dir"
+          if git diff --cached --quiet; then
+            echo "No new report to save."
+          else
+            git commit -m "Test report for ${GITHUB_SHA::7}"
+            git push origin HEAD:test_reports
+          fi
