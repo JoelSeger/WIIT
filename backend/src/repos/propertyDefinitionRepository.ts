@@ -100,7 +100,15 @@ export class PropertyDefinitionRepository extends CrudRepository<FieldDefinition
     return deleted as FieldDefinition;
   }
 
-    async editProperty(): Promise<PropertyDefinition> {
-        throw new NotImplemented("PropertyDefinitionRepository function editProperty is not implemented yet!")
+    async editProperty(edit: Partial<FieldDefinition>): Promise<FieldDefinition> {
+        const [edited] = await this.qb()
+            .update({
+                ...edit
+            })
+            .returning('*');
+
+        if (!edited) throw new ConflictError(`Could not edit propertyDefinition.`)
+
+        return edited as FieldDefinition;
     }
 }
