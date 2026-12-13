@@ -6,7 +6,8 @@ import type { Structure } from "../models/structure/structure";
 import type { NodePropertyValues } from "../models/node/nodePropertyValues";
 import { NotFoundError, ValidationError } from "../services/errorService";
 import type { UnitOfWork } from "../config/db";
-import { NodePropertyService, type NodePropertyRepos } from "../services/nodePropertyService";
+import type { Repositories } from "../repos/repositories";
+import { NodePropertyService } from "../services/nodePropertyService";
 // ---------------------------------------------------------------------------
 // Helpers that build fake data (factories): a complete object with default values,
 // and each test changes only the fields it cares about through overrides.
@@ -120,9 +121,9 @@ describe("NodePropertyService", () => {
   // Two sets of repositories built from the same fakes: repos is what uow.repos gives (reads outside a
   // transaction) and trxRepos is what uow.run gives (inside the transaction). They are different objects,
   // so a test can see which set the service used.
-  let repos: NodePropertyRepos;
-  let trxRepos: NodePropertyRepos;
-  let uow: { repos: NodePropertyRepos; run: jest.Mock };
+  let repos: Repositories;
+  let trxRepos: Repositories;
+  let uow: { repos: Repositories; run: jest.Mock };
   let service: NodePropertyService;
 
   // Before each test: fake repositories + a fake UnitOfWork whose run calls the work right away with trxRepos.
@@ -150,11 +151,11 @@ describe("NodePropertyService", () => {
       findByNodeId: jest.fn().mockResolvedValue([]),
       replaceValues: jest.fn().mockResolvedValue(undefined),
     };
-    repos = { nodes, nodeTypes, structures, propertyDefinitions, nodeProperties } as unknown as NodePropertyRepos;
-    trxRepos = { nodes, nodeTypes, structures, propertyDefinitions, nodeProperties } as unknown as NodePropertyRepos;
+    repos = { nodes, nodeTypes, structures, propertyDefinitions, nodeProperties } as unknown as Repositories;
+    trxRepos = { nodes, nodeTypes, structures, propertyDefinitions, nodeProperties } as unknown as Repositories;
     uow = {
       repos,
-      run: jest.fn(async (work: (r: NodePropertyRepos) => Promise<unknown>) => work(trxRepos)),
+      run: jest.fn(async (work: (r: Repositories) => Promise<unknown>) => work(trxRepos)),
     };
     service = new NodePropertyService(uow as unknown as UnitOfWork);
   });
@@ -538,7 +539,7 @@ describe("NodePropertyService", () => {
         nodeProperties: { findByNodeId: jest.fn().mockResolvedValue([]) },
       };
 
-      await service.snapshotValues(given as unknown as NodePropertyRepos, { id: 1, nodeTypeId: 20 }, ["name"]);
+      await service.snapshotValues(given as unknown as Repositories, { id: 1, nodeTypeId: 20 }, ["name"]);
 
       expect(given.propertyDefinitions.findActiveByNodeType).toHaveBeenCalledWith(20);
       expect(given.nodeProperties.findByNodeId).toHaveBeenCalledWith(1);
@@ -672,7 +673,7 @@ describe("NodePropertyService", () => {
     // Helper: runs the save in edit mode (requireAll=false) with userId=7 by default.
     // userId is deliberately a rest argument: we pass the value as is (even undefined); a default parameter would turn undefined into 7.
     const save = (inputs: unknown[] | undefined, requireAll = false, ...userId: Array<number | null | undefined>) =>
-      service.saveValuesInTransaction(trxRepos, { id: 1, nodeTypeId: 20 }, inputs as never, userId.length ? userId[0] : 7, requireAll);
+      service.saveValuesInTransaction(trxRepos, { id: 1, nodeTypeId: 20, structureId: 10 }, inputs as never, userId.length ? userId[0] : 7, requireAll);
 
     // --- Basic inputs ------------------------------------------------------
 
@@ -863,12 +864,12 @@ describe("NodePropertyService", () => {
         .rejects.toThrow("rowIndex must be 0 or higher");
     });
 
-    // TC257 (new, exposes a service bug): a correctly formatted but impossible date.
+    // TC257: a correctly formatted but impossible date.
     // What happens:
     //  1. A date field: we send "2026-02-30" and "2026-04-31" (days that do not exist).
-    //  2. V8's Date.parse accepts them and rolls them over to March 2 and May 1, so the wrong value passes and is stored as typed.
-    //  3. Correct behavior: reject with "a date as YYYY-MM-DD". This test fails until the service is fixed (compare the parsed date with the text).
-    //  4. Values that are further off, such as "2026-13-01" and "2026-02-32", are already rejected (checked in the same test).
+    //  2. JavaScript rolls them over to March 2 and May 1. The service compares the parsed date with the text, so it notices and rejects them with "a date as YYYY-MM-DD".
+    //  3. Values that are further off, such as "2026-13-01" and "2026-02-32", are rejected too (checked in the same test).
+    //  4. Nothing is saved.
     test("_TC257_saveValuesInTransaction_rejectsImpossibleCalendarDates", async () => {
       configure([makeDefinition({ dataType: "date" })]);
 
@@ -1284,7 +1285,7 @@ describe("NodePropertyService", () => {
       };
 
       await service.saveValuesInTransaction(
-        given as unknown as NodePropertyRepos, { id: 1, nodeTypeId: 20 }, [{ key: "name", value: "x" }], 7, false,
+        given as unknown as Repositories, { id: 1, nodeTypeId: 20, structureId: 10 }, [{ key: "name", value: "x" }], 7, false,
       );
 
       expect(given.propertyDefinitions.findActiveByNodeType).toHaveBeenCalledWith(20);
