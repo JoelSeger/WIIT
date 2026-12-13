@@ -4,55 +4,26 @@
     <h1>Exportera arkivinformation</h1>
     <p>Exportera arkivbeskrivningar i EAD3/XML-format.</p>
 
-    <div class="export-options">
-      <label>
-        <input
-          type="radio"
-          name="exportType"
-          value="all"
-          [(ngModel)]="exportType"
-        >
-        Hela arkivet
-      </label>
+    
+<div class="export-options">
+  <label>
+    <input type="radio" name="exportType" value="archive" [(ngModel)]="exportType">
+    En struktur (klassificeringsstruktur, arkivförteckning eller förvaring)
+  </label>
+</div>
 
-      <label>
-        <input
-          type="radio"
-          name="exportType"
-          value="archive"
-          [(ngModel)]="exportType"
-        >
-        En arkivförteckning
-      </label>
 
-      <label>
-        <input
-          type="radio"
-          name="exportType"
-          value="item"
-          [(ngModel)]="exportType"
-        >
-        En arkivpost
-      </label>
-    </div>
+<div class="export-fields">
+  <label for="structure">Välj struktur</label>
 
-    <div class="export-fields">
-      <label for="archive">Välj arkivförteckning</label>
-      <input
-        id="archive"
-        type="text"
-        placeholder="Ex. Förvaringsenheter "
-        [(ngModel)]="selectedArchive"
-      >
-
-      <label for="archive-item">Välj arkivpost</label>
-      <input
-        id="archive-item"
-        type="text"
-        placeholder="Ex. 1.3.6 - Genomföra verksamhetsplanering"
-        [(ngModel)]="selectedItem"
-      >
-    </div>
+  <select id="structure" [(ngModel)]="selectedStructureId">
+    @for (structure of structures; track structure.id) {
+      <option [ngValue]="structure.id">
+        {{ structure.name }}
+      </option>
+    }
+  </select>
+</div>
 
     <div class="export-format">
       <img src="/icons/code-xml.svg" alt="" class="format-icon">

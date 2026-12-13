@@ -11,9 +11,9 @@ import { NotificationPopup }from '../../components/notification-popup/notificati
   styleUrl: './export-archive.scss'
 })
 export class ExportArchive {
-  exportType: 'all' | 'archive' | 'item' = 'all';
+  exportType: 'all' | 'archive' | 'item' = 'archive';
 
-  selectedArchive: string = '';
+  selectedStructureId: number | null = null;
   structures: any[] = [];
 
   selectedItem: string = '';
@@ -25,8 +25,9 @@ export class ExportArchive {
   ngOnInit(): void {
   this.http.get<any>('/api/structures').subscribe({
     next: (response) => {
-      this.structures = response.data;
-    },
+  this.structures = response.data;
+  this.selectedStructureId = this.structures[0]?.id ?? null;
+},
     error: () => {
       this.showPopup('Kunde inte hämta arkivförteckningarna.', 'error');
     }
@@ -45,22 +46,12 @@ exportArchive(): void {
     return;
   }
 
-  const name = this.selectedArchive.trim();
+  const id = this.selectedStructureId;
 
-if (!name) {
-  this.showPopup('Ange arkivförteckningens namn.', 'error');
+if (id === null) {
+  this.showPopup('Välj en struktur att exportera.', 'error');
   return;
 }
-
-const archive = this.structures.find(
-  structure => structure.name.toLowerCase() === name.toLowerCase()
-);
-
-if (!archive) {
-  this.showPopup('Arkivförteckningen hittades inte!', 'error');
-  return;
-}
-const id = archive.id;
 
   this.http.get(`/api/structures/${encodeURIComponent(id)}/export/ead3?full=true`, {
   responseType: 'blob',
