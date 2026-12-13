@@ -1,31 +1,67 @@
-$bg-color: #f7f7f9;
-$text-color: #222222;
+$bg-color: #ffffff;
+$text-dark: #333333;
+$text-muted: #505050;
+$light-gray: #f5f5f7;
 $card-bg: #ffffff;
-$accent-red: #e02444;
-$border-color: #d1d1d1;
+$border-color: #eeeeee;
 $shadow-sm: 0 2px 5px rgba(0, 0, 0, 0.05);
 $shadow-md: 0 4px 15px rgba(0, 0, 0, 0.1);
 
 .page {
-    background-color: $bg-color;
+    //background-color: $bg-color; // ha kvar??
     min-height: 100vh;
     font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    color: $text-color;
+    color: $text-dark;
     display: flex;
     flex-direction: column;
     align-items: center;
     padding: 60px 20px;
+    box-sizing: border-box;
 }
 
-.page-title {
-    margin-bottom: 40px;
-    text-align: center;
+.mau-welcome {
+    background: transparent;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: clamp(1.25rem, 3vw, 2.25rem);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 1rem 0;
 
-    h1 {
-        font-size: 32px;
-        font-weight: 600;
+    &__logo {
+        height: clamp(6rem, 11.5vw, 9.2rem);
+        width: auto;
+        flex-shrink: 0;
+        object-fit: contain;
+    }
+
+    &__title {
         margin: 0;
-        
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        line-height: 1.1;
+    }
+
+    &__intro {
+        color: $text-muted;
+        font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+        font-weight: 400;
+        margin-bottom: 0.15rem;
+    }
+
+    &__org {
+        color: $text-dark;
+        font-size: clamp(2.25rem, 4.8vw, 3.5rem);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+    }
+
+    &__service {
+        color: $text-dark;
+        font-size: clamp(2.25rem, 4.8vw, 3.5rem);
+        font-weight: 800;
+        letter-spacing: -0.02em;
     }
 }
 
@@ -40,53 +76,88 @@ $shadow-md: 0 4px 15px rgba(0, 0, 0, 0.1);
 
 .archive-search {
     width: 100%;
-    max-width: 650px;
+    max-width: 700px;
+    position: relative;
+    margin-top: 10px;
 
-    input {
+    &__box {
+        display: flex;
+        align-items: center;
         width: 100%;
-        padding: 16px 24px;
-        font-size: 18px;
-        border: 1px solid $border-color;
-        border-radius: 30px;
-        box-shadow: $shadow-sm;
-        transition: box-shadow 0.2s ease, border-color 0.2s ease;
-
-        &:focus {
-            outline: none;
-            border-color: #999;
-            box-shadow: $shadow-md;
-        }
-    }
-}
-
-.archive-cards {
-    display: flex;
-    gap: 24px;
-    width: 100%;
-    justify-content: center;
-    
-    flex-wrap: wrap; 
-
-    button {
-        flex: 1;
-        min-width: 250px;
-        max-width: 320px;
+        box-sizing: border-box;
         background-color: $card-bg;
-        border: 1px solid #eaeaea;
-        border-radius: 8px;
-        padding: 40px 20px;
-        font-size: 18px;
-        font-weight: 500;
-        color: $text-color;
-        cursor: pointer;
-        
-        box-shadow: $shadow-md; 
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        border: 1px solid #cccccc;
+        border-radius: 14px;
+        padding: 0 14px 0 20px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
 
         &:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
-            background-color: #fafafa;
+            border-color: $text-muted;
+            box-shadow: $shadow-md;
+        }
+
+        &:focus-within {
+            border-color: $text-dark;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1), 0 0 0 2px $border-color;
+
+            .archive-search__icon {
+                opacity: 1;
+            }
+        }
+    }
+
+    &__icon {
+        width: 20px;
+        height: 20px;
+        object-fit: contain;
+        flex-shrink: 0;
+        opacity: 0.65;
+        transition: opacity 0.2s ease;
+    }
+
+    input {
+        flex: 1;
+        width: 100%;
+        min-width: 0;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        background: transparent;
+        padding: 16px 12px;
+        font-size: 17px;
+        color: $text-dark;
+        outline: none;
+
+        &::placeholder {
+            color: #8a8a93;
+        }
+    }
+
+    &__clear {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+        background: transparent;
+        color: #7a7a85;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: background-color 0.15s ease, color 0.15s ease;
+
+        svg {
+            width: 16px;
+            height: 16px;
+            display: block;
+        }
+
+        &:hover {
+            background-color: $light-gray;
+            color: $text-dark;
         }
     }
 }
@@ -96,7 +167,7 @@ $shadow-md: 0 4px 15px rgba(0, 0, 0, 0.1);
     font-size: 16px;
 
     a {
-        color: $accent-red;
+        color: $text-dark;
         text-decoration: none;
         font-weight: 500;
 
@@ -114,9 +185,87 @@ $shadow-md: 0 4px 15px rgba(0, 0, 0, 0.1);
         font-size: 20px;
         font-weight: 700;
         margin: 0 0 20px 0;
-        
         display: inline-block;
-        border-bottom: 2px solid $text-color;
+        border-bottom: 2px solid $text-dark;
         padding-bottom: 4px;
     }
+}
+
+.search-suggestions {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    width: 100%;
+    box-sizing: border-box;
+    background-color: $card-bg;
+    border: 1px solid #cccccc;
+    border-radius: 14px;
+    box-shadow: $shadow-md;
+    z-index: 10;
+    max-height: 280px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 0;
+}
+
+.search-suggestion {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 20px;
+    background-color: $card-bg;
+    border: none;
+    border-bottom: 1px solid $border-color;
+    border-radius: 0;
+    color: $text-dark;
+    font-size: 14.5px;
+    font-weight: 400;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+
+    &:hover {
+        background-color: $light-gray;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $text-dark;
+        outline-offset: -2px;
+    }
+
+    &:last-child {
+        border-bottom: none;
+    }
+
+    .result-title {
+        display: block;
+        font-weight: 500;
+        color: $text-dark;
+        margin-bottom: 2px;
+    }
+
+    .result-structure {
+        display: block;
+        color: $text-muted;
+        font-size: 12.5px;
+    }
+}
+
+.no-results {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 16px 20px;
+    background-color: $card-bg;
+    border: 1px solid $border-color;
+    border-radius: 14px;
+    box-shadow: $shadow-md;
+    color: $text-muted;
+    font-size: 14px;
+    text-align: left;
+    z-index: 10;
 }

@@ -23,7 +23,7 @@ export type EadLevel =
   | 'collection' | 'fonds' | 'class' | 'recordgrp' | 'series' | 'subfonds'
   | 'subgrp' | 'subseries' | 'file' | 'item' | 'otherlevel';
 
-export type PropertyDataType = 'text' | 'longtext' | 'number' | 'date' | 'boolean' | 'url' | 'enum'; // enum: migration 009, value in value_text
+export type PropertyDataType = 'text' | 'longtext' | 'number' | 'integer' | 'date' | 'boolean' | 'url' | 'enum'; // enum: 009, value in value_text. integer: 013, value in value_number
 
 export type CreatorType = 'corporate' | 'person' | 'family';
 
@@ -105,6 +105,7 @@ interface ArchiveQueryRow {
   is_published: DbBool;
   creator_id: number;
   creator_name: string;
+  creator_external_id: string | null;
   creator_type: CreatorType;
   creator_start_year: number | null;
   creator_end_year: number | null;
@@ -164,6 +165,8 @@ export interface TreeNode {
 export interface ArchiveCreator {
   id: number;
   name: string;
+  /** Authority id from the source system, e.g. corpname/@authfilenumber in RA-EAD. */
+  external_id: string | null;
   type: CreatorType;
   start_year: number | null;
   end_year: number | null;
@@ -219,15 +222,24 @@ export async function loadStructure(
   if (nodeIds.length === 0) return { structure, archive, roots: [] };
 
   // Property values (only the typed column that is set is used)
+  // 013: the order and label of a field belong to the node type (node_type_properties).
+  // Left join: a value whose field is no longer linked to the node type is still exported, last.
   const propQuery = knex('node_property_values as v')
     .join('property_definitions as d', 'd.id', 'v.property_definition_id')
     .join('nodes as n', 'n.id', 'v.node_id')
+    .leftJoin('node_type_properties as l', function () {
+      this.on('l.node_type_id', '=', 'n.node_type_id').andOn('l.property_definition_id', '=', 'd.id');
+    })
     .where('n.structure_id', structureId)
     .select(
-      'v.node_id', 'd.key', 'd.label', 'd.data_type', 'd.ead_element', 'd.sort_order',
+      'v.node_id', 'd.key', 'd.data_type', 'd.ead_element',
+      knex.raw('COALESCE(l.label_override, d.label) AS label'),
+      knex.raw('COALESCE(l.sort_order, 1000) AS sort_order'),
       'v.value_text', 'v.value_number', 'v.value_date', 'v.value_boolean',
     )
-    .orderBy([{ column: 'v.node_id' }, { column: 'd.sort_order' }]);
+    .orderBy('v.node_id')
+    .orderByRaw('COALESCE(l.sort_order, 1000)')   // not the alias: nodes also has a sort_order column
+    .orderBy([{ column: 'd.id' }, { column: 'v.value_order' }]);
   if (publicOnly) propQuery.where('d.is_public', true);
   const propRows: PropertyQueryRow[] = await propQuery;
 
@@ -261,7 +273,7 @@ async function loadArchive(knex: Knex, structureId: number, publicOnly: boolean)
     .select(
       'a.id', 'a.reference_code', 'a.name', 'a.start_year', 'a.end_year', 'a.description',
       'a.external_id', 'a.is_published',
-      'c.id as creator_id', 'c.name as creator_name', 'c.creator_type',
+      'c.id as creator_id', 'c.name as creator_name', 'c.external_id as creator_external_id', 'c.creator_type',
       'c.start_year as creator_start_year', 'c.end_year as creator_end_year',
       'c.description as creator_description', 'c.is_published as creator_is_published',
     )
@@ -282,6 +294,7 @@ async function loadArchive(knex: Knex, structureId: number, publicOnly: boolean)
     creator: showCreator ? {
       id: row.creator_id,
       name: row.creator_name,
+      external_id: row.creator_external_id ?? null,
       type: row.creator_type,
       start_year: row.creator_start_year,
       end_year: row.creator_end_year,
@@ -365,7 +378,8 @@ export function buildTree(
 
 function pickValue(p: PropertyQueryRow): string | null {
   switch (p.data_type) {
-    case 'number':  return p.value_number == null ? null : String(Number(p.value_number));
+    case 'number':
+    case 'integer': return p.value_number == null ? null : String(Number(p.value_number));
     case 'date':    return p.value_date == null ? null : toIsoDate(p.value_date);
     case 'boolean': return p.value_boolean == null ? null : (p.value_boolean ? 'Ja' : 'Nej');
     default:        return p.value_text;

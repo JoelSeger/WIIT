@@ -39,8 +39,8 @@ testem.log
 /typings
 __screenshots__/
 *.tsbuildinfo
+/package-lock.json
 
 # System files
 .DS_Store
 Thumbs.db
-

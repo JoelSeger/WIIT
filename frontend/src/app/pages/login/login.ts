@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { LoginService } from '../../core/services/login.service';
 
 @Component({
-  // krävs för ngModel som används i html, och för angulars formulärvalidering
   selector: 'app-login',
   standalone: true,
   imports: [FormsModule],
@@ -16,7 +15,6 @@ export class LoginComponent {
   loginService = inject(LoginService);
   router = inject(Router);
 
-  // bundna till formuläret via ngModel i html
   email = '';
   password = '';
 
@@ -29,12 +27,15 @@ export class LoginComponent {
       this.isSubmitting = true;
       this.loginError = '';
 
-      if (this.email === 'test@mau.se' && this.password === 'abc123') {
-        this.loginService.login(this.email);
-        this.router.navigate(['/']);
-      } else {
-        this.isSubmitting
-        this.loginError = 'Felaktig e-postadress eller lösenord.';
-      }
+      this.loginService.login(this.email, this.password).subscribe({
+        next: () => {
+          this.isSubmitting = false;
+          this.router.navigate(['/']);
+        },
+        error: (err) => {
+          this.isSubmitting = false;
+          this.loginError = err.error?.error || 'Felaktig e-postadress eller lösenord.';
+        }
+      });
   }
 }

@@ -8,16 +8,18 @@
   </a>
 
     <div class="header-user">
+      @if (loginService.isLoggedIn()) {
       <span class="user-label">
-        @if (loginService.currentUser()) {
-          {{ loginService.currentUser() }}
-        } @else {
-          Besökare
-        }
+        {{ loginService.currentUser()?.displayName || loginService.currentUser()?.email || 'Användare' }}
       </span>
 
-      <button class="user-button" type="button" aria-label="Användarprofil">
+      <button class="user-button" type="button" (click)="loginService.logout().subscribe()" aria-label="Logga ut">
         <img [src]="profileIconUrl" alt="Profil" class="profile-icon" />
       </button>
+    } @else {
+      <a routerLink="/login" class="user-button" aria-label="Logga in">
+        <img [src]="loginIconUrl" alt="Logga in" class="profile-icon" />
+      </a>
+    }
     </div>
 </header>

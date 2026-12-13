@@ -1,20 +1,26 @@
+// camelCase: knex-stringcase maps snake_case columns to these names on read and write.
 export interface Structure {
   id: number;
   code: string;
   name: string;
-  structureType: string;
-  description?: string;
-  validFrom?: Date;
-  validTo?: Date;
+  structureType: "klassificering" | "arkivschema" | "forvaring";
+  description: string | null;
+  validFrom: Date | null;
+  validTo: Date | null;
   isPublished: boolean;
-  createdAt: Date;
-  createdBy: number;
-  updatedAt?: Date;
-  updatedBy?: number;
-  agencyCode?: string;
-  agencyName?: string;
+  // Migration 013 (12). Always set when read from the database; optional so that code and
+  // tests that build a Structure without them still compile. The database defaults apply.
+  isUnderWork?: boolean;          // "Under arbete"
+  isListedInNavigator?: boolean;  // "Listas i navigatorn"
+  agencyCode: string | null;
+  agencyName: string | null;
   languageCode: string;
-  license?: string;
-  version?: string;
-  previousStructureId?: number;
+  license: string | null;
+  version: string | null;
+  previousStructureId: number | null;
+  externalId: string | null;
+  createdAt?: Date;
+  createdBy?: number | null;
+  updatedAt?: Date;
+  updatedBy?: number | null;
 }

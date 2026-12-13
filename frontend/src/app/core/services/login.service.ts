@@ -1,16 +1,61 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal, computed } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable, tap } from 'rxjs';
 
-@Injectable({
-  providedIn: 'root'
-})
+export interface UserProfile {
+  id: number;
+  username: string;
+  displayName: string;
+  email: string;
+  roles: string[];
+}
+
+@Injectable({ providedIn: 'root' })
 export class LoginService {
-  currentUser = signal<string | null>(null);
+  private http = inject(HttpClient);
+  private apiUrl = '/api/auth';
 
-  login(email: string) {
-    this.currentUser.set(email);
+  currentUser = signal<UserProfile | null>(null);
+  isLoggedIn = computed(() => this.currentUser() !== null);
+  
+  // Checks if user is already logged in.
+  checkSession(): void {
+    this.http.get<{ success: boolean, data: UserProfile | null }>(`${this.apiUrl}/me`).subscribe({
+      next: (res) => {
+        if (res.success && res.data) {
+          this.currentUser.set(res.data);
+        } else {
+          this.currentUser.set(null);
+        }
+      },
+      error: () => {
+        this.currentUser.set(null);
+      }
+    });
   }
 
-  logout() {
-    this.currentUser.set(null);
+  // Dev-login for testing purposes before SSO is implemented.
+  login(email: string, password: string): Observable<any> {
+    // Email som username, password är valfritt för dev-login
+    const payload = {
+      username: email.split('@')[0],
+      groups: ['admin']
+    };
+
+    return this.http.post<{ success: boolean, data: UserProfile }>(`${this.apiUrl}/dev-login`, payload).pipe(
+      tap((res) => {
+        if (res.success && res.data) {
+          this.currentUser.set(res.data);
+        }
+      })
+    );
+  }
+
+  logout(): Observable<any> {
+    return this.http.post<{ success: boolean }>(`${this.apiUrl}/logout`, {}).pipe(
+      tap((res) => {
+          this.currentUser.set(null);
+        })
+    );
   }
 }

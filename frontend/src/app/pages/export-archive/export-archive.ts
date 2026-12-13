@@ -39,7 +39,7 @@ export class ExportArchive {
   this.notificationType = type;
   this.showNotification = true;
 }
-    
+
 exportArchive(): void {
   if (this.exportType !== 'archive') {
     this.showPopup('Det valda exportalternativet stöds inte ännu.', 'error');
@@ -53,9 +53,10 @@ if (id === null) {
   return;
 }
 
-  this.http.get(`/api/structures/${encodeURIComponent(id)}/export/ead3?full=true`, {
-  responseType: 'blob',
-  observe: 'response'
+  this.http.get(`/api/structures/${encodeURIComponent(id)}/export/ead3`, {
+    params: { full: 'true' },
+    responseType: 'blob',
+    observe: 'response'
   }).subscribe({
     next:(response) => {
   const file = response.body;
@@ -69,7 +70,7 @@ if (id === null) {
       const link = document.createElement('a');
 
       link.href = url;
-      const header = response.headers.get('Content-Disposition'); 
+      const header = response.headers.get('Content-Disposition');
       let filename = 'arkivexport.xml';
 
       if (header && header.includes('filename=')) {

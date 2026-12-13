@@ -1,0 +1,71 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [ develop ]
+  pull_request:
+    branches: [ develop ]
+
+permissions:
+  contents: read
+  checks: write
+  actions: read
+
+# Run one CI job at a time so report uploads stay clean per ref
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test & Report
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm run test:ci
+
+      # Backend-to-database integration tests (SQLite in memory, never the real database).
+      # Runs even if a unit test failed, so the report always has both tables.
+      - name: Run integration tests
+        if: ${{ !cancelled() }}
+        run: npx jest -c src/u_Integration_tests/jest.config.js --ci
+
+      - name: Summarize test results
+        if: ${{ !cancelled() }}
+        run: npm run report:summarize
+
+      - name: Publish test report
+        uses: dorny/test-reporter@v2
+        if: ${{ !cancelled() }}
+        with:
+          name: JEST Tests
+          path: backend/src/unit_tests/reports/junit.xml,backend/src/unit_tests/reports/junit-integration.xml
+          reporter: jest-junit
+
+      - name: Upload test report as artifact
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: test-results-${{ github.run_number }}
+          path: |
+            backend/src/unit_tests/reports/junit.xml
+            backend/src/unit_tests/reports/junit-integration.xml
+            backend/src/unit_tests/reports/test-summary.md
+            backend/src/unit_tests/reports/test-summary_*.md
