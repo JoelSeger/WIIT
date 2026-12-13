@@ -221,7 +221,7 @@ describe('EadImportService', () => {
 
 
         /*
-         Verifies the structure type of the tree: RA-EAD defaults to arkivforteckning, EAD3 to
+         Verifies the structure type of the tree: RA-EAD defaults to arkivschema, EAD3 to
          klassificering, and a type from the caller wins. Without document title the tree is
          called "Importerad struktur".
          */
@@ -229,7 +229,7 @@ describe('EadImportService', () => {
             mapped = { metadata: makeMetadata({ format: 'ra-ead', titleProper: null }), rootNode: makeRoot(), archive: null };
 
             const raDefault = service.preview(XML);
-            expect(raDefault.trees).toEqual([{ name: 'Importerad struktur', structureType: 'arkivforteckning', nodeCount: 4 }]);
+            expect(raDefault.trees).toEqual([{ name: 'Importerad struktur', structureType: 'arkivschema', nodeCount: 4 }]);
 
             const chosen = service.preview(XML, 'forvaring');
             expect(chosen.trees[0]!.structureType).toBe('forvaring');

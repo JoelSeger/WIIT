@@ -3,9 +3,10 @@
  Which node types have activities is now data: node_types.has_activities (migration 012),
  not a fixed check on the 'process' code anymore.
  The service gets its repositories from a UnitOfWork. The test gives it a fake one:
- uow.repos holds three plain objects full of jest.fn() (nodes, nodeTypes and
- nodeActivities), and uow.run, which normally opens a transaction, just runs the work
- right away with those same objects. The two type checks in replace (is it a
+ uow.repos holds four plain objects full of jest.fn() (nodes, nodeTypes, nodeActivities
+ and changeLog), and uow.run, which normally opens a transaction, just runs the work
+ right away with those same objects. replace gets the id of the user first (7 in these
+ tests), it is saved in the change log. The two type checks in replace (is it a
  handlingstyp, is it a strukturenhet) are done by nodes.findStructureUnitIds, so the
  tests decide what that mock gives back. Nothing here touches any db.
  Covers list (missing node, mapping + checklist ids) and replace from start to end: missing
@@ -105,6 +106,7 @@ describe('NodeActivityService', () =>{
         deleteByNodeId: jest.Mock;
         create: jest.Mock;
         addHandlingstyp: jest.Mock; };
+    let changeLog: { record: jest.Mock };
 
     let service: NodeActivityService;
 
@@ -121,6 +123,7 @@ describe('NodeActivityService', () =>{
             addHandlingstyp: jest.fn(),
 
         };
+        changeLog = { record: jest.fn() };
 
         nodes.findById.mockResolvedValue(makeNode());
         nodes.findStructureUnitIds.mockImplementation(async (ids: number[]) => ids.map((id) => ({ id })));
@@ -130,7 +133,7 @@ describe('NodeActivityService', () =>{
         activities.findByNodeId.mockResolvedValue([]);
         activities.findHandlingstypIds.mockResolvedValue(new Map());
 
-        const repos = { nodes, nodeTypes, nodeActivities: activities };
+        const repos = { nodes, nodeTypes, nodeActivities: activities, changeLog };
         const uow = {
             repos,
             run: jest.fn(async (work: (r: typeof repos) => Promise<unknown>) => work(repos)),
@@ -215,8 +218,8 @@ describe('NodeActivityService', () =>{
         test('_TC051_replace_rejectsNodeTypeWithoutActivities', async () =>{
             nodeTypes.findOne.mockResolvedValue(makeNodeType({ code: 'handlingsslag', hasActivities: false }));
 
-            await expect(service.replace(1, [{ name: 'X' }])).rejects.toThrow(ValidationError);
-            await expect(service.replace(1, [{ name: 'X' }])).rejects.toThrow('This node type has no activities');
+            await expect(service.replace(7, 1, [{ name: 'X' }])).rejects.toThrow(ValidationError);
+            await expect(service.replace(7, 1, [{ name: 'X' }])).rejects.toThrow('This node type has no activities');
             expect(activities.deleteByNodeId).not.toHaveBeenCalled();
 
         });
@@ -235,7 +238,7 @@ describe('NodeActivityService', () =>{
                 .mockResolvedValueOnce(makeActivity({ id: 61 })) ;
             activities.findByNodeId.mockResolvedValue([makeActivity({ id: 60 }), makeActivity({ id: 61, sortOrder: 1 })]);
 
-            const result = await service.replace(1, [
+            const result = await service.replace(7, 1, [
                 {name: '  Diarieföra ', description: '   '},
                 { name: 'Arkivera', description: ' Till arkivet ', structureUnitText: ' Kansliet ' },
             ]);
@@ -277,7 +280,7 @@ describe('NodeActivityService', () =>{
         test('_TC064_replace_throwsWhenNodeMissing', async () =>{
             nodes.findById.mockResolvedValue(undefined);
 
-            await expect(service.replace(999, [])).rejects.toThrow(NotFoundError);
+            await expect(service.replace(7, 999, [])).rejects.toThrow(NotFoundError);
             expect(activities.deleteByNodeId).not.toHaveBeenCalled();
 
         });
@@ -290,7 +293,7 @@ describe('NodeActivityService', () =>{
         test('_TC065_replace_rejectsWhenNodeTypeMissing', async () =>{
             nodeTypes.findOne.mockResolvedValue(undefined);
 
-            await expect(service.replace(1, [{ name: 'X'}])).rejects.toThrow('This node type has no activities');
+            await expect(service.replace(7, 1, [{ name: 'X'}])).rejects.toThrow('This node type has no activities');
             expect(activities.deleteByNodeId).not.toHaveBeenCalled();
 
         });
@@ -306,7 +309,7 @@ describe('NodeActivityService', () =>{
             nodes.filterDescendantsOf.mockResolvedValue(new Set([7])); //(only 7 is below node 1)
 
             await expect(
-                service.replace(1, [{name: 'Diarieföra', handlingstypNodeIds: [7, 8] }]),
+                service.replace(7, 1, [{name: 'Diarieföra', handlingstypNodeIds: [7, 8] }]),
             ).rejects.toThrow('The checklist may only contain handlingstyp nodes that belong to this node');
 
             expect(nodes.findStructureUnitIds).toHaveBeenCalledWith([7, 8], 'handlingstyp');
@@ -325,7 +328,7 @@ describe('NodeActivityService', () =>{
             nodes.findStructureUnitIds.mockResolvedValueOnce([{ id: 7}]);
 
             await expect(
-                service.replace(1, [{ name: 'Diarieföra', handlingstypNodeIds: [7, 8] }]),
+                service.replace(7, 1, [{ name: 'Diarieföra', handlingstypNodeIds: [7, 8] }]),
             ).rejects.toThrow('The checklist may only contain handlingstyp nodes that belong to this node');
 
             expect(nodes.filterDescendantsOf).toHaveBeenCalledWith(1, [7]);
@@ -347,7 +350,7 @@ describe('NodeActivityService', () =>{
             nodeTypes.findOne.mockResolvedValue(makeNodeType({ code: 'handlingsslag', hasActivities: 1 }));
             activities.create.mockResolvedValueOnce(makeActivity({ id: 60 }));
 
-            await service.replace(1, [{ name: 'Diarieföra' }]);
+            await service.replace(7, 1, [{ name: 'Diarieföra' }]);
             expect(activities.deleteByNodeId).toHaveBeenCalledWith(1);
             expect(activities.create).toHaveBeenCalledTimes(1);
 
@@ -363,7 +366,7 @@ describe('NodeActivityService', () =>{
             nodes.findStructureUnitIds.mockResolvedValueOnce([]);
 
             await expect(
-                service.replace(1, [{ name: 'Diarieföra', structureUnitNodeId: 99 }]),
+                service.replace(7, 1, [{ name: 'Diarieföra', structureUnitNodeId: 99 }]),
             ).rejects.toThrow('structureUnitNodeId must be a strukturenhet node');
 
             expect(nodes.findStructureUnitIds).toHaveBeenCalledWith([99], 'strukturenhet');
@@ -383,7 +386,7 @@ describe('NodeActivityService', () =>{
                 .mockResolvedValueOnce(makeActivity({ id: 60 }))
                 .mockResolvedValueOnce(makeActivity({id: 61 }));
 
-            await service.replace(1, [
+            await service.replace(7, 1, [
                 { name: 'Diarieföra', handlingstypNodeIds: [7,7, 8], structureUnitNodeId: 70 },
                 { name: 'Arkivera', handlingstypNodeIds: [8], structureUnitNodeId: 70 },
 
@@ -409,7 +412,7 @@ describe('NodeActivityService', () =>{
         test('_TC069_replace_rejectsActivityWithBlankName', async () =>{
             activities.create.mockResolvedValueOnce(makeActivity({ id: 60 }));
 
-            await expect(service.replace(1, [{ name: 'Diarieföra' }, { name: '   '}]),
+            await expect(service.replace(7, 1, [{ name: 'Diarieföra' }, { name: '   '}]),
             ).rejects.toThrow('Every activity needs a name');
 
             expect(activities.create).toHaveBeenCalledTimes(1);

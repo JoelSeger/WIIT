@@ -7,5 +7,5 @@ out/
 logs/
 # Generated test output
 coverage/
-# Local test reports are ignored; only CI commits the dated test-summary_*.md on develop
+# Local test reports are ignored; CI saves the dated test-summary_*.md on the branch test_reports
 src/unit_tests/reports
