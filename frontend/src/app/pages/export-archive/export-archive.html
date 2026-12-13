@@ -1,23 +1,14 @@
-
 <main class="export-page">
   <div class="export-content">
     <h1>Exportera arkivinformation</h1>
     <p>Exportera arkivbeskrivningar i EAD3/XML-format.</p>
 
-    
-<div class="export-options">
-  <label>
-    <input type="radio" name="exportType" value="archive" [(ngModel)]="exportType">
-    En struktur (klassificeringsstruktur, arkivförteckning eller förvaring)
-  </label>
-</div>
-
-
 <div class="export-fields">
   <label for="structure">Välj struktur</label>
-
-  <select id="structure" [(ngModel)]="selectedStructureId">
-    @for (structure of structures; track structure.id) {
+  <select id="structure"
+    [ngModel]="selectedStructureId()"
+    (ngModelChange)="selectedStructureId.set($event)">
+    @for (structure of structures(); track structure.id) {
       <option [ngValue]="structure.id">
         {{ structure.name }}
       </option>
@@ -36,13 +27,13 @@
     class="export-button" 
     type="button" 
     (click)="exportArchive()">
-      Granska export / Exportera
+      Exportera
     </button>
-    @if (showNotification) {
+    @if (showNotification()) {
   <app-notification-popup
-    [type]="notificationType"
-    [message]="notificationMessage"
-    (closed)="showNotification = false">
+    [type]="notificationType()"
+    [message]="notificationMessage()"
+    (closed)="showNotification.set(false)">
   </app-notification-popup>
 }
   </div>

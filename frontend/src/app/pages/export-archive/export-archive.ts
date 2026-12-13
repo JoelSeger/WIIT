@@ -1,4 +1,4 @@
-import { Component, inject  } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { NotificationPopup }from '../../components/notification-popup/notification-popup';
@@ -11,22 +11,19 @@ import { NotificationPopup }from '../../components/notification-popup/notificati
   styleUrl: './export-archive.scss'
 })
 export class ExportArchive {
-  exportType: 'all' | 'archive' | 'item' = 'archive';
 
-  selectedStructureId: number | null = null;
-  structures: any[] = [];
-
-  selectedItem: string = '';
-  notificationMessage: string = '';
-  notificationType: 'success' | 'error' = 'success';
-  showNotification: boolean = false;
+  selectedStructureId = signal<number | null>(null);
+  structures = signal<any[]>([]);
+  notificationMessage = signal<string>('');
+  notificationType = signal<'success' | 'error'>('success');
+  showNotification = signal<boolean>(false);
   private http = inject(HttpClient);
 
   ngOnInit(): void {
-  this.http.get<any>('/api/structures').subscribe({
+  this.http.get<any>('/api/structures/summaries').subscribe({
     next: (response) => {
-  this.structures = response.data;
-  this.selectedStructureId = this.structures[0]?.id ?? null;
+  this.structures.set(response.data);
+  this.selectedStructureId.set(this.structures()[0]?.id ?? null);
 },
     error: () => {
       this.showPopup('Kunde inte hämta arkivförteckningarna.', 'error');
@@ -34,20 +31,14 @@ export class ExportArchive {
   });
 }
 
-  showPopup(message: string, type: 'success' | 'error'): void {
-  this.notificationMessage = message;
-  this.notificationType = type;
-  this.showNotification = true;
+ showPopup(message: string, type: 'success' | 'error'): void {
+  this.notificationMessage.set(message);
+  this.notificationType.set(type);
+  this.showNotification.set(true);
 }
 
-exportArchive(): void {
-  if (this.exportType !== 'archive') {
-    this.showPopup('Det valda exportalternativet stöds inte ännu.', 'error');
-    return;
-  }
-
-  const id = this.selectedStructureId;
-
+  exportArchive(): void {
+  const id = this.selectedStructureId();
 if (id === null) {
   this.showPopup('Välj en struktur att exportera.', 'error');
   return;
@@ -60,7 +51,6 @@ if (id === null) {
   }).subscribe({
     next:(response) => {
   const file = response.body;
-
   if (!file) {
     this.showPopup('Ingen fil kunde hämtas.', 'error');
     return;
@@ -68,7 +58,6 @@ if (id === null) {
 
   const url = URL.createObjectURL(file);
       const link = document.createElement('a');
-
       link.href = url;
       const header = response.headers.get('Content-Disposition');
       let filename = 'arkivexport.xml';
@@ -80,7 +69,6 @@ if (id === null) {
       link.download = filename;
       link.click();
       this.showPopup('Arkivinformationen har exporterats!', 'success');
-
       URL.revokeObjectURL(url);
     },
     error: () => {
