@@ -11,4 +11,9 @@ export class ArchiveRepository extends CrudRepository<Archive> {
   async findById(id: number): Promise<Archive | undefined> {
     return this.qb().where({ id }).first();
   }
+
+  /** Ingående arkiv: the archives of one arkivbildare, by name (after 017 only those of arkivscheman). */
+  async findByCreator(archiveCreatorId: number): Promise<Archive[]> {
+    return this.qb().where({ archiveCreatorId }).orderBy("name");
+  }
 }

@@ -18,6 +18,8 @@ export interface Structure {
   license: string | null;
   version: string | null;
   previousStructureId: number | null;
+  // Migration 017: the arkivbildare of a klassificeringsstruktur or an arkivschema.
+  archiveCreatorId?: number | null;
   externalId: string | null;
   createdAt?: Date;
   createdBy?: number | null;
