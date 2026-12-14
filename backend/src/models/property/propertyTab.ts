@@ -4,7 +4,8 @@
  */
 export type PropertyTabKind =
   | "fields" | "activities" | "children" | "diagram"
-  | "structures";   // lists on an arkivbildare (Klassificeringsstrukturer)
+  | "structures"    // lists on an arkivbildare (Klassificeringsstrukturer)
+  | "archives";     // the arkiv of an arkivbildare (Ingående arkiv), migration 017
 
 /** One row in property_tabs (migration 013). */
 export interface PropertyTab {

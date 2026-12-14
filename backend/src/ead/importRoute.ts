@@ -4,7 +4,7 @@
  *
  *   POST /api/import/ead/preview   file=<xml>                       → what would be imported, writes nothing
  *   POST /api/import/ead           file=<xml> [structureName]
- *                                  [structureType] [archiveId]      → 201 + created structures
+ *                                  [structureType] [archiveCreatorId] → 201 + created structures
  *
  * F5.3: both need the editor role, since an import adds archive data.
  * Arkivlagen: every attempt is logged in transfer_jobs – a successful one inside the import
@@ -87,14 +87,18 @@ export function createEadImportRouter({ knex, requireRole }: EadImportDeps): Rou
       if (xml === null) return;
       const fileName = path.basename(req.file!.originalname);
       const userId = req.user?.id ?? null;
-      const archiveId = Number(req.body?.archiveId) || null;
+      const archiveCreatorId = Number(req.body?.archiveCreatorId) || null;
+      if (archiveCreatorId && !(await knex('archive_creators').where({ id: archiveCreatorId }).first('id'))) {
+        res.status(400).json({ error: `Arkivbildaren ${archiveCreatorId} finns inte.` });
+        return;
+      }
 
       try {
         const result = await service.import(xml, {
           sourceFileName: fileName,
           structureName: typeof req.body?.structureName === 'string' ? req.body.structureName.trim() || null : null,
           structureType: structureTypeOf(req),
-          archiveId,
+          archiveCreatorId,
           userId,
         });
         res.status(201).json(result);

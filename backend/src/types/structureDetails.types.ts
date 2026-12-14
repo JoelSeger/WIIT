@@ -71,6 +71,9 @@ export interface StructureGeneralTab {
     isListedInNavigator: boolean;
     /** Föregående version */
     previousStructure: { id: number; name: string; version: string | null } | null;
+    /** Arkivbildare (migration 017). null for a Förvaring. */
+    archiveCreator: { id: number; name: string } | null;
+    /** The arkiv of an arkivschema (GV, LS). Empty for klassificering and Förvaring. */
     archives: StructureArchiveInfo[];
     // Control if the dates shown in Klara are related to structure or the archive creator?
     validFrom: string | null;
