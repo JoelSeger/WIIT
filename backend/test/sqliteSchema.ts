@@ -1,6 +1,6 @@
 /**
  * The WIIT tables in SQLite, for tests that run without SQL Server.
- * Same columns as the MSSQL migrations 001–015, without MSSQL-only details
+ * Same columns as the MSSQL migrations 001–016, without MSSQL-only details
  * (filtered unique indexes, CHECK constraints, foreign keys).
  * Add a column here when a migration adds one.
  * The rows that the migrations themselves insert (structure types, tabs) are added too. They
@@ -18,6 +18,10 @@ const { _ownerTabs } = require('../migrations/20261204000014_tabs_per_owner') as
     STRUCTURE_TYPE_TABS: Record<string, string[]>;
     ARCHIVE_CREATOR_TABS: string[];
   };
+};
+
+const { up: migration016 } = require('../migrations/20261207000016_storage_and_creation') as {
+  up: (knex: Knex) => Promise<void>;
 };
 
 // same as STRUCTURE_TYPES in migration 008 (that migration does not export them)
@@ -67,6 +71,7 @@ export async function createTables(knex: Knex): Promise<void> {
   await knex.schema.createTable('node_types', (t) => {
     t.increments('id'); t.string('code'); t.string('name'); t.string('structure_type');
     t.string('ead_level'); t.string('ead_otherlevel'); t.string('ead_unit_description');   // 010
+    t.text('description');
     t.boolean('is_active').defaultTo(true);
     t.boolean('can_be_root').notNullable().defaultTo(false); t.boolean('has_activities').notNullable().defaultTo(false);   // 012
   });
@@ -155,12 +160,19 @@ export async function createTables(knex: Knex): Promise<void> {
     t.date('valid_from'); t.date('valid_to'); t.text('note'); t.datetime('created_at');
   });
   await knex.schema.createTable('ad_group_roles', (t) => { t.increments('id'); t.string('ad_group'); t.string('role'); t.integer('structure_id'); });
-  for (const name of ['change_log', 'structure_versions']) {
-    await knex.schema.createTable(name, (t) => { t.increments('id'); });
-  }
+  await knex.schema.createTable('change_log', (t) => {          // migration 005
+    t.increments('id'); t.string('entity_type').notNullable(); t.integer('entity_id').notNullable();
+    t.integer('structure_id'); t.string('action').notNullable(); t.text('old_value'); t.text('new_value');
+    t.text('comment'); t.integer('changed_by'); t.datetime('changed_at').notNullable().defaultTo(knex.fn.now());
+  });
+  await knex.schema.createTable('structure_versions', (t) => { t.increments('id'); });
   await knex.schema.createTable('transfer_jobs', (t) => {
     t.increments('id'); t.string('direction'); t.string('format'); t.integer('structure_id'); t.string('file_name');
     t.string('status'); t.integer('node_count'); t.text('message'); t.datetime('started_at'); t.datetime('finished_at');
     t.integer('created_by');
   });
+
+  // 016 also runs on SQLite, so the migration itself is used: arkivforteckning becomes arkivschema,
+  // is_under_work on archive_creators, the node types with their rules and relation_type_rules
+  await migration016(knex);
 }
