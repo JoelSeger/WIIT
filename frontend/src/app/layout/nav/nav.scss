@@ -1,6 +1,7 @@
 // SCSS variables
-$nav-background: #f20d3a;
-$hover-background: rgba(0, 0, 0, 0.1);
+$nav-background: #333333; //f20d3a
+$hover-background: #505050;
+$text-light: #ffffff;
 
 .nav {
   display: flex;
@@ -8,23 +9,35 @@ $hover-background: rgba(0, 0, 0, 0.1);
   justify-content: space-between;
   background-color: $nav-background;
   width: 100%;
-  min-height: 32px;
+  height: 40px;
+  min-height: 40px;
+  flex-shrink: 0;
   padding: 3px 0.6rem;
   box-sizing: border-box;
+  overflow: hidden;
 
   .nav-search {
   position: relative;
   width: 350px;
   margin-left: auto;
   margin-right: 2rem;
-  padding: 7px;
 
   input {
     width: 100%;
-    padding: 6px 10px;
     border: 1px solid #cccccc;
     border-radius: 4px;
+    background-color: #f4f4f4;
+    color: #333333;
     box-sizing: border-box;
+
+    &::placeholder {
+      color: #999999;
+    }
+
+    &:focus {
+      outline: 2px solid #eeeeee;
+      border-color: #333333;
+    }
   }
 
   .search-suggestions {
@@ -32,7 +45,7 @@ $hover-background: rgba(0, 0, 0, 0.1);
     top: 100%;
     left: 0;
     width: 100%;
-    background-color: white;
+    background-color: #ffffff;
     border: 1px solid #cccccc;
     z-index: 100;
     max-height: 300px;
@@ -43,9 +56,10 @@ $hover-background: rgba(0, 0, 0, 0.1);
       width: 100%;
       padding: 10px;
       border: none;
-      background-color: white;
+      background-color: #ffffff;
       text-align: left;
       cursor: pointer;
+      color: #333333;
 
       &:hover {
         background-color: #eeeeee;
@@ -53,7 +67,7 @@ $hover-background: rgba(0, 0, 0, 0.1);
 
       .result-structure {
         display: block;
-        color: #666666;
+        color: #505050;
         font-size: 12px;
       }
     }
@@ -71,18 +85,20 @@ $hover-background: rgba(0, 0, 0, 0.1);
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
-    padding: 3px;
+    width: 32px;
+    height: 32px;
+    padding: 4px;
     border: none;
     background-color: transparent;
     cursor: pointer;
+    transition: background-color 0.2s;
 
     img {
       width: 20px;
       height: 20px;
       object-fit: contain;
       display: block;
+      filter: invert(75%) sepia(0%) saturate(0%) hue-rotate(0deg) brightness(100%) contrast(100%);
     }
 
     &:hover {
@@ -91,7 +107,7 @@ $hover-background: rgba(0, 0, 0, 0.1);
     }
 
     &:focus-visible {
-      outline: 2px solid black;
+      outline: 2px solid $text-light;
       outline-offset: 2px;
     }
   }
@@ -103,9 +119,13 @@ $hover-background: rgba(0, 0, 0, 0.1);
   margin: 0;
   padding: 0.5rem 1rem;
 
-  color: #888888;
+  color: #505050;
   font-size: 12px;
   text-align: left;
   z-index: 10;
+  background-color: #ffffff;
+  width: 100%;
+  border: 1px solid #cccccc;
+  border-top: none;
 }
 }

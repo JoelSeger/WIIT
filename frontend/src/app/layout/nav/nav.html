@@ -46,7 +46,7 @@
     
   <div class="nav-right">
     @if (loginService.currentUser()) {
-      <button class="nav-button" type="button" (click)="loginService.logout()" aria-label="Logga ut">
+      <button class="nav-button" type="button" (click)="loginService.logout().subscribe()" aria-label="Logga ut">
         <img [src]="logoutIconUrl" alt="Logga ut" />
       </button>
     } @else {

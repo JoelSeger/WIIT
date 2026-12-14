@@ -1,18 +1,17 @@
-$bg-color: #f7f7f9;
-$text-color: #222222;
+$bg-color: #ffffff;
+$text-dark: #333333;
+$text-muted: #505050;
+$light-gray: #f5f5f7;
 $card-bg: #ffffff;
-$accent-red: #ea2a33;
-$border-color: #d1d1d1;
+$border-color: #eeeeee;
 $shadow-sm: 0 2px 5px rgba(0, 0, 0, 0.05);
 $shadow-md: 0 4px 15px rgba(0, 0, 0, 0.1);
-$text-dark: #000000;
-$text-muted: #333333;
 
 .page {
     //background-color: $bg-color; // ha kvar??
     min-height: 100vh;
     font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    color: $text-color;
+    color: $text-dark;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -59,7 +58,7 @@ $text-muted: #333333;
     }
 
     &__service {
-        color: $accent-red;
+        color: $text-dark;
         font-size: clamp(2.25rem, 4.8vw, 3.5rem);
         font-weight: 800;
         letter-spacing: -0.02em;
@@ -87,20 +86,20 @@ $text-muted: #333333;
         width: 100%;
         box-sizing: border-box;
         background-color: $card-bg;
-        border: 1px solid #dcdce0;
+        border: 1px solid #cccccc;
         border-radius: 14px;
         padding: 0 14px 0 20px;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
         transition: border-color 0.2s ease, box-shadow 0.2s ease;
 
         &:hover {
-            border-color: #bdbdc4;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+            border-color: $text-muted;
+            box-shadow: $shadow-md;
         }
 
         &:focus-within {
-            border-color: $text-color;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.09), 0 0 0 3px rgba(0, 0, 0, 0.05);
+            border-color: $text-dark;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1), 0 0 0 2px $border-color;
 
             .archive-search__icon {
                 opacity: 1;
@@ -127,7 +126,7 @@ $text-muted: #333333;
         background: transparent;
         padding: 16px 12px;
         font-size: 17px;
-        color: $text-color;
+        color: $text-dark;
         outline: none;
 
         &::placeholder {
@@ -157,8 +156,8 @@ $text-muted: #333333;
         }
 
         &:hover {
-            background-color: #f0f0f3;
-            color: $text-color;
+            background-color: $light-gray;
+            color: $text-dark;
         }
     }
 }
@@ -168,7 +167,7 @@ $text-muted: #333333;
     font-size: 16px;
 
     a {
-        color: $accent-red;
+        color: $text-dark;
         text-decoration: none;
         font-weight: 500;
 
@@ -187,7 +186,7 @@ $text-muted: #333333;
         font-weight: 700;
         margin: 0 0 20px 0;
         display: inline-block;
-        border-bottom: 2px solid $text-color;
+        border-bottom: 2px solid $text-dark;
         padding-bottom: 4px;
     }
 }
@@ -199,9 +198,9 @@ $text-muted: #333333;
     width: 100%;
     box-sizing: border-box;
     background-color: $card-bg;
-    border: 1px solid #e2e2e6;
+    border: 1px solid #cccccc;
     border-radius: 14px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.11);
+    box-shadow: $shadow-md;
     z-index: 10;
     max-height: 280px;
     overflow-y: auto;
@@ -217,9 +216,9 @@ $text-muted: #333333;
     padding: 12px 20px;
     background-color: $card-bg;
     border: none;
-    border-bottom: 1px solid #f0f0f3;
+    border-bottom: 1px solid $border-color;
     border-radius: 0;
-    color: $text-color;
+    color: $text-dark;
     font-size: 14.5px;
     font-weight: 400;
     text-align: left;
@@ -227,11 +226,11 @@ $text-muted: #333333;
     transition: background-color 0.15s ease;
 
     &:hover {
-        background-color: #f7f7f9;
+        background-color: $light-gray;
     }
 
     &:focus-visible {
-        outline: 2px solid $text-color;
+        outline: 2px solid $text-dark;
         outline-offset: -2px;
     }
 
@@ -242,13 +241,13 @@ $text-muted: #333333;
     .result-title {
         display: block;
         font-weight: 500;
-        color: #1a1a1a;
+        color: $text-dark;
         margin-bottom: 2px;
     }
 
     .result-structure {
         display: block;
-        color: #6e6e77;
+        color: $text-muted;
         font-size: 12.5px;
     }
 }
@@ -262,10 +261,10 @@ $text-muted: #333333;
     margin: 0;
     padding: 16px 20px;
     background-color: $card-bg;
-    border: 1px solid #e2e2e6;
+    border: 1px solid $border-color;
     border-radius: 14px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.11);
-    color: #6e6e77;
+    box-shadow: $shadow-md;
+    color: $text-muted;
     font-size: 14px;
     text-align: left;
     z-index: 10;

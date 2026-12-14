@@ -9,8 +9,9 @@ import type { Knex } from 'knex';
  *     - a node is dropped if any ancestor is unpublished (the whole branch is hidden)
  *     - only properties with is_public = 1 (OSL / GDPR)
  *
- * Returns: { structure, archive, roots: [node, …] }
+ * Returns: { structure, archive, creator, roots: [node, …] }
  *   archive  the archive (arkiv) this structure belongs to, with its creator, or null
+ *   creator  the arkivbildare of the structure itself (structures.archive_creator_id), or null
  *   node     { id, reference_code, title, ..., type, properties: [], relations: [], children: [] }
  */
 
@@ -43,6 +44,7 @@ export interface StructureRow {
   license: string | null;
   version: string | null;
   previous_structure_id: number | null;
+  archive_creator_id?: number | null;   // migration 017
 }
 
 /** nodes joined with node_types, as selected in loadStructure. */
@@ -187,6 +189,8 @@ export interface Archive {
 export interface LoadedStructure {
   structure: StructureRow;
   archive: Archive | null;
+  /** The arkivbildare of the structure itself. Optional so that tests that build one still compile. */
+  creator?: ArchiveCreator | null;
   roots: TreeNode[];
 }
 
@@ -204,6 +208,7 @@ export async function loadStructure(
   if (publicOnly && !structure.is_published) return null;
 
   const archive = await loadArchive(knex, structureId, publicOnly);
+  const creator = await loadCreator(knex, structure.archive_creator_id ?? null, publicOnly);
 
   const nodeRows: NodeQueryRow[] = await knex('nodes as n')
     .join('node_types as nt', 'nt.id', 'n.node_type_id')
@@ -257,7 +262,7 @@ export async function loadStructure(
       'ts.name as target_structure_name', 'ts.is_published as target_structure_is_published',
     );
 
-  return { structure, archive, roots: buildTree(nodeRows, propRows, relRows, publicOnly) };
+  return { structure, archive, creator, roots: buildTree(nodeRows, propRows, relRows, publicOnly) };
 }
 
 /**
@@ -300,6 +305,27 @@ async function loadArchive(knex: Knex, structureId: number, publicOnly: boolean)
       end_year: row.creator_end_year,
       description: row.creator_description,
     } : null,
+  };
+}
+
+
+/**
+ * The arkivbildare a structure belongs to directly (migration 017). Public mode leaves out an
+ * unpublished one, the same as loadArchive.
+ */
+async function loadCreator(knex: Knex, creatorId: number | null, publicOnly: boolean): Promise<ArchiveCreator | null> {
+  if (creatorId === null) return null;
+  const row = await knex('archive_creators').where({ id: creatorId })
+    .first('id', 'name', 'external_id', 'creator_type', 'start_year', 'end_year', 'description', 'is_published');
+  if (!row || (publicOnly && !row.is_published)) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    external_id: row.external_id ?? null,
+    type: row.creator_type,
+    start_year: row.start_year,
+    end_year: row.end_year,
+    description: row.description,
   };
 }
 

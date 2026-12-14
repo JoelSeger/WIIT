@@ -119,8 +119,9 @@ export class TreeView implements OnDestroy {
   }
 
   getIcon(node: FlatTreeNode): string {
-    if (node.level === 0) return '/archive2.png';
+    if (node.level === 0) return '/landmark.png';
     if (node.level === 1) return '/warehouse.png';
-    return '/shelving-unit.png';
+    if (node.level === 2) return '/shelving-unit.png';
+    return '/file-text.png';
   }
 }
