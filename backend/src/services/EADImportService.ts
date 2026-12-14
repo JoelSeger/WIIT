@@ -34,7 +34,8 @@ export interface ImportOptions {
   sourceFileName?: string | null;
   structureName?: string | null;
   structureType?: StructureType;
-  archiveId?: number | null;
+  /** The arkivbildare of a klassificeringsstruktur in a Klara file (see ImportInput). */
+  archiveCreatorId?: number | null;
   userId?: number | null;
 }
 

@@ -202,11 +202,11 @@ describe('eadImport', () => {
 
 
         /*
-         Verifies that an RA-EAD file is an arkivförteckning by default and an EAD3 file a
-         klassificeringsstruktur.
+         Verifies that an RA-EAD file is an arkivschema by default (called arkivforteckning
+         before migration 016) and an EAD3 file a klassificeringsstruktur.
          */
         test('_TC338_defaultStructureType_dependsOnFormat', () => {
-            expect(defaultStructureType(makeMetadata({ format: 'ra-ead' }))).toBe('arkivforteckning');
+            expect(defaultStructureType(makeMetadata({ format: 'ra-ead' }))).toBe('arkivschema');
             expect(defaultStructureType(makeMetadata({ format: 'ead3' }))).toBe('klassificering');
         });
 
@@ -223,9 +223,9 @@ describe('eadImport', () => {
         test('_TC339_findTrees_raEadKeepsArchdescAsTopNode', () => {
             const root = makeRoot([makeNode({ name: 'Serie' })]);
 
-            const trees = findTrees(root, 'arkivforteckning', [], 'ra-ead');
+            const trees = findTrees(root, 'arkivschema', [], 'ra-ead');
 
-            expect(trees).toEqual([{ structureType: 'arkivforteckning', wrapper: null, topNodes: [root] }]);
+            expect(trees).toEqual([{ structureType: 'arkivschema', wrapper: null, topNodes: [root] }]);
         });
 
 
@@ -517,7 +517,7 @@ describe('eadImport', () => {
          */
         test('_TC350_importEad_makesNodeTypeCodeUnique', async () => {
             const db = makeFakeDb({
-                node_types: [FILE_TYPE, { ...FILE_TYPE, id: 2, code: 'Serie', structure_type: 'arkivforteckning', ead_level: 'series' }],
+                node_types: [FILE_TYPE, { ...FILE_TYPE, id: 2, code: 'Serie', structure_type: 'arkivschema', ead_level: 'series' }],
             });
 
             await importEad(db.knex, makeInput(makeRoot([
@@ -1110,8 +1110,8 @@ describe('eadImport', () => {
     describe('importEad - RA-EAD archive', () => {
 
         const RA_TYPES: Row[] = [
-            { id: 20, code: 'arkiv', structure_type: 'arkivforteckning', ead_level: 'fonds', ead_otherlevel: null, ead_unit_description: null },
-            { id: 21, code: 'serie', structure_type: 'arkivforteckning', ead_level: 'series', ead_otherlevel: null, ead_unit_description: null },
+            { id: 20, code: 'arkiv', structure_type: 'arkivschema', ead_level: 'fonds', ead_otherlevel: null, ead_unit_description: null },
+            { id: 21, code: 'serie', structure_type: 'arkivschema', ead_level: 'series', ead_otherlevel: null, ead_unit_description: null },
         ];
 
         const makeArchive = (overrides: Partial<EadArchive> = {}): EadArchive => ({
@@ -1132,7 +1132,7 @@ describe('eadImport', () => {
 
 
         /*
-         Verifies a first RA-EAD import: the archdesc is the top node of an arkivförteckning
+         Verifies a first RA-EAD import: the archdesc is the top node of an arkivschema
          (named after the document title), a new arkivbildare and a new archive are created
          and linked to the structure, the external id is built from eadid and structure name,
          and transfer_jobs says ra-ead.
@@ -1143,7 +1143,7 @@ describe('eadImport', () => {
             const result = await importEad(db.knex, raInput());
 
             expect(db.tables.structures![0]).toMatchObject({
-                structure_type: 'arkivforteckning', name: 'Arkivförteckning', external_id: 'ra-ead:5:arkivforteckning',
+                structure_type: 'arkivschema', name: 'Arkivförteckning', external_id: 'ra-ead:5:arkivforteckning',
             });
             expect(nodeByTitle(db, 'Gemensam förvaltning')).toMatchObject({ parent_id: null, node_type_id: 20 });
             expect(nodeByTitle(db, 'Serie F1')).toMatchObject({ node_type_id: 21 });

@@ -2,7 +2,6 @@ import { Router } from "express";
 import type { Knex } from "knex";
 import { SearchController } from "../controllers/searchController";
 import { SearchService } from "../services/searchService";
-import { SearchRepository } from "../repos/searchRepository";
 import { UnitOfWork } from "../config/db";
 
 /** mounted at /api/search in server.ts. No requireRole in frontend

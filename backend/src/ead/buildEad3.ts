@@ -74,7 +74,7 @@ export function buildEad3(
     // The tree starts with an Arkiv node (imported RA-EAD: Arkiv / Serie / Volym). That node is
     // the fonds; the arkivbildare comes from the archive the structure is linked to.
     const did = buildDid(fondsRoot);
-    const creator = loaded.archive?.creator;
+    const creator = loaded.archive?.creator ?? loaded.creator;
     if (creator && Array.isArray(did.content)) did.content.push(buildOrigination(creator));
     archdesc = el('archdesc', { level: 'fonds' }, [
       did,
@@ -98,8 +98,10 @@ export function buildEad3(
   } else if (roots.length === 1) {
     // The single top node *is* the archival unit
     const root = roots[0]!;
+    const did = buildDid(root);
+    if (loaded.creator && Array.isArray(did.content)) did.content.push(buildOrigination(loaded.creator));
     archdesc = el('archdesc', levelAttrs(root.type), [
-      buildDid(root),
+      did,
       ...buildBlocks(root),
       root.children.length > 0 && el('dsc', {}, root.children.map(buildC)),
     ]);
@@ -110,7 +112,9 @@ export function buildEad3(
         el('unitid', {}, structure.code),
         el('unittitle', {}, structure.name),
         dateRange(structure.valid_from, structure.valid_to),
+        loaded.creator && buildOrigination(loaded.creator),
       ]),
+      loaded.creator?.description && block('bioghist', 'arkivbildare', loaded.creator.name, loaded.creator.description),
       structure.description && block('scopecontent', null, null, structure.description),
       roots.length > 0 && el('dsc', {}, roots.map(buildC)),
     ]);

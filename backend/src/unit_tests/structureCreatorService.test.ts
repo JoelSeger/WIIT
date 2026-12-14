@@ -1,10 +1,12 @@
 /**
  Unit tests for StructureCreationService (services/structureCreatorService.ts).
  The service gets its repositories from a UnitOfWork. The test gives it a fake one:
- uow.repos holds four plain objects full of jest.fn() (structures, archives,
- archiveCreators and archiveStructures), and uow.run, which normally opens a
- transaction, just runs the work right away with those same objects. Nothing here
- touches any db.
+ uow.repos holds six plain objects full of jest.fn() (structures, archives,
+ archiveCreators, archiveStructures, changeLog and dbStructureTabData), and uow.run,
+ which normally opens a transaction, just runs the work right away with those same
+ objects. Nothing here touches any db.
+ Everything that gets created is also written to the change log, and the result has the
+ tab data of the new structure, so the service needs those two mocks as well.
  Covers create from start to end: the checks on code and name, the duplicate code check,
  picking an existing archive or making a new one, picking an existing archive creator or
  making a new one, the "both/neither given" checks, the default values the new structure
@@ -98,6 +100,8 @@ describe('StructureCreationService', () =>{
     let archives: { findById: jest.Mock; create: jest.Mock };
     let structures: {findByCode: jest.Mock; create: jest.Mock };
     let links: { create: jest.Mock };
+    let changeLog: { record: jest.Mock };
+    let tabData: { find: jest.Mock };
     let uow: { repos: unknown; run: jest.Mock };
     let service: StructureCreationService;
 
@@ -108,15 +112,26 @@ describe('StructureCreationService', () =>{
         archives = { findById: jest.fn(), create: jest.fn() };
         structures= { findByCode: jest.fn(), create: jest.fn() };
         links = { create: jest.fn() };
+        changeLog = { record: jest.fn() };
+        tabData = { find: jest.fn() };
 
         structures.findByCode.mockResolvedValue(undefined);
         structures.create.mockResolvedValue(makeStructure());
         archives.findById.mockResolvedValue(makeArchive());
         archives.create.mockResolvedValue(makeArchive({ id: 21 }));
         creators.create.mockResolvedValue(makeCreator({ id: 31 }));
-        links.create.mockResolvedValue({ id: 1 });
+        links.create.mockResolvedValue({ id: 1, archiveId: 20, structureId: 10 });
+        //what a new structure has when no tab data was sent
+        tabData.find.mockResolvedValue({ isUnderWork: false, isListedInNavigator: true, fields: [] });
 
-        const repos = { structures, archives, archiveCreators: creators, archiveStructures: links };
+        const repos = {
+            structures,
+            archives,
+            archiveCreators: creators,
+            archiveStructures: links,
+            changeLog,
+            dbStructureTabData: tabData,
+        };
         uow = {
             repos,
             run: jest.fn(async (work: (r: typeof repos) => Promise<unknown>) => work(repos)),

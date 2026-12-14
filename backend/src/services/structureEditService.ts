@@ -107,6 +107,7 @@ export class StructureEditService {
                 previousStructure: previous
                     ? { id: previous.id, name: previous.name, version: previous.version ?? null }
                     : null,
+                archiveCreator: await this.findArchiveCreator(structure.archiveCreatorId ?? null),
                 archives: await this.findArchives(structure.id),
                 validFrom: this.toDateString(structure.validFrom),
                 validTo: this.toDateString(structure.validTo),
@@ -254,7 +255,14 @@ export class StructureEditService {
             });
     }
 
-    /** Arkivbildare: the archives the structure is linked to, each with its archive creator. */
+    /** Arkivbildare: the one the structure belongs to directly (migration 017). */
+    private async findArchiveCreator(creatorId: number | null): Promise<{ id: number; name: string } | null> {
+        if (creatorId === null) return null;
+        const creator = await this.uow.repos.archiveCreators.findById(creatorId);
+        return creator ? { id: creator.id, name: creator.name } : null;
+    }
+
+    /** The archives the structure is linked to (only an arkivschema has one), each with its archive creator. */
     private async findArchives(structureId: number): Promise<StructureArchiveInfo[]> {
         const repos = this.uow.repos;
         const links = await repos.archiveStructures.find({ structureId });

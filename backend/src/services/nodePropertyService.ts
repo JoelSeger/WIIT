@@ -1,5 +1,4 @@
-import type { Knex } from "knex";
-import { createRepositories, type Repositories } from "../repos/repositories";
+import { type Repositories } from "../repos/repositories";
 import type { PropertyDefinition } from "../models/property/propertyDefinition";
 import type { NodePropertyValues } from "../models/node/nodePropertyValues";
 import type { Node } from "../models/node/node";
@@ -25,12 +24,6 @@ interface StoredValue {
 
 const EMPTY: StoredValue = { valueText: null, valueNumber: null, valueDate: null, valueBoolean: null };
 
-/** The repositories this service uses. A test only has to fake these. */
-export type NodePropertyRepos = Pick<
-    Repositories,
-    "nodes" | "nodeTypes" | "structures" | "propertyDefinitions" | "nodeProperties"
->;
-
 export class NodePropertyService {
   constructor(private readonly uow: UnitOfWork) {}
 
@@ -42,7 +35,7 @@ export class NodePropertyService {
     return this.buildForm(this.uow.repos, nodeId);
   }
 
-  async buildForm(repos: NodePropertyRepos, nodeId: number): Promise<NodeForm> {
+  async buildForm(repos: Repositories, nodeId: number): Promise<NodeForm> {
     const node = await repos.nodes.findById(nodeId);
     if (!node) throw new NotFoundError(`Node ${nodeId} was not found`);
 
@@ -109,7 +102,7 @@ export class NodePropertyService {
    * what an edit changed (change_log). Call inside the transaction that does the edit.
    */
   async snapshotValues(
-      repos: NodePropertyRepos,
+      repos: Repositories,
       node: Pick<Node, "id" | "nodeTypeId">,
       keys: string[],
   ): Promise<Record<string, FormFieldValue[]>> {
@@ -146,8 +139,8 @@ export class NodePropertyService {
    * requireAll = false (editing): only the fields sent are checked.
    */
   async saveValuesInTransaction(
-      repos: NodePropertyRepos,
-      node: Pick<Node, "id" | "nodeTypeId">,
+      repos: Repositories,
+      node: Pick<Node, "id" | "nodeTypeId" | "structureId">,
       inputs: PropertyValueInput[] | undefined,
       userId: number | null | undefined,
       requireAll: boolean,

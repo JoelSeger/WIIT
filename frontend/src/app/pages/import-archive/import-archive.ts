@@ -22,7 +22,7 @@ export class ImportArchiveComponent {
 
   // Data for previewing the import result
   previewResult = signal<PreviewResult | null>(null);
-  selectedArchive = signal<string>('mau-arkiv');
+  selectedArchive = signal<string>('2');
   showWarnings = signal<boolean>(false);
 
   // Final import-results after user clicks "Import"
@@ -76,7 +76,9 @@ export class ImportArchiveComponent {
       next: (preview) => {
         this.isUploading.set(false);
         if (!preview.valid) {
-          this.errorMessage.set('Förhandsgranskning misslyckades. Kontrollera filen och försök igen.');
+          const reasons = preview.errors.map((e) => e.message).join(' ');
+          this.errorMessage.set(reasons || 'Förhandsgranskning misslyckades. Kontrollera filen och försök igen.');
+          this.previewResult.set(null);
         } else {
           this.previewResult.set(preview);
         }
@@ -84,7 +86,7 @@ export class ImportArchiveComponent {
       error: (err) => {
         this.isUploading.set(false);
         this.errorMessage.set(err.error?.error || 'Kunde inte läsa filen.');
-      }
+      } 
     });
   }
 

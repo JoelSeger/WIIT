@@ -13,6 +13,7 @@ import { createSearchRouter } from './routers/searchRoutes';
 import { createAuthRouter, devLoginAllowed } from './routers/authRoutes';
 import { createStructureRouter } from './routers/structureRoutes';
 import logger from './config/logger';
+import { createChangeLogRoutes } from './routers/changeLogRoutes';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -40,6 +41,7 @@ app.use('/api/auth', createAuthRouter(db));
 app.use('/api/users', createUserRouter(db));
 app.use('/api/tree', createTreeRouter(db))
 app.use('/api/search', createSearchRouter(db));
+app.use('/api/changelog', createChangeLogRoutes(db))
 app.use('/api', createEadExportRouter({ knex: dbRaw, requireRole }));
 app.use('/api', createEadImportRouter({ knex: dbRaw, requireRole }));
 app.use('/api/structures', createStructureRouter(db));

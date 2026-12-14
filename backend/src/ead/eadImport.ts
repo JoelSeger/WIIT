@@ -27,7 +27,8 @@
  *   <archdesc level="fonds">                    node type Arkiv, the top node of one structure of
  *                                               type 'arkivschema'. The structure is also
  *                                               linked to a row in archives (found by name, or
- *                                               created), which the EAD3 export uses
+ *                                               created), which the EAD3 export uses, and gets
+ *                                               the arkivbildare in structures.archive_creator_id
  *   <origination><corpname role="arkivbildare"> archive_creators (found, or created)
  *   <custodhist>                                field Historik on the Arkiv node (and archives.description)
  *   fonds-level <odd>                           field Anmärkning on the Arkiv node
@@ -60,11 +61,15 @@ export interface ImportInput {
   structureName?: string | null;
   /** Structure type when the file holds one tree without a Klara wrapper. Default 'klassificering'. */
   structureType?: StructureType;
-  /** Link the new structure(s) to this archive (archive_structures → arkivbildare). */
-  archiveId?: number | null;
   /**
-   * RA-EAD: the arkiv and arkivbildare described in the file. Used when archiveId is not given:
-   * the archive is looked up by name and created if it does not exist.
+   * The arkivbildare a klassificeringsstruktur in the file belongs to (structures.archive_creator_id).
+   * Klara's files do not name it. Not used for a Förvaring (it belongs to no arkivbildare) or an
+   * RA-EAD file (the file names its own).
+   */
+  archiveCreatorId?: number | null;
+  /**
+   * RA-EAD: the arkiv and arkivbildare described in the file. The archive is looked up by name
+   * and created if it does not exist.
    */
   archive?: EadArchive | null;
   userId?: number | null;
@@ -94,7 +99,7 @@ export interface ImportResult {
   relationCount: number;
   createdNodeTypes: string[];
   warnings: string[];
-  /** Only for RA-EAD files imported without archiveId. */
+  /** Only for RA-EAD files: the arkiv and arkivbildare named in the file. */
   archive?: ImportedArchive;
 }
 
@@ -202,7 +207,8 @@ const TEXTUAL = new Set(['text', 'longtext']);
 export const norm = (value: unknown): string =>
   String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 
-const slug = (value: string): string =>
+/** A code made from a name: 'Förvaring 2024 -' becomes 'forvaring_2024'. Also used when a structure is created. */
+export const slug = (value: string): string =>
   norm(value).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'typ';
 
 const insertId = (rows: unknown): number => {
@@ -432,12 +438,16 @@ export async function importEad(knex: Knex, input: ImportInput): Promise<ImportR
     const imported: ImportedStructure[] = [];
 
     // RA-EAD: the file says which arkiv and arkivbildare it belongs to
-    let archiveId = input.archiveId ?? null;
     let importedArchive: ImportedArchive | undefined;
-    if (!archiveId && input.archive) {
+    if (input.archive) {
       importedArchive = await archiveFor(trx, input.archive, input.metadata.recordId, userId);
-      archiveId = importedArchive.id;
     }
+
+    /** Which arkivbildare a structure of this type gets: the file's (RA-EAD), the chosen one, or none. */
+    const archiveCreatorFor = (structureType: StructureType): number | null => {
+      if (structureType === 'forvaring') return null;
+      return importedArchive?.creatorId ?? input.archiveCreatorId ?? null;
+    };
 
     for (const tree of trees) {
       const w = tree.wrapper;
@@ -465,6 +475,7 @@ export async function importEad(knex: Knex, input: ImportInput): Promise<ImportR
       const structureId = insertId(await trx('structures').insert({
         code, name,
         structure_type: tree.structureType,
+        archive_creator_id: archiveCreatorFor(tree.structureType),
         description: w?.scopeContent ?? null,
         valid_from: isoDate(w?.validFrom ?? null),
         valid_to: isoDate(w?.validTo ?? null),
@@ -476,8 +487,9 @@ export async function importEad(knex: Knex, input: ImportInput): Promise<ImportR
         created_by: userId, updated_by: userId,
       }, ['id']));
 
-      if (archiveId) {
-        await trx('archive_structures').insert({ archive_id: archiveId, structure_id: structureId, created_by: userId });
+      // Only an arkivschema has an arkiv (migration 017)
+      if (importedArchive && tree.structureType !== 'forvaring') {
+        await trx('archive_structures').insert({ archive_id: importedArchive.id, structure_id: structureId, created_by: userId });
       }
 
       // external_id is unique per structure (002); a repeated @id is dropped with a warning

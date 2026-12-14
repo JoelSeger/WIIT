@@ -129,7 +129,16 @@ export class NodePropertyController extends BaseController {
   /** PUT /api/nodes/:id/activities   body: { activities: [ { name, description?, handlingstypNodeIds?, structureUnitNodeId?, structureUnitText? } ] } */
   saveActivities = async (req: Request, res: Response): Promise<void> => {
     try {
-      const id = this.nodeId(req);
+      const nodeId = this.nodeId(req);
+      const user = req.session.user;
+      if (!user) {
+          this.unauthorized(res);
+          return;
+      }
+      if (!user.id) {
+          this.unauthorized(res);
+          return;
+      }
       const list = (req.body as { activities?: unknown })?.activities;
       if (!Array.isArray(list)) throw new ValidationError("Body must be { activities: [...] }");
       list.forEach((a, i) => {
@@ -139,7 +148,7 @@ export class NodePropertyController extends BaseController {
           throw new ValidationError(`activities[${i}].handlingstypNodeIds must be a list`);
         }
       });
-      this.success(res, await this.activities.replace(id, list as ActivityInput[]), "Activities saved");
+      this.success(res, await this.activities.replace(user.id, nodeId, list as ActivityInput[]), "Activities saved");
     } catch (err: unknown) {
       this.handleError(res, err);
     }
