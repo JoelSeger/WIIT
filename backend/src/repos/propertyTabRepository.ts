@@ -14,6 +14,14 @@ export class PropertyTabRepository extends CrudRepository<PropertyTab> {
       return tab;
   }
 
+  async keyExists(key: string): Promise<boolean> {
+      const exists = await this.qb()
+          .where({ key: key })
+          .first();
+
+      return exists;
+  }
+
   async createTab(tab: Omit<PropertyTab, "kind">): Promise<PropertyTab> {
     const newTab: PropertyTab = {
       key: tab.key,
