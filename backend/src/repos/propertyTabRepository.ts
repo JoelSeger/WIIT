@@ -1,7 +1,7 @@
 import { Knex } from "knex";
 import { CrudRepository } from "./crudRepository"
 import { PropertyTab } from "../models/property/propertyTab";
-import { NotFoundError, NotImplemented } from "../services/errorService";
+import { NotFoundError } from "../helper/errors";
 
 export class PropertyTabRepository extends CrudRepository<PropertyTab> {
   constructor(knex: Knex) {
@@ -47,7 +47,7 @@ export class PropertyTabRepository extends CrudRepository<PropertyTab> {
   }
 
 // Must only be able to edit tabs with kind = "fields"
-async editTab(originalTabKey: string, editedTab: Omit<PropertyTab, "key" | "fields">): Promise<PropertyTab> {
+async editTab(originalTabKey: string, editedTab: Partial<Omit<PropertyTab, "key" | "fields">>): Promise<PropertyTab> {
     const affectedRows = await this.qb()
         .where({ key: originalTabKey })
         .update({ ...editedTab });

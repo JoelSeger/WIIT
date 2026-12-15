@@ -17,6 +17,9 @@ import { SearchRepository } from "./searchRepository";
 import { DbStructureTabDataRepository } from "./dbStructureTabDataRepository";
 import { PropertyTabRepository } from "./propertyTabRepository";
 import { PropertyOptionsRepository } from "./propertyOptionsRepository";
+import { NodeTypeTabRepository } from "./nodeTypeTabRepository";
+import { StructureTypeTabRepository } from "./structureTypeTabRepository";
+import { ArchiveCreatorTabRepository } from "./archiveCreatorTabRepository";
 
 
 // This is currently a very cheap to run but if we ever increase the amout of repos substantionally,
@@ -40,6 +43,9 @@ const registry = {
   dbStructureTabData: DbStructureTabDataRepository,
   tabs: PropertyTabRepository,
   propertyOptions: PropertyOptionsRepository,
+  nodeTabs: NodeTypeTabRepository,
+  structureTabs: StructureTypeTabRepository,
+  archiveCreatorTabs: ArchiveCreatorTabRepository,
 } satisfies Record<string, new (db: Knex) => unknown>;   // compile error if a repo has another constructor
 
 export type Repositories = {
