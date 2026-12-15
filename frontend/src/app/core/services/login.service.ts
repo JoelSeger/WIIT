@@ -17,7 +17,7 @@ export class LoginService {
 
   currentUser = signal<UserProfile | null>(null);
   isLoggedIn = computed(() => this.currentUser() !== null);
-  
+
   // Checks if user is already logged in.
   checkSession(): void {
     this.http.get<{ success: boolean, data: UserProfile | null }>(`${this.apiUrl}/me`).subscribe({
@@ -32,6 +32,10 @@ export class LoginService {
         this.currentUser.set(null);
       }
     });
+  }
+  // Real login with an MAU account. The browser leaves the app: backend, then Microsoft, then back to /.
+  ssoLogin(): void {
+    window.location.href = `${this.apiUrl}/login`;
   }
 
   // Dev-login for testing purposes before SSO is implemented.

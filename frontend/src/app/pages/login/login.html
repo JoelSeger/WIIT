@@ -7,8 +7,13 @@
             alt="Malmö Universitets logotyp"
         />
         <div class="login-form">
+
+          <button type="button" (click)="loginWithMau()" [disabled]="isSubmitting">
+            {{ isSubmitting ? 'Skickar till inloggning...' : 'Logga in med MAU-konto' }}
+          </button>
+
         <form
-            #loginForm="ngForm" 
+            #loginForm="ngForm"
             (ngSubmit)="onSubmit()"
             novalidate
         >
@@ -70,7 +75,7 @@
             <p class="login-error" role="alert">
                 {{ loginError }}
             </p>
-           } 
+           }
         </form>
         </div>
     </section>
