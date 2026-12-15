@@ -1,6 +1,7 @@
 import { UnitOfWork } from "../config/db";
 import { ConflictError, isForeignKeyViolation, NotFoundError, NotImplemented, ValidationError } from "../helper/errors";
 import { PropertyTab } from "../models/property/propertyTab";
+import { NodeTypeTabRepository } from "../repos/nodeTypeTabRepository";
 
 export type TabOwner =
     | { kind: "node_type", nodeTypeId: number }
@@ -52,6 +53,12 @@ export class TabService {
             case "archive_creator":
                 return this.uow.repos.archiveCreatorTabs;
         }
+    }
+
+    private async getSortOrder(owner: TabOwner): Promise<{sortOrder: {max: number, normal: number}}> {
+        const repo = this.getOwnerTabRepo(owner);
+
+        const order = await repo.
     }
 
     async createTab(input: { label: string, isActive?: boolean, owner?: TabOwner }): Promise<PropertyTab> {
@@ -114,5 +121,11 @@ export class TabService {
 
     private async attachTabInTx(owner: TabOwner, tabKey: string, sortOrder: number): Promise<void> {
         const repo = this.getOwnerTabRepo(owner);
+
+        const existing = await repo.listByOwner(owner);
+        const alreadyAttached = existing.some((row) => row.key === tabKey);
+        if (alreadyAttached) throw new ConflictError(`Tab '${tabKey}' is already attached to this owner!`);
+
+        await repo.insert(owner, tabKey, sortOrder);
     }
 }
