@@ -2,17 +2,18 @@ import type { Response, Request } from 'express';
 import { StructureEditService } from "../services/structureEditService";
 import { BaseController } from "./baseController";
 import { hasRole } from '../middleware/auth';
+import { parsePublishBody } from './requestParsers';
 
 export class StructureController extends BaseController {
     constructor(private readonly service: StructureEditService) {
         super();
     }
-    // PUT /api/structures/:id/publish
-    flipPublished = async (req: Request, res: Response): Promise<void> => {
+    /** PATCH /api/structures/:id/publish   body: { isPublished: true | false } */
+    setPublished = async (req: Request, res: Response): Promise<void> => {
         try {
-            if (!req.user) return this.unauthorized(res);
             const id = this.nodeId(req);
-            const data = await this.service.flipPublished(id, req.user.id);
+            const isPublished = parsePublishBody(req.body);
+            const data = await this.service.setPublished(id, isPublished, req.user?.id ?? null);
             this.success(res, data);
         } catch (err: any) {
             this.handleError(res, err);
