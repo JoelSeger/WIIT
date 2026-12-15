@@ -4,7 +4,7 @@ import { NodePropertyService } from "../services/nodePropertyService";
 import { NodeActivityService } from "../services/nodeActivityService";
 import { NodeEditService } from "../services/nodeEditService";
 import { ValidationError } from "../services/errorService";
-import { isPositiveInt, optionalDate, optionalString } from "./requestParsers";
+import { isPositiveInt, optionalDate, optionalString, parsePublishBody } from "./requestParsers";
 import type { ActivityInput, PropertyValueInput } from "../types/node.properties.types";
 import type { EditNodeRequest } from "../types/nodeEdit.types";
 
@@ -130,15 +130,6 @@ export class NodePropertyController extends BaseController {
   saveActivities = async (req: Request, res: Response): Promise<void> => {
     try {
       const nodeId = this.nodeId(req);
-      const user = req.session.user;
-      if (!user) {
-          this.unauthorized(res);
-          return;
-      }
-      if (!user.id) {
-          this.unauthorized(res);
-          return;
-      }
       const list = (req.body as { activities?: unknown })?.activities;
       if (!Array.isArray(list)) throw new ValidationError("Body must be { activities: [...] }");
       list.forEach((a, i) => {
@@ -148,25 +139,18 @@ export class NodePropertyController extends BaseController {
           throw new ValidationError(`activities[${i}].handlingstypNodeIds must be a list`);
         }
       });
-      this.success(res, await this.activities.replace(user.id, nodeId, list as ActivityInput[]), "Activities saved");
+      this.success(res, await this.activities.replace(req.user?.id ?? null, nodeId, list as ActivityInput[]), "Activities saved");
     } catch (err: unknown) {
       this.handleError(res, err);
     }
   };
 
+  /** PATCH /api/nodes/:id/publish   body: { isPublished: true | false } */
   publishUnpublishNode = async (req: Request, res: Response): Promise<void> => {
       try {
           const nodeId = this.nodeId(req);
-          const user = req.session.user;
-          if (!user) {
-              this.unauthorized(res);
-              return;
-          }
-          if (!user.id) {
-              this.unauthorized(res);
-              return;
-          }
-          const node = await this.editing.publishUnpublishNode(nodeId, user.id)
+          const isPublished = parsePublishBody(req.body);
+          const node = await this.editing.publishUnpublishNode(nodeId, isPublished, req.user?.id ?? null);
           this.success(res, node)
       } catch (err: any) {
           this.handleError(res, err);
