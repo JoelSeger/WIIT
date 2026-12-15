@@ -115,12 +115,12 @@ export class AuthController extends BaseController {
     if (req.query.error) {
       // e.g. the user cancelled on Microsoft's page
       logger.warn({ error: req.query.error }, "SSO login returned an error");
-      res.redirect(frontendUrl("?login=failed"));
+      res.redirect(frontendUrl("/login?login=failed"));
       return;
     }
     if (!saved || !code || state !== saved.state) {
       logger.warn("SSO callback with missing or wrong state");
-      res.redirect(frontendUrl("?login=failed"));
+      res.redirect(frontendUrl("/login?login=failed"));
       return;
     }
 
@@ -149,9 +149,9 @@ export class AuthController extends BaseController {
         groups: claims.roles ?? [],
       });
     } catch (e) {
-      if (e instanceof InactiveUserError) { res.redirect(frontendUrl("?login=inactive")); return; }
+      if (e instanceof InactiveUserError) { res.redirect(frontendUrl("/login?login=inactive")); return; }
       logger.error({ err: e }, "SSO login failed");
-      res.redirect(frontendUrl("?login=failed"));
+      res.redirect(frontendUrl("/login?login=failed"));
       return;
     }
 
