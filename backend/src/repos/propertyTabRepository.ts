@@ -8,6 +8,12 @@ export class PropertyTabRepository extends CrudRepository<PropertyTab> {
     super(knex, "property_tab");
   }
 
+  async findTabByKey(key: string): Promise<PropertyTab> {
+      const tab = await this.findOne({ key: key });
+      if (!tab || tab === undefined) throw new NotFoundError(`Tab with key: ${key} could not be found.`)
+      return tab;
+  }
+
   async createTab(tab: Omit<PropertyTab, "kind">): Promise<PropertyTab> {
     const newTab: PropertyTab = {
       key: tab.key,
@@ -16,16 +22,7 @@ export class PropertyTabRepository extends CrudRepository<PropertyTab> {
       sortOrder: tab.sortOrder,
       isActive: tab.isActive,
     };
-
-    await this.qb().insert({
-      key: newTab.key,
-      label: newTab.label,
-      kind: newTab.kind,
-      sort_order: newTab.sortOrder,
-      is_active: newTab.isActive,
-    });
-
-    return newTab;
+    return await this.create(newTab);
   }
 
   async deleteTab(key: string): Promise<PropertyTab> {

@@ -6,15 +6,24 @@ import { NotImplemented } from "../services/errorService"
 export class PropertyOptionsRepository extends CrudRepository<PropertyOption> {
     constructor(knex: Knex) { super(knex, "property_options") };
 
-    async createOption(): Promise<PropertyOption> {
-        throw new NotImplemented("PropertyOptionsRepository function createOption is not implemented yet!")
+    async createOption(option: Omit<PropertyOption, "id">): Promise<PropertyOption> {
+        return await this.create(option);
     }
 
-    async deleteOption(): Promise<PropertyOption> {
-        throw new NotImplemented("PropertyOptionsRepository function deleteOption is not implmeneted yet!")
+    async deleteOption(id: number): Promise<PropertyOption> {
+        const [deleted] = await this.qb()
+            .where({ id: id })
+            .delete('*');
+
+        return deleted as PropertyOption;
     }
 
-    async editOption(): Promise<PropertyOption> {
-        throw new NotImplemented("PropertyOptionsRepository function editOption is not implemented yet!")
+    async editOption(optionId: number, edit: Partial<PropertyOption>): Promise<PropertyOption> {
+        const [edited] = await this.qb()
+            .where({ id: optionId })
+            .update({ ...edit })
+            .returning('*');
+
+        return edited as PropertyOption;
     }
 }
