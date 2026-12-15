@@ -2,6 +2,18 @@ import type { NextFunction, Request, Response } from "express";
 import { BaseController } from "./baseController";
 import { AuthService, InactiveUserError } from "../services/authService";
 import type { SessionUser } from "../types/session";
+import { CryptoProvider, ResponseMode } from "@azure/msal-node";
+import { getMsalClient } from "../config/sso";
+import logger from "../config/logger";
+
+// openid = log in, profile = name, email = e-mail address
+const SSO_SCOPES = ["openid", "profile", "email"];
+const crypto = new CryptoProvider();
+
+/** Where the browser is sent after login. ?login=... tells the frontend what went wrong. */
+function frontendUrl(query = ""): string {
+  return (process.env.FRONTEND_URL ?? "/") + query;
+}
 
 const MAX_GROUPS = 50;
 
@@ -56,6 +68,100 @@ export class AuthController extends BaseController {
       if (err) { next(err); return; }
       req.session.user = user;
       this.success(res, publicUser(user));
+    });
+  };
+
+  /**
+   * GET /api/auth/login
+   * Sends the browser to Microsoft's login page.
+   */
+  ssoLogin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { verifier, challenge } = await crypto.generatePkceCodes();
+      const state = crypto.createNewGuid();
+
+      req.session.sso = { state, verifier };
+
+      const url = await getMsalClient().getAuthCodeUrl({
+        scopes: SSO_SCOPES,
+        redirectUri: process.env.ENTRA_REDIRECT_URI!,
+        state,
+        codeChallenge: challenge,
+        codeChallengeMethod: "S256",
+        responseMode: ResponseMode.QUERY,
+      });
+
+      // Save before redirecting, so state and verifier exist when the user comes back
+      req.session.save((err) => {
+        if (err) { next(err); return; }
+        res.redirect(url);
+      });
+    } catch (e) {
+      next(e);
+    }
+  };
+
+  /**
+   * GET /api/auth/callback?code=...&state=...
+   * Microsoft sends the user back here after login.
+   */
+  ssoCallback = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const saved = req.session.sso;
+    delete req.session.sso;   // state and verifier may only be used once
+
+    const code = typeof req.query.code === "string" ? req.query.code : "";
+    const state = typeof req.query.state === "string" ? req.query.state : "";
+
+    if (req.query.error) {
+      // e.g. the user cancelled on Microsoft's page
+      logger.warn({ error: req.query.error }, "SSO login returned an error");
+      res.redirect(frontendUrl("/login?login=failed"));
+      return;
+    }
+    if (!saved || !code || state !== saved.state) {
+      logger.warn("SSO callback with missing or wrong state");
+      res.redirect(frontendUrl("/login?login=failed"));
+      return;
+    }
+
+    let user: SessionUser;
+    try {
+      const result = await getMsalClient().acquireTokenByCode({
+        code,
+        scopes: SSO_SCOPES,
+        redirectUri: process.env.ENTRA_REDIRECT_URI!,
+        codeVerifier: saved.verifier,
+      });
+
+      const claims = result.idTokenClaims as Record<string, unknown> & {
+        oid?: string; preferred_username?: string; name?: string; roles?: string[];
+      };
+      if (!claims.oid || !claims.preferred_username) {
+        throw new Error("ID token is missing oid or preferred_username");
+      }
+
+      user = await this.authService.login({
+        adObjectId: claims.oid,
+        username: claims.preferred_username,
+        displayName: claims.name ?? null,
+        email: typeof claims.email === "string" ? claims.email : claims.preferred_username,
+        // App role values from Entra (e.g. "Admin"); ad_group_roles turns them into WIIT roles
+        groups: claims.roles ?? [],
+      });
+    } catch (e) {
+      if (e instanceof InactiveUserError) { res.redirect(frontendUrl("/login?login=inactive")); return; }
+      logger.error({ err: e }, "SSO login failed");
+      res.redirect(frontendUrl("/login?login=failed"));
+      return;
+    }
+
+    req.session.regenerate((err) => {
+      if (err) { next(err); return; }
+      req.session.user = user;
+      req.session.save((saveErr) => {
+        if (saveErr) { next(saveErr); return; }
+        res.redirect(frontendUrl());
+      });
     });
   };
 
