@@ -115,6 +115,7 @@ export class Nav implements OnInit {
     this.searchSuggestions = [];
     this.searchCompleted = false;
     this.searchText = '';
+    this.searchSubject.next('');
 
     this.router.navigate([
     '/structures',
