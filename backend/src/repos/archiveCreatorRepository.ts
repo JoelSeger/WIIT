@@ -34,17 +34,25 @@ export class ArchiveCreatorRepository
     return this.qb().where({ parentId }).orderBy("name");
   }
 
+  /**
+   * The arkivbildare directly under one parent (null = the top level): only id and name, for the
+   * check that no two of them have the same name.
+   */
+  async findSiblings(parentId: number | null): Promise<Array<Pick<ArchiveCreator, "id" | "name">>> {
+    const q = this.qb().select("id", "name");
+    return parentId === null ? q.whereNull("parentId") : q.where({ parentId });
+  }
+
   /** Short list for menus (choose a creator, choose "Ingår i arkivbildare"), by name. */
   async findSummaries(): Promise<ArchiveCreatorSummary[]> {
     return this.qb()
         .select("id", "name", "parentId", "creatorType", "startYear", "endYear", "isPublished")
         .orderBy("name");
   }
-
   /**
    * Klassificeringsstrukturer: ALL structures of this creator, of every type (also arkivscheman), one
    * below the other, by name. They are found through the creator's archives
-   * (archives -> archive_structures -> structures). Förvaring has no creator and is not found here.
+   * (archives -> archive_structures -> structures).
    * Only the creator's own structures: those of the creators below it (parent_id) are not included.
    */
   async findClassificationStructures(archiveCreatorId: number): Promise<ArchiveCreatorStructureRow[]> {
