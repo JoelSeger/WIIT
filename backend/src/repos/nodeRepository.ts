@@ -4,7 +4,6 @@ import type { Node } from "../models/node/node";
 import type { NodePropertyValues } from "../models/node/nodePropertyValues";
 import type { CreateNodeData } from "../types/nodeCreation.types";
 import type { NodeAttributeChanges } from "../types/nodeEdit.types";
-import {NotFoundError} from "../services/errorService";
 
 export class NodeRepository extends CrudRepository<Node> {
   constructor(knex: Knex) {
@@ -252,31 +251,17 @@ export class NodeRepository extends CrudRepository<Node> {
     };
   }
 
-  async flipPublished(nodeId: number): Promise<Node> {
-    const node = await this.qb().where("id", nodeId).select().first();
-
-    if (!node) {
-      throw new NotFoundError(`Node ${nodeId} was not found`);
-    }
-
-    const nextStatus = !node.isPublished;
-    node.isPublished = nextStatus;
-
-    await this.qb().where("id", nodeId).update({ isPublished: nextStatus });
-    return node;
+  async setPublished(nodeId: number, isPublished: boolean): Promise<void> {
+    await this.qb().where("id", nodeId).update({ isPublished });
   }
 
-  async flipPublishedByStructure(structureId: number, nextStatus: boolean): Promise<Node[]> {
+  /** Sets every node of the structure to the given state. Returns only the nodes that were changed. */
+  async setPublishedByStructure(structureId: number, isPublished: boolean): Promise<Node[]> {
+    const changed: Node[] = await this.qb().where({ structureId, isPublished: !isPublished }).select();
+    if (changed.length === 0) return [];
 
-    await this.qb().where({ structureId: structureId }).update({ isPublished: nextStatus });
-
-    const nodes = await this.qb().where({ structureId: structureId }).select();
-
-    if (!nodes || nodes.length == 0) {
-      return [];
-    }
-
-    return nodes
+    await this.qb().where({ structureId }).update({ isPublished });
+    return changed.map((node) => ({ ...node, isPublished }));
   }
 
   //Might need to redo this at some point?

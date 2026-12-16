@@ -25,7 +25,7 @@ export function createStructureRouter(db: Knex): Router {
 
   // Rework this to fit the current pattern
   router.get("/summaries", controller.findSummaries);
-  router.patch("/:id/publish", requireRole("editor"), controller.flipPublished);
+  router.patch("/:id/publish", requireRole("editor"), controller.setPublished);
   router.post("/create", requireRole("editor"), creationController.create);
   router.get("/:id/", requireRole("editor"), structureEdit.getDetails);
   router.patch("/:id/edit", requireRole("editor"), structureEdit.edit);

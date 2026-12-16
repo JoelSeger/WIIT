@@ -78,21 +78,30 @@ export class NodeEditService {
     return this.properties.getForm(request.nodeId);
   }
 
-  async publishUnpublishNode(nodeId: number, userId: number): Promise<Node> {
-     return await this.uow.run(async (repos) => {
-       const newNode = await repos.nodes.flipPublished(nodeId);
-       await repos.changeLog.record({
-         entityType: "node",
-         entityId: newNode.id,
-         structureId: newNode.structureId,
-         action: newNode.isPublished ? "publish" : "unpublish",
-         oldValue: (!newNode.isPublished!).toString(),
-         newValue: newNode.isPublished!.toString(),
-         comment: "Changed the published status",
-         changedBy: userId,
-       });
-         return newNode;
-      })
+  /**
+   * Sets the published state of one node. If the node already has that state nothing is saved
+   * and nothing is logged.
+   */
+  async publishUnpublishNode(nodeId: number, isPublished: boolean, userId: number | null): Promise<Node> {
+    return this.uow.run(async (repos) => {
+      const node = await repos.nodes.findById(nodeId);
+      if (!node) throw new NotFoundError(`Node ${nodeId} was not found`);
+      if (Boolean(node.isPublished) === isPublished) return node;
+
+      await repos.nodes.setPublished(nodeId, isPublished);
+      await repos.changeLog.record({
+        entityType: "node",
+        entityId: node.id,
+        structureId: node.structureId,
+        action: isPublished ? "publish" : "unpublish",
+        // Must be a JSON object: the CHECK on change_log does not accept a plain true or false
+        oldValue: JSON.stringify({ isPublished: !isPublished }),
+        newValue: JSON.stringify({ isPublished }),
+        comment: "Changed the published status",
+        changedBy: userId,
+      });
+      return { ...node, isPublished };
+    });
   }
 
   // ---------------------------------------------------------------------------
