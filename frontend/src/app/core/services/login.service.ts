@@ -43,7 +43,7 @@ export class LoginService {
     // Email som username, password är valfritt för dev-login
     const payload = {
       username: email.split('@')[0],
-      groups: ['admin']
+      groups: ['MAU-Arkivfunktionen']
     };
 
     return this.http.post<{ success: boolean, data: UserProfile }>(`${this.apiUrl}/dev-login`, payload).pipe(
