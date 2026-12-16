@@ -5,28 +5,30 @@
       <img [src]="menuIconUrl" alt="" />
     </button>
 
-    <button class="nav-button" routerLink="/"  aria-label="Startsida">
+    <a class="nav-button" routerLink="/" aria-label="Startsida">
       <img [src]="homeIconUrl" alt="Startsida" />
-    </button>
+    </a>
 
-      <button class="nav-button" routerLink="/import-archive" aria-label="Lägg till">
-      <img [src]="addIconUrl" alt="Lägg till" />
-    </button>
+    @if (loginService.currentUser()) {
+      <a class="nav-button" routerLink="/import-archive" aria-label="Lägg till">
+        <img [src]="addIconUrl" alt="Lägg till" />
+      </a>
 
-    <button class="nav-button" routerLink="/export-archive" aria-label="Ladda ner">
-      <img [src]="downloadIconUrl" alt="Ladda ner" />
-    </button>
+      <a class="nav-button" routerLink="/export-archive" aria-label="Ladda ner">
+        <img [src]="downloadIconUrl" alt="Ladda ner" />
+      </a>
+    }
   </div>
 
   @if (layoutService.showNavSearch()) {
     <div class="nav-search">
       <input 
-      type="search"
-      placeholder="sök..."
-      aria-label="Sök i arkivet"
-      [value]="searchText"
-      (input)="onSearch($event)"
-      (keydown.enter)="onSearchEnter()"
+        type="search"
+        placeholder="sök..."
+        aria-label="Sök i arkivet"
+        [value]="searchText"
+        (input)="onSearch($event)"
+        (keydown.enter)="onSearchEnter()"
       />
 
       @if (searchSuggestions.length > 0) {
@@ -46,7 +48,7 @@
     
   <div class="nav-right">
     @if (loginService.currentUser()) {
-      <button class="nav-button" type="button" (click)="loginService.logout().subscribe()" aria-label="Logga ut">
+      <button class="nav-button" type="button" (click)="loginService.logoutAndRedirect()" aria-label="Logga ut">
         <img [src]="logoutIconUrl" alt="Logga ut" />
       </button>
     } @else {

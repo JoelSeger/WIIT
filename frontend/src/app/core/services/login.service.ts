@@ -1,6 +1,7 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
+import { Router } from '@angular/router';
 
 export interface UserProfile {
   id: number;
@@ -13,6 +14,7 @@ export interface UserProfile {
 @Injectable({ providedIn: 'root' })
 export class LoginService {
   private http = inject(HttpClient);
+  private router = inject(Router);
   private apiUrl = '/api/auth';
 
   currentUser = signal<UserProfile | null>(null);
@@ -39,7 +41,7 @@ export class LoginService {
     // Email som username, password är valfritt för dev-login
     const payload = {
       username: email.split('@')[0],
-      groups: ['admin']
+      groups: ['MAU-Arkivfunktionen']
     };
 
     return this.http.post<{ success: boolean, data: UserProfile }>(`${this.apiUrl}/dev-login`, payload).pipe(
@@ -58,4 +60,11 @@ export class LoginService {
         })
     );
   }
+
+  logoutAndRedirect(): void {
+  this.logout().subscribe({
+    next: () => this.router.navigate(['/']),
+    error: () => this.router.navigate(['/'])
+  });
+} 
 }

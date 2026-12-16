@@ -10,10 +10,10 @@
     <div class="header-user">
       @if (loginService.isLoggedIn()) {
       <span class="user-label">
-        {{ loginService.currentUser()?.displayName || loginService.currentUser()?.email || 'Användare' }}
+        {{ loginService.currentUser()?.displayName || loginService.currentUser()?.email || loginService.currentUser()?.username || 'Besökare' }}
       </span>
 
-      <button class="user-button" type="button" (click)="loginService.logout().subscribe()" aria-label="Logga ut">
+      <button class="user-button" type="button" (click)="loginService.logoutAndRedirect()" aria-label="Logga ut">
         <img [src]="profileIconUrl" alt="Profil" class="profile-icon" />
       </button>
     } @else {

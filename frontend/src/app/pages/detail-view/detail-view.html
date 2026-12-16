@@ -4,7 +4,6 @@
             <h2>Ingen nod vald</h2>
             <p>Välj en mapp eller ett dokument i trädet till vänster för att se information.</p>
         </div>
-    
     } @else {
         <!-- Breadcrumbs -->
         <nav class="breadcrumbs">
@@ -15,18 +14,20 @@
                 <span> / </span>
             }
             <span>{{ node.title }}</span>
-         </nav> 
+        </nav>
 
         <!-- Header -->
-         <header class="detail-header">
-            <h1>{{ node.referenceCode ? node.referenceCode + ' - ' : '' }}{{ node.title }}</h1>
-            <p class="node-type">{{ node.nodeType.name }}</p>
-            @if (!node.isPublished) {
-                <span class="tag draft">Ej publicerad</span>
-            }
-         </header>
+        <header class="detail-header">
+            <div>
+                <h1>{{ node.referenceCode ? node.referenceCode + ' - ' : '' }}{{ node.title }}</h1>
+                <p class="node-type">{{ node.nodeType.name }}</p>
+                @if (!node.isPublished) {
+                    <span class="tag draft">Ej publicerad</span>
+                }
+            </div>
+        </header>
 
-         <!-- Flikar --> 
+        <!-- Flikar -->
         <div class="tabs">
             <button
                 class="tab"
@@ -64,14 +65,14 @@
                     }
                     <div class="info-row">
                         <strong>Giltighet:</strong>
-                        <span>{{ getValidityText() }}</span>
+                        <span>{{ getValidityText() }}</span>
                     </div>
                 </div>
 
                 @if (node.description) {
                     <div class="description-box">
                         <strong>Beskrivning:</strong>
-                        <p>{{ node.description }}</p>
+                        <p>{{ node.description }}</p>
                     </div>
                 }
 
@@ -97,5 +98,17 @@
                 </div>
             }
         </div>
+
+        <!-- Admin-åtgärder -->
+        @if (isAdmin()) {
+            <div class="action-bar">
+                <button class="btn-action btn-edit" (click)="editRequested.emit(node.id)" title="Redigera">Redigera</button>
+                <button class="btn-action btn-add" (click)="addChildRequested.emit(node.id)" title="Lägg till nod">Skapa undernod</button>
+                <button class="btn-action btn-publish" (click)="publishRequested.emit(node)" title="Publicera/Avpublicera">
+                    {{ node.isPublished ? 'Avpublicera' : 'Publicera' }}
+                </button>
+                <button class="btn-action btn-delete" (click)="deleteRequested.emit(node.id)" title="Radera">Radera</button>
+            </div>
+        }
     }
 </div>
