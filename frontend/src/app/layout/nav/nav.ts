@@ -102,6 +102,7 @@ export class Nav implements OnInit {
       this.searchSuggestions = [];
       this.searchCompleted = false;
       this.searchText = '';
+      this.searchSubject.next('');
 
       this.router.navigate(['/search'], {
         queryParams: { q: query, page: 1 }
@@ -109,10 +110,19 @@ export class Nav implements OnInit {
     }
   }
   
+  // Navigates to the selected node from the navigation search
   selectSuggestion(result: SearchResult): void {
-    console.log('Selected search result:', result);
-    this.searchText = result.title;
     this.searchSuggestions = [];
+    this.searchCompleted = false;
+    this.searchText = '';
+    this.searchSubject.next('');
+
+    this.router.navigate([
+    '/structures',
+    result.structureId,
+    'nodes',
+    result.nodeId
+  ]);
   }
 
   @HostListener('document:click', ['$event'])
