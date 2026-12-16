@@ -109,10 +109,18 @@ export class Nav implements OnInit {
     }
   }
   
+  // Navigates to the selected node from the navigation search
   selectSuggestion(result: SearchResult): void {
-    console.log('Selected search result:', result);
-    this.searchText = result.title;
     this.searchSuggestions = [];
+    this.searchCompleted = false;
+    this.searchText = '';
+
+    this.router.navigate([
+    '/structures',
+    result.structureId,
+    'nodes',
+    result.nodeId
+  ]);
   }
 
   @HostListener('document:click', ['$event'])

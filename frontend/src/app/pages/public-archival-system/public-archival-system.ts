@@ -83,8 +83,16 @@ export class PublicArchivalSystem implements OnInit, OnDestroy {
     }
   }
 
-  // Handles clicks on search results (navigation will be added later)
+  // Navigates to the selected node when a search suggestion is clicked
   selectSearchResult(result: SearchResult): void {
-    console.log('Selected search result:' , result);
-  }
+    this.searchResults = [];
+    this.searchCompleted = false;
+    this.searchText = '';
+
+    this.router.navigate([
+    '/structures',
+    result.structureId,
+    'nodes',
+    result.nodeId
+  ]);  }
 }

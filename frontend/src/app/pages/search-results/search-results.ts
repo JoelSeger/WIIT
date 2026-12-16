@@ -1,10 +1,10 @@
 import { Component, inject, ChangeDetectorRef } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SearchService } from '../../services/search.service';
 import { SearchResult } from '../../models/search';
 
 @Component({
-  imports: [],
+  imports: [RouterLink],
   selector: 'app-search-results',
   styleUrl: './search-results.scss',
   templateUrl: './search-results.html',

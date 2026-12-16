@@ -12,11 +12,19 @@
   <div class="results-list">
     @for (result of searchResults; track result.nodeId) {
       <div class="result-item">
-        <h3>{{ result.title }}</h3>
+        
+    <!-- Navigates to the selected node when a search result is clicked -->
+    <h3>
+      <a
+        [routerLink]="['/structures', result.structureId, 'nodes', result.nodeId]">
+        {{ result.title }}
+      </a>
+    </h3>
 
         <p>{{ result.nodeType.name }}</p>
         <p>{{ result.structureName }}</p>
       </div>
+
     } @empty {
       <p>Inga sökresultat hittades.</p>
     }
