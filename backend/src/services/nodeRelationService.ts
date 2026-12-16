@@ -1,6 +1,6 @@
 import { UnitOfWork } from "../config/db";
 import type { NodeRelation } from "../models/node/nodeRelation";
-import { ConflictError, NotFoundError, ValidationError } from "./errorService";
+import { ConflictError, NotFoundError, ValidationError } from "../helper/errors";
 import type {
   CreateRelationRequest,
   NodeRelationsView,

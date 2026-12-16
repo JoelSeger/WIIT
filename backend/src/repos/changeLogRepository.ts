@@ -1,7 +1,7 @@
 import type { Knex } from "knex";
 import { CrudRepository } from "./crudRepository";
 import type { ChangeLog } from "../models/changeLog";
-import { NotFoundError } from "../services/errorService";
+import { NotFoundError } from "../helper/errors";
 
 export interface requestChangeLog {
     requestedLimit: number;
@@ -15,7 +15,6 @@ export class ChangeLogRepository extends CrudRepository<ChangeLog> {
     super(knex, "change_log");
   }
 
-    //TODO: DOES THE DATABASE CHANGE "CHANGEDAT" WHEN UPDATED???
   //ID and changedAt should be handled by the database not the program.
     async record(entry: Omit<ChangeLog, "id" | "changedAt">): Promise<void> {
         await this.qb()

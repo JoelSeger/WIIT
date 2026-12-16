@@ -1,7 +1,6 @@
 import { Knex } from "knex"
 import { PropertyOption } from "../models/property/propertyOption"
 import { CrudRepository } from "./crudRepository"
-import { NotImplemented } from "../services/errorService"
 
 export class PropertyOptionsRepository extends CrudRepository<PropertyOption> {
     constructor(knex: Knex) { super(knex, "property_options") };

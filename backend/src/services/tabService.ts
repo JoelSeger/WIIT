@@ -1,7 +1,7 @@
 import { UnitOfWork } from "../config/db";
 import { ConflictError, isForeignKeyViolation, NotFoundError, NotImplemented, ValidationError } from "../helper/errors";
 import { PropertyTab } from "../models/property/propertyTab";
-import { NodeTypeTabRepository } from "../repos/nodeTypeTabRepository";
+import { Repositories } from "../repos/repositories";
 
 export type TabOwner =
     | { kind: "node_type", nodeTypeId: number }
@@ -55,10 +55,9 @@ export class TabService {
         }
     }
 
-    private async getSortOrder(owner: TabOwner): Promise<{sortOrder: {max: number, normal: number}}> {
-        const repo = this.getOwnerTabRepo(owner);
-
-        const order = await repo.
+    private async getGlobalSortOrder(repos: Repositories): Promise<number> {
+        const sortOrder = await repos.tabs.getGlobalSortOrder();
+        return (sortOrder ?? 0) + 10;
     }
 
     async createTab(input: { label: string, isActive?: boolean, owner?: TabOwner }): Promise<PropertyTab> {
@@ -69,17 +68,17 @@ export class TabService {
 
         return this.uow.run(async (repos) => {
             const key = await this.generateUniqueKey(label);
+            const sortOrder = await this.getGlobalSortOrder(repos);
 
             const created = await repos.tabs.createTab({
                 key,
                 label,
-                // TODO: DECIDE ON HOW SORT ORDER SHOULD BE DONE! NOT SURE!
-                sortOrder: nextSortOrder,
+                sortOrder: sortOrder,
                 isActive: input.isActive ?? true
             });
 
             if (input.owner) {
-                await this.attachTabToOwner(input.owner, key, undefined);
+                await this.attachTabToOwner(input.owner, key, sortOrder);
             }
 
             return created;
@@ -105,8 +104,9 @@ export class TabService {
         return this.uow.repos.tabs.editTab(key, { label: label })
     }
 
-    async setTabActive(): Promise<PropertyTab> {
-        throw new NotImplemented("TabService function setTabActive is not implemented yet!")
+    async setTabActive(tabKey: string, isActive: boolean): Promise<PropertyTab> {
+        const updatedTab = await this.uow.repos.tabs.editTab(tabKey, { isActive: isActive });
+        return updatedTab;
     }
 
     async attachTabToOwner(owner: TabOwner, tabKey: string, sortOrder?: number): Promise<void> {
@@ -119,13 +119,25 @@ export class TabService {
         })
     }
 
-    private async attachTabInTx(owner: TabOwner, tabKey: string, sortOrder: number): Promise<void> {
+    private async attachTabInTx(owner: TabOwner, tabKey: string, explicitSortOrder: number | undefined): Promise<void> {
         const repo = this.getOwnerTabRepo(owner);
 
         const existing = await repo.listByOwner(owner);
         const alreadyAttached = existing.some((row) => row.key === tabKey);
         if (alreadyAttached) throw new ConflictError(`Tab '${tabKey}' is already attached to this owner!`);
 
+        var maxSort = 0;
+
+        for (let tab of existing) {
+            if (tab.sortOrder > maxSort) maxSort = tab.sortOrder;
+        }
+
+        const sortOrder = explicitSortOrder ?? (maxSort + 10);
+
         await repo.insert(owner, tabKey, sortOrder);
+
+        if (owner.kind === "node_type" && tabKey === "activities") {
+            await this.uow.repos.nodeTypes?.setHasActivities?.(owner.nodeTypeId, true);
+        }
     }
 }

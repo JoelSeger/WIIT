@@ -1,7 +1,7 @@
 import { Knex } from "knex";
 import { CrudRepository } from "./crudRepository"
 import { PropertyTab } from "../models/property/propertyTab";
-import { NotFoundError } from "../helper/errors";
+import { ConflictError, NotFoundError } from "../helper/errors";
 
 export class PropertyTabRepository extends CrudRepository<PropertyTab> {
   constructor(knex: Knex) {
@@ -46,21 +46,31 @@ export class PropertyTabRepository extends CrudRepository<PropertyTab> {
       return tab;
   }
 
-// Must only be able to edit tabs with kind = "fields"
-async editTab(originalTabKey: string, editedTab: Partial<Omit<PropertyTab, "key" | "fields">>): Promise<PropertyTab> {
-    const affectedRows = await this.qb()
-        .where({ key: originalTabKey })
-        .update({ ...editedTab });
+    // Must only be able to edit tabs with kind = "fields"
+    async editTab(originalTabKey: string, editedTab: Partial<Omit<PropertyTab, "key" | "fields">>): Promise<PropertyTab> {
+        const affectedRows = await this.qb()
+            .where({ key: originalTabKey })
+            .update({ ...editedTab });
 
-    if (affectedRows === 0) {
-        throw new NotFoundError(`Tab with key: ${originalTabKey} was not found!`);
+        if (affectedRows === 0) {
+            throw new NotFoundError(`Tab with key: ${originalTabKey} was not found!`);
+        }
+
+        const updatedTab = await this.findOne({ key: originalTabKey });
+        if (!updatedTab) {
+            throw new NotFoundError(`Tab with key: ${originalTabKey} was not found!`);
+        }
+
+        return updatedTab;
     }
 
-    const updatedTab = await this.findOne({ key: originalTabKey });
-    if (!updatedTab) {
-        throw new NotFoundError(`Tab with key: ${originalTabKey} was not found!`);
-    }
+    async getGlobalSortOrder(): Promise<number> {
+        const rows = await this.qb()
+            .count("id as CNT")
+            .first();
 
-    return updatedTab;
-}
+        if (rows === undefined) throw new ConflictError('Could not retrive global sort order.')
+
+        return Number(rows.CNT);
+    }
 }

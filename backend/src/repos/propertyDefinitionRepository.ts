@@ -3,8 +3,8 @@ import { CrudRepository } from "./crudRepository";
 import type { FieldDefinition, PropertyDefinition } from "../models/property/propertyDefinition";
 import type { PropertyOption } from "../models/property/propertyOption";
 import type { PropertyTab } from "../models/property/propertyTab";
-import { ConflictError, NotFoundError, NotImplemented } from "../services/errorService";
-import { Field } from "multer";
+import { ConflictError, NotFoundError } from "../helper/errors";
+
 
 /**
  * The field setup: fields (property_definitions), where each node type has them

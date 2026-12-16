@@ -1,8 +1,7 @@
-import type { Knex } from "knex";
-import { createRepositories, type Repositories } from "../repos/repositories";
+import { type Repositories } from "../repos/repositories";
 import type { ActivityDto, ActivityInput } from "../types/node.properties.types";
-import { NotFoundError, ValidationError } from "./errorService";
 import { UnitOfWork } from "../config/db";
+import { NotFoundError, ValidationError } from "../helper/errors";
 
 /*
  * Which node types have the Aktiviteter tab is data: node_types.has_activities (migration 012).

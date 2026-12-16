@@ -3,7 +3,7 @@ import type { Archive } from "../models/archive/archive";
 import type { Structure } from "../models/structure/structure";
 import type { CreateStructureRequest } from "../types/structureCreation.types";
 import type { StructureTabData, StructureTabDataPatch } from "../models/structure/structureTabData";
-import { ConflictError, NotFoundError, ValidationError } from "./errorService";
+import { ConflictError, NotFoundError, ValidationError } from "../helper/errors";
 import { assertValidPreviousVersion, validateFieldInputs } from "./structureTabDataRules";
 import { UnitOfWork } from "../config/db";
 

@@ -2,7 +2,7 @@ import { Knex } from "knex";
 import { NodeTypeTab } from "../models/tabTypes";
 import { CrudRepository } from "./crudRepository";
 import { ITabRepo, TabOwner } from "../services/tabService";
-import { ConflictError, NotFoundError, NotImplemented } from "../helper/errors";
+import { ConflictError, NotFoundError } from "../helper/errors";
 import { PropertyTab } from "../models/property/propertyTab";
 
 export class NodeTypeTabRepository extends CrudRepository<NodeTypeTab> implements ITabRepo {
@@ -49,11 +49,5 @@ export class NodeTypeTabRepository extends CrudRepository<NodeTypeTab> implement
             .where({ key: tabKey })
             .delete<number>();
         return rows;
-    }
-
-    //TODO: THIS DOES NOT WORK!! NEED TO REWRITE IT!
-    async sortOrder(): Promise<number> {
-        return this.qb()
-            .count<number>();
     }
 }

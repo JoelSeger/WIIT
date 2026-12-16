@@ -1,4 +1,4 @@
-import { ValidationError } from "../services/errorService";
+import { ValidationError } from "../helper/errors";
 import type { StructureFieldInput } from "../types/structureDetails.types";
 import { isPositiveInt } from "./requestParsers";
 

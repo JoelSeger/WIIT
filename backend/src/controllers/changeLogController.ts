@@ -1,7 +1,6 @@
 import type { Request, Response } from "express";
 import { ChangeLogService } from "../services/changeLogService";
 import { BaseController } from "./baseController";
-import { NotFoundError } from "../services/errorService";
 
 export class ChangeLogController extends BaseController {
     constructor(private readonly service: ChangeLogService) {

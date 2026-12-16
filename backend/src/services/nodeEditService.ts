@@ -1,10 +1,10 @@
 import type { NodeRepository } from "../repos/nodeRepository";
-import { ConflictError, NotFoundError, ValidationError } from "./errorService";
 import type { Node } from "../models/node/node";
 import type { NodeForm } from "../types/node.properties.types";
 import type { EditNodeRequest, NodeAttributeChanges } from "../types/nodeEdit.types";
 import { UnitOfWork } from "../config/db";
 import { NodePropertyService } from "./nodePropertyService";
+import { ConflictError, NotFoundError, ValidationError } from "../helper/errors";
 
 /** What is written to change_log: only the things that really changed, old and new. */
 type Snapshot = Record<string, unknown>;
