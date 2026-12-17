@@ -3,12 +3,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DetailViewComponent } from '../detail-view/detail-view';
+import { NodeEditForm } from '../node-edit-form/node-edit-form';
 import { TreeNode } from '../../models/tree-node.model';
 import { LoadingSpinner } from '../../components/loading-spinner/loading-spinner';
+import { LoginService } from '../../core/services/login.service';
 
 @Component({
   standalone: true,
-  imports: [DetailViewComponent, LoadingSpinner],
+  imports: [DetailViewComponent, NodeEditForm, LoadingSpinner],
   selector: 'app-node-detail-page',
   template: `
     @if (isLoading()) {
@@ -17,14 +19,15 @@ import { LoadingSpinner } from '../../components/loading-spinner/loading-spinner
       </div>
     } @else if (errorMessage()) {
       <div style="padding: 32px; color: #b30000;">{{ errorMessage() }}</div>
+    } @else if (isEditing()) {
+      <app-node-edit-form
+        [nodeId]="selectedNode()!.id"
+        (cancel)="isEditing.set(false)"
+        (saved)="onSaved()">
+      </app-node-edit-form>
     } @else {
-      @if (actionSuccess()) {
-        <div style="margin: 16px 32px; padding: 12px; background: #e6f4ea; color: #1e7e34; border: 1px solid #a3d9a5; border-radius: 4px;">
-          {{ actionSuccess() }}
-        </div>
-      }
       @if (actionError()) {
-        <div style="margin: 16px 32px; padding: 12px; background: #ffe6e6; color: #b30000; border: 1px solid #ff9999; border-radius: 4px;">
+        <div style="margin: 16px 32px; padding: 12px; background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; border-radius: 4px;">
           {{ actionError() }}
         </div>
       }
@@ -52,6 +55,7 @@ export class NodeDetailPage {
   ancestors = signal<TreeNode[]>([]);
   structureId = signal<number>(0);
   actionSuccess = signal<string | null>(null);
+  isEditing = signal<boolean>(false);
 
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
@@ -59,6 +63,7 @@ export class NodeDetailPage {
       const nodeId = Number(params.get('nodeId'));
 
       this.structureId.set(structureId);
+      this.isEditing.set(false);
 
       if (structureId && nodeId) {
         this.fetchTreeAndFindNode(structureId, nodeId);
@@ -69,33 +74,34 @@ export class NodeDetailPage {
     });
   }
 
-  private fetchTreeAndFindNode(structureId: number, nodeId: number) {
-    this.isLoading.set(true);
-    this.errorMessage.set(null);
-    this.selectedNode.set(null);
-    this.ancestors.set([]);
+private fetchTreeAndFindNode(structureId: number, nodeId: number) {
+  this.isLoading.set(true);
+  this.errorMessage.set(null);
+  this.actionError.set(null);
+  this.selectedNode.set(null);
+  this.ancestors.set([]);
 
-    this.http.get<TreeNode[]>(`/api/tree/structures/${structureId}`)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (tree) => {
-          const path = this.findPathToNode(tree, nodeId);
+  this.http.get<TreeNode[]>(`/api/tree/structures/${structureId}`)
+    .pipe(takeUntilDestroyed(this.destroyRef))
+    .subscribe({
+      next: (tree) => {
+        const path = this.findPathToNode(tree, nodeId);
 
-          if (path && path.length > 0) {
-            const foundNode = path[path.length - 1];
-            const parents = path.slice(0, -1);
+        if (path && path.length > 0) {
+          const foundNode = path[path.length - 1];
+          const parents = path.slice(0, -1);
 
-            this.selectedNode.set(foundNode);
-            this.ancestors.set(parents);
-          } else {
-              this.errorMessage.set('Noden existerar inte, eller är inte publicerad.');
-          }
-          this.isLoading.set(false);
-        },
-        error: () => {
-          this.errorMessage.set('Kunde inte hämta data från servern.');
-          this.isLoading.set(false);
+          this.selectedNode.set(foundNode);
+          this.ancestors.set(parents);
+        } else {
+          this.errorMessage.set('Noden existerar inte, eller är inte publicerad.');
         }
+        this.isLoading.set(false);
+      },
+      error: () => {
+        this.errorMessage.set('Kunde inte hämta data från servern.');
+        this.isLoading.set(false);
+      }
     });
 }
 
@@ -115,8 +121,15 @@ export class NodeDetailPage {
     return null;
   }
 
-  onEditNode(id: number) {
-    console.log('Redigera nod:', id);
+  onEditNode(_id: number) {
+    this.actionError.set(null);
+    this.isEditing.set(true);
+  }
+
+  onSaved() {
+    this.isEditing.set(false);
+    const id = this.selectedNode()?.id;
+    if (id) this.fetchTreeAndFindNode(this.structureId(), id);
   }
 
   onAddChild(parentId: number) {
@@ -125,14 +138,14 @@ export class NodeDetailPage {
 
   onPublishToggle(node: TreeNode) {
     this.actionError.set(null);
-    this.http.patch(`/api/nodes/${node.id}/publish`, {}).subscribe({
-      next: (res) => {
-        console.log('Publish response:', res);
+    const newStatus = !node.isPublished;
+
+    this.http.patch(`/api/nodes/${node.id}/publish`, { isPublished: newStatus }).subscribe({
+      next: () => {
         this.fetchTreeAndFindNode(this.structureId(), node.id);
       },
       error: (err) => {
-        console.error('Publish error:', err.status, err.error);
-        this.actionError.set(err.error?.error || err.error?.message || `Kunde inte ändra publiceringsstatus (${err.status}).`);
+        this.actionError.set(err.error?.error || 'Kunde inte ändra publiceringsstatus.');
       }
     });
   }

@@ -26,7 +26,8 @@ export class DetailViewComponent implements OnChanges {
   activeTab: 'allmant' | 'detaljer' = 'allmant';
 
   isAdmin(): boolean {
-    return this.loginService.isLoggedIn();
+    const user = this.loginService.currentUser();
+    return !!user && (user.roles.includes('admin') || user.roles.includes('editor'));
   }
 
   ngOnChanges(changes: SimpleChanges) {

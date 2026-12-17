@@ -41,6 +41,7 @@
     }
 }
 
+
 .detail-header {
     display: flex;
     justify-content: space-between;
@@ -64,14 +65,17 @@
         font-weight: bold;
     }
 
-    .tag-draft {
+    .tag.draft {
         display: inline-block;
-        background: #fff3cd;
-        color: #856404;
-        padding: 4px 8px;
-        border-radius: 4px;
+        margin-top: 8px;
+        padding: 5px 12px;
+        border-radius: 999px;
         font-size: 12px;
-        font-weight: bold;
+        font-weight: 550;
+        letter-spacing: 0.5px;
+        background-color: #e4022d;
+        color: #eee;
+        border: 1px solid #e4022d;
     }
 }
 
