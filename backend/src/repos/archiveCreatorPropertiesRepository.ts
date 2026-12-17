@@ -1,27 +1,38 @@
 import { Knex } from "knex";
 import { ArchiveCreatorProperty } from "../models/property/archiveCreatorProperty";
 import { CrudRepository } from "./crudRepository";
-import { NotImplemented } from "../helper/errors";
+import { ConflictError, NotFoundError, NotImplemented } from "../helper/errors";
 import { IPropertyRepo, PropertyOwner } from "../services/propertyService";
-import { PropertyDefinition } from "../models/property/propertyDefinition";
 
-export class ArchiveCreatorPropertiesRepository extends CrudRepository<ArchiveCreatorProperty> implements IPropertyRepo {
+export class ArchiveCreatorPropertiesRepository extends CrudRepository<ArchiveCreatorProperty> implements IPropertyRepo<ArchiveCreatorProperty> {
     constructor(knex: Knex) { super(knex, "archive_creator_properties") }
 
 
-    listByOwner(owner: PropertyOwner): Promise<PropertyDefinition[]> {
+    async list(owner: PropertyOwner): Promise<ArchiveCreatorProperty[]> {
+        if (owner.kind !== "archive_creator") throw new ConflictError(`PropertyOwner needs to be of type 'archive_creator' to list all 'archive_creator_properties'!`);
+        const properties = await this.qb()
+            .select('*');
+
+        if (!properties) throw new NotFoundError(`Owner: ${owner} has no properties!`);
+
+        return properties as ArchiveCreatorProperty[];
+    }
+
+    async findOneProperty(propertyId: number): Promise<ArchiveCreatorProperty | undefined> {
+        const property = await this.qb()
+            .where({ propertyDefinitionId: propertyId })
+            .first();
+
+        if (!property) throw new NotFoundError(`Property with id: ${propertyId} could not be found!`);
+
+        return property as ArchiveCreatorProperty;
+    }
+
+    async insert(owner: PropertyOwner, id: number, sortOrder: number): Promise<void> {
         throw new Error("Method not implemented.");
     }
 
-    findOneProperty(id: number): Promise<PropertyDefinition | undefined> {
-        throw new Error("Method not implemented.");
-    }
-
-    insert(owner: PropertyOwner, id: number, sortOrder: number): Promise<void> {
-        throw new Error("Method not implemented.");
-    }
-
-    updateSortOrder(id: number, sortOrder: number): Promise<void> {
+    async updateSortOrder(id: number, sortOrder: number): Promise<void> {
         throw new Error("Method not implemented.");
     }
 ;
