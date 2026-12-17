@@ -8,9 +8,9 @@ export class NodeTypeTabRepository extends CrudRepository<NodeTypeTab> implement
     constructor(knex: Knex) { super(knex, "node_type_tabs") };
 
     async list(owner: TabOwner): Promise<NodeTypeTab[]> {
-        if (owner.kind !== "node_type") throw new ConflictError("TabOwner needs to be of type 'node_type' in order to insert a tab into 'node_type_tabs'")
+        if (owner.kind !== "node_type") throw new ConflictError("TabOwner needs to be of type 'node_type' to list all 'node_type_tabs'")
         const tabs = await this.qb()
-            .where({ id: owner.nodeTypeId })
+            .where({ nodeTypeId: owner.nodeTypeId })
             .select('*');
 
         if (!tabs) throw new NotFoundError(`Tabs with owner: ${owner} could not be found!`);

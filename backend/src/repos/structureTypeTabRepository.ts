@@ -8,7 +8,7 @@ export class StructureTypeTabRepository extends CrudRepository<StructureTypeTab>
     constructor(knex: Knex) { super(knex, "structure_type_tabs") };
 
     async list(owner: TabOwner): Promise<StructureTypeTab[]> {
-        if (owner.kind !== "structure_type") throw new ConflictError("TabOwner needs to be of type 'structure_type' in order to insert a tab into 'structure_type_tabs'")
+        if (owner.kind !== "structure_type") throw new ConflictError("TabOwner needs to be of type 'structure_type' to list all 'structure_type_tabs'")
         const tabs = await this.qb()
             .where({ structureType: owner.structureType })
             .select('*');

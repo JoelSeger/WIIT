@@ -8,6 +8,7 @@ export class ArchiveCreatorTabRepository extends CrudRepository<ArchiveCreatorTa
     constructor(knex: Knex) { super(knex, "archive_creator_tabs") };
 
     async list(owner: TabOwner): Promise<ArchiveCreatorTab[]> {
+        if (owner.kind !== "archive_creator") throw new ConflictError(`PropertyOwner needs to be of type 'archive_creator' to list all 'archive_creator_tabs'!`);
         const tabs = await this.qb()
             .select('*');
 
