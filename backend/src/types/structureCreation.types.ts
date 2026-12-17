@@ -1,21 +1,11 @@
 import type { StructureFieldInput } from "./structureDetails.types";
 
-export interface NewArchiveCreatorInput {
-  name: string;
-  startYear?: number | null;
-  endYear?: number | null;
-  description?: string | null;
-}
-
-export interface NewArchiveInput {
-  referenceCode: string;
-  name: string;
-}
-
 export interface NewStructureInput {
-  code: string;
+  /** klassificering or forvaring. Which types can be created is decided in structureCreatorService. */
+  structureType: string;
   name: string;
-  structure_type: "klassificering";
+  /** Optional. Left out: made from the name ("Arkivförteckning 2024 -" becomes "arkivforteckning_2024"). */
+  code?: string | null;
   version?: string | null;
   description?: string | null;
   validFrom?: Date | null;
@@ -42,17 +32,12 @@ export interface CreateStructureRequest {
   /** Set by the controller from the logged-in user. Any value sent by the client is ignored. */
   createdBy: number | null;
 
-  // Välja en befintlig arkivbildare
-  archiveCreatorId?: number;
-
-  // Eller skapa en ny arkivbildare
-  newArchiveCreator?: NewArchiveCreatorInput;
-
-  // Arkiven som strukturen ska kopplas till
-  // Required när man väljer en befintlig struktur
-  archiveId?: number;
-
-  newArchive?: NewArchiveInput;
+  /**
+   * The arkivbildare the structure belongs to. Required for a klassificeringsstruktur, not allowed
+   * for a Förvaring. It must already exist: an arkivbildare is made with
+   * POST /api/archive-creators/create, not here.
+   */
+  archiveCreatorId?: number | null;
 
   structure: NewStructureInput;
 }
