@@ -3,29 +3,29 @@ import { NodeTypeTab } from "../models/tabTypes";
 import { CrudRepository } from "./crudRepository";
 import { ITabRepo, TabOwner } from "../services/tabService";
 import { ConflictError, NotFoundError } from "../helper/errors";
-import { PropertyTab } from "../models/property/propertyTab";
 
-export class NodeTypeTabRepository extends CrudRepository<NodeTypeTab> implements ITabRepo {
+export class NodeTypeTabRepository extends CrudRepository<NodeTypeTab> implements ITabRepo<NodeTypeTab> {
     constructor(knex: Knex) { super(knex, "node_type_tabs") };
 
-    async listByOwner(owner: TabOwner): Promise<PropertyTab[]> {
+    async list(owner: TabOwner): Promise<NodeTypeTab[]> {
+        if (owner.kind !== "node_type") throw new ConflictError("TabOwner needs to be of type 'node_type' in order to insert a tab into 'node_type_tabs'")
         const tabs = await this.qb()
-            .where({ owner: owner })
+            .where({ id: owner.nodeTypeId })
             .select('*');
 
-        if (!tabs) throw new NotFoundError(`No tabs with owner: ${owner} found`)
+        if (!tabs) throw new NotFoundError(`Tabs with owner: ${owner} could not be found!`);
 
-        return tabs as PropertyTab[];
+        return tabs as NodeTypeTab[];
     }
 
-    async findOneTab(tabKey: string): Promise<PropertyTab | undefined> {
+    async findOneTab(tabKey: string): Promise<NodeTypeTab | undefined> {
         const tab = await this.qb()
             .where({ key: tabKey })
             .first();
 
         if (!tab) throw new NotFoundError(`Tab with key: ${tabKey} could not be found!`);
 
-        return tab as PropertyTab;
+        return tab as NodeTypeTab;
     }
 
     async insert(owner: TabOwner, tabKey: string, sortOrder: number) {

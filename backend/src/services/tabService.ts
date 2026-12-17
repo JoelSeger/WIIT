@@ -8,9 +8,9 @@ export type TabOwner =
     | { kind: "structure_type", structureType: string }
     | { kind: "archive_creator" };
 
-export interface ITabRepo {
-      listByOwner(owner: TabOwner): Promise<PropertyTab[]>;
-      findOneTab(tabKey: string): Promise<PropertyTab | undefined>;
+export interface ITabRepo<T> {
+      list(owner: TabOwner): Promise<T[]>;
+      findOneTab(tabKey: string): Promise<T | undefined>;
       insert(owner: TabOwner, tabKey: string, sortOrder: number): Promise<void>;
       updateSortOrder(tabKey: string, sortOrder: number): Promise<void>;
       deleteTab(tabKey: string): Promise<number>;
@@ -44,13 +44,23 @@ export class TabService {
         return candidateKey;
     }
 
-    private getOwnerTabRepo(owner: TabOwner): ITabRepo {
+    // We do it this way to preserve the repos of the UOW transaction if one is currently going on!
+    private getOwnerTabRepo(owner: TabOwner, trxRepos?: Repositories) {
         switch(owner.kind) {
             case "node_type":
+                if (trxRepos) {
+                    return trxRepos.nodeTabs;
+                }
                 return this.uow.repos.nodeTabs;
             case "structure_type":
+                if (trxRepos) {
+                    return trxRepos.structureTabs;
+                }
                 return this.uow.repos.structureTabs;
             case "archive_creator":
+                if (trxRepos) {
+                    return trxRepos.archiveCreatorTabs;
+                }
                 return this.uow.repos.archiveCreatorTabs;
         }
     }
@@ -58,6 +68,25 @@ export class TabService {
     private async getGlobalSortOrder(repos: Repositories): Promise<number> {
         const sortOrder = await repos.tabs.getGlobalSortOrder();
         return (sortOrder ?? 0) + 10;
+    }
+
+    private async listByOwner(owner: TabOwner, trxRepos?: Repositories): Promise<PropertyTab[]> {
+        const tabTypeRepo = this.getOwnerTabRepo(owner, trxRepos);
+
+        const tabTypes = await tabTypeRepo.list(owner);
+        const keys = [...new Set(tabTypes.map((tab) => tab.tabKey))];
+
+        var tabs: PropertyTab[] = [];
+
+        if (trxRepos) {
+            tabs = await trxRepos.tabs.findTabsByKeys(keys);
+        } else {
+            tabs = await this.uow.repos.tabs.findTabsByKeys(keys);
+        }
+
+        if (!tabs) throw new NotFoundError(`No tabs with owner: ${owner} found!`);
+
+        return tabs as PropertyTab[];
     }
 
     async createTab(input: { label: string, isActive?: boolean, owner?: TabOwner }): Promise<PropertyTab> {
@@ -78,7 +107,7 @@ export class TabService {
             });
 
             if (input.owner) {
-                await this.attachTabToOwner(input.owner, key, sortOrder);
+                await this.attachTabToOwner(repos, input.owner, key, sortOrder);
             }
 
             return created;
@@ -109,20 +138,18 @@ export class TabService {
         return updatedTab;
     }
 
-    async attachTabToOwner(owner: TabOwner, tabKey: string, sortOrder?: number): Promise<void> {
-        const tab = await this.uow.repos.tabs.findTabByKey(tabKey);
+    async attachTabToOwner(trxRepos: Repositories, owner: TabOwner, tabKey: string, sortOrder?: number): Promise<void> {
+        const tab = trxRepos.tabs.findTabByKey(tabKey);
 
         if (!tab) throw new NotFoundError(`Tab '${tabKey}' does not exist!`);
 
-        await this.uow.run(async (repos) => {
-            await this.attachTabInTx(owner, tabKey, sortOrder);
-        })
+        await this.attachTabInTx(trxRepos, owner, tabKey, sortOrder);
     }
 
-    private async attachTabInTx(owner: TabOwner, tabKey: string, explicitSortOrder: number | undefined): Promise<void> {
-        const repo = this.getOwnerTabRepo(owner);
+    private async attachTabInTx(trxRepos: Repositories, owner: TabOwner, tabKey: string, explicitSortOrder: number | undefined): Promise<void> {
+        const tabTypeRepo = this.getOwnerTabRepo(owner, trxRepos);
 
-        const existing = await repo.listByOwner(owner);
+        const existing = await this.listByOwner(owner);
         const alreadyAttached = existing.some((row) => row.key === tabKey);
         if (alreadyAttached) throw new ConflictError(`Tab '${tabKey}' is already attached to this owner!`);
 
@@ -134,7 +161,7 @@ export class TabService {
 
         const sortOrder = explicitSortOrder ?? (maxSort + 10);
 
-        await repo.insert(owner, tabKey, sortOrder);
+        await tabTypeRepo.insert(owner, tabKey, sortOrder);
 
         if (owner.kind === "node_type" && tabKey === "activities") {
             await this.uow.repos.nodeTypes?.setHasActivities?.(owner.nodeTypeId, true);

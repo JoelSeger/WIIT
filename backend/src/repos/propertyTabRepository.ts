@@ -5,13 +5,24 @@ import { ConflictError, NotFoundError } from "../helper/errors";
 
 export class PropertyTabRepository extends CrudRepository<PropertyTab> {
   constructor(knex: Knex) {
-    super(knex, "property_tab");
+    super(knex, "property_tabs");
   }
 
   async findTabByKey(key: string): Promise<PropertyTab> {
       const tab = await this.findOne({ key: key });
       if (!tab || tab === undefined) throw new NotFoundError(`Tab with key: ${key} could not be found.`)
       return tab;
+  }
+
+  async findTabsByKeys(keys: string[]): Promise<PropertyTab[]> {
+      if (keys.length === 0) return [];
+
+      const tabs = await this.qb()
+          .whereIn("key", keys);
+
+      if (!tabs) throw new NotFoundError(`Tabs with keys: ${keys} could not be found!`);
+
+      return tabs;
   }
 
   async keyExists(key: string): Promise<boolean> {

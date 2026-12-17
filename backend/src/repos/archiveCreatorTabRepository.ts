@@ -3,29 +3,27 @@ import { ArchiveCreatorTab } from "../models/tabTypes";
 import { CrudRepository } from "./crudRepository";
 import { ITabRepo, TabOwner } from "../services/tabService";
 import { ConflictError, NotFoundError, NotImplemented } from "../helper/errors";
-import { PropertyTab } from "../models/property/propertyTab";
 
-export class ArchiveCreatorTabRepository extends CrudRepository<ArchiveCreatorTab> implements ITabRepo {
+export class ArchiveCreatorTabRepository extends CrudRepository<ArchiveCreatorTab> implements ITabRepo<ArchiveCreatorTab> {
     constructor(knex: Knex) { super(knex, "archive_creator_tabs") };
 
-    async listByOwner(owner: TabOwner): Promise<PropertyTab[]> {
+    async list(owner: TabOwner): Promise<ArchiveCreatorTab[]> {
         const tabs = await this.qb()
-            .where({ owner: owner })
             .select('*');
 
         if (!tabs) throw new NotFoundError(`No tabs with owner: ${owner} found`)
 
-        return tabs as PropertyTab[];
+        return tabs as ArchiveCreatorTab[];
     }
 
-    async findOneTab(tabKey: string): Promise<PropertyTab | undefined> {
+    async findOneTab(tabKey: string): Promise<ArchiveCreatorTab | undefined> {
         const tab = await this.qb()
             .where({ key: tabKey })
             .first();
 
         if (!tab) throw new NotFoundError(`Tab with key: ${tabKey} could not be found!`);
 
-        return tab as PropertyTab;
+        return tab as ArchiveCreatorTab;
     }
 
     async insert(owner: TabOwner, tabKey: string, sortOrder: number) {
