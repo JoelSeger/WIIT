@@ -149,7 +149,7 @@ export class TabService {
     private async attachTabInTx(trxRepos: Repositories, owner: TabOwner, tabKey: string, explicitSortOrder: number | undefined): Promise<void> {
         const tabTypeRepo = this.getOwnerTabRepo(owner, trxRepos);
 
-        const existing = await this.listByOwner(owner);
+        const existing = await this.listByOwner(owner, trxRepos);
         const alreadyAttached = existing.some((row) => row.key === tabKey);
         if (alreadyAttached) throw new ConflictError(`Tab '${tabKey}' is already attached to this owner!`);
 
