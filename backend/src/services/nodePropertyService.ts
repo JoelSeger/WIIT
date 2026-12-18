@@ -41,9 +41,42 @@ export class NodePropertyService {
 
     const nodeType = await repos.nodeTypes.findOne(node.nodeTypeId);
     const structure = await repos.structures.findById(node.structureId);
+    const stored = await repos.nodeProperties.findByNodeId(nodeId);
+    return this.assembleForm(repos, nodeId, node, nodeType, structure, stored);
+  }
+
+  /**
+   * The empty form for a node that does not exist yet. The same shape, tabs and fields as getForm
+   * gives for a node of that type, but nodeId is null and nothing is filled in.
+   */
+  async getNewForm(structureId: number, nodeTypeCode: string): Promise<NodeForm> {
+    const repos = this.uow.repos;
+
+    const structure = await repos.structures.findById(structureId);
+    if (!structure) throw new NotFoundError(`Structure ${structureId} was not found`);
+    const nodeType = await repos.nodeTypes.findByCode(nodeTypeCode);
+    if (!nodeType) throw new NotFoundError(`Node type '${nodeTypeCode}' does not exist or is inactive`);
+    if (nodeType.structureType !== structure.structureType) {
+      throw new ValidationError(
+        `Node type '${nodeTypeCode}' belongs to ${nodeType.structureType} structures, ` +
+        `but structure ${structure.id} is ${structure.structureType}`,
+      );
+    }
+
+    return this.assembleForm(repos, null, { title: "", nodeTypeId: nodeType.id }, nodeType, structure, []);
+  }
+
+  /** Puts a form together, for an existing node and for a new one, so the two always look the same. */
+  private async assembleForm(
+      repos: Repositories,
+      nodeId: number | null,
+      node: Partial<Node> & Pick<Node, "title" | "nodeTypeId">,
+      nodeType: { code: string; name: string } | undefined,
+      structure: { name: string } | undefined,
+      stored: NodePropertyValues[],
+  ): Promise<NodeForm> {
     const defs = await repos.propertyDefinitions.findActiveByNodeType(node.nodeTypeId);
     const options = await repos.propertyDefinitions.findActiveOptions(defs.filter((d) => d.dataType === "enum").map((d) => d.id));
-    const stored = await repos.nodeProperties.findByNodeId(nodeId);
     const allTabs = await repos.propertyDefinitions.findActiveTabs();
 
     const byTab = new Map<string, FormField[]>();

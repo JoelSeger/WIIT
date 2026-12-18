@@ -32,6 +32,12 @@ export function createNodeCreationRouter(db: Knex): Router {
   // Creating and editing nodes is restricted to editors.
   router.post("/", requireRole("editor"), creation.createNode);
 
+  // Which node types may be created in this place of the tree. For the list in "add node".
+  router.get("/allowed-types", requireRole("editor"), creation.findAllowedTypes);
+
+  // The empty form of the chosen node type: same shape as /:id/form.
+  router.get("/new-form", requireRole("editor"), properties.getNewForm);
+
   // F3.2: edit the attributes of an existing node (columns + property values, in one transaction)
   router.patch("/:id", requireRole("editor"), properties.editNode);
 
