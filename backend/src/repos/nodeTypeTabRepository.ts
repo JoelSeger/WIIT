@@ -28,8 +28,8 @@ export class NodeTypeTabRepository extends CrudRepository<NodeTypeTab> implement
         return tab as NodeTypeTab;
     }
 
-    async insert(owner: TabOwner, tabKey: string, sortOrder: number) {
-        if (owner.kind !== "node_type") throw new ConflictError("TabOwner needs to be of type 'node_type' in order to insert a tab into 'node_type_tabs'")
+    async insert(owner: TabOwner, tabKey: string, sortOrder: number): Promise<void> {
+        if (owner.kind !== "node_type") throw new ConflictError("TabOwner needs to be of type 'node_type' in order to insert a tab into 'node_type_tabs'");
         await this.qb()
             .insert({
                 nodeTypeId: owner.nodeTypeId,
@@ -41,13 +41,13 @@ export class NodeTypeTabRepository extends CrudRepository<NodeTypeTab> implement
     async updateSortOrder(tabKey: string, sortOrder: number): Promise<void> {
         await this.qb()
             .where({ key: tabKey })
-            .insert({ sortOrder: sortOrder });
+            .update({ sortOrder: sortOrder });
     }
 
     async deleteTab(tabKey: string): Promise<number> {
         const rows = await this.qb()
             .where({ key: tabKey })
-            .delete<number>();
+            .delete();
         return rows;
     }
 }

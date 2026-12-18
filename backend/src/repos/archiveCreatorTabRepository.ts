@@ -39,7 +39,7 @@ export class ArchiveCreatorTabRepository extends CrudRepository<ArchiveCreatorTa
     async updateSortOrder(tabKey: string, sortOrder: number): Promise<void> {
         await this.qb()
             .where({ key: tabKey })
-            .insert({ sortOrder: sortOrder });
+            .update({ sortOrder: sortOrder });
     }
 
     async deleteTab(tabKey: string): Promise<number> {

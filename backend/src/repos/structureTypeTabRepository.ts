@@ -41,7 +41,7 @@ export class StructureTypeTabRepository extends CrudRepository<StructureTypeTab>
     async updateSortOrder(tabKey: string, sortOrder: number): Promise<void> {
         await this.qb()
             .where({ key: tabKey })
-            .insert({ sortOrder: sortOrder });
+            .update({ sortOrder: sortOrder });
     }
 
     async deleteTab(tabKey: string): Promise<number> {
