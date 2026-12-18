@@ -28,23 +28,33 @@ export class NodeTypePropertiesRepository extends CrudRepository<NodeTypePropert
         return property as NodeTypeProperty;
     }
 
-    insert(owner: PropertyOwner, id: number, sortOrder: number): Promise<void> {
-        throw new Error("Method not implemented.");
+    async insert(owner: PropertyOwner, property: Omit<NodeTypeProperty, "nodeTypeId">): Promise<void> {
+        if (owner.kind !== "node_type") throw new ConflictError("PropertyOwner needs to be of type 'node_type' in order to insert a tab into 'node_type_properties'");
+        await this.qb()
+            .insert({
+                nodeTypeId: owner.nodeTypeId,
+                propertyDefinitionId: property.propertyDefinitionId,
+                tabKey: property.tabKey,
+                groupKey: property.groupKey,
+                sortOrder: property.sortOrder,
+                isRequired: property.isRequired,
+                labelOverride: property.labelOverride
+        })
     }
 
-    updateSortOrder(id: number, sortOrder: number): Promise<void> {
-        throw new Error("Method not implemented.");
+    async updateSortOrder(nodeTypeId: number, propertyDefinitionId: number, sortOrder: number): Promise<void> {
+        await this.qb()
+            .where({
+                nodeTypeId: nodeTypeId,
+                propertyDefinitionId: propertyDefinitionId
+            })
+            .insert({ sortOrder: sortOrder });
     }
 
-    async createProperty() {
-        throw new NotImplemented("NodeTypePropertiesRepository function createProperty not implemented yet!");
-    }
-
-    async deleteProperty(id: number, propertyDefinitionId: number): Promise<number> {
-        throw new NotImplemented("NodeTypePropertiesRepository function deleteProperty not implemented yet!");
-    }
-
-    async editProperty() {
-        throw new NotImplemented("NodeTypePropertiesRepository function editProperty not implemented yet!");
+    async deleteProperty(nodeTypeId: number): Promise<number> {
+        const rows = await this.qb()
+            .where({ nodeTypeId: nodeTypeId })
+            .delete();
+        return rows;
     }
 }

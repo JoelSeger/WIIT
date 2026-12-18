@@ -27,26 +27,37 @@ export class StructureTypePropertiesRepository extends CrudRepository<StructureT
 
         return property as StructureTypeProperty;
     }
-    async insert(owner: PropertyOwner, id: number, sortOrder: number): Promise<void> {
-        throw new Error("Method not implemented.");
+    async insert(owner: PropertyOwner, property: Omit<StructureTypeProperty, "structureType">): Promise<void> {
+        if (owner.kind !== "structure_type") throw new ConflictError("PropertyOwner needs to be of type 'structure_type' in order to insert a tab into 'structure_type_properties'");
+        await this.qb()
+            .insert({
+                structureType: owner.structureType,
+                propertyDefinitionId: property.propertyDefinitionId,
+                tabKey: property.tabKey,
+                groupKey: property.groupKey,
+                sortOrder: property.sortOrder,
+                isRequired: property.isRequired ?? true,
+                labelOverride: property.labelOverride
+            })
     }
-    async updateSortOrder(id: number, sortOrder: number): Promise<void> {
-        throw new Error("Method not implemented.");
+
+    async updateSortOrder(structureType: string, propertyDefinitionId: number, sortOrder: number): Promise<void> {
+        await this.qb()
+            .where({
+                structureType: structureType,
+                propertyDefinitionId: propertyDefinitionId
+            })
+            .update({ sortOrder: sortOrder });
     }
 ;
 
-
-
-    async createProperty() {
-        throw new NotImplemented("StructureTypePropertiesRepository function createProperty not implemented yet!");
+    async deleteProperty(structureType: string, propertyDefinitionId: number): Promise<number> {
+        const rows = await this.qb()
+            .where({
+                structureType: structureType,
+                propertyDefinitionId: propertyDefinitionId
+            })
+            .delete();
+        return rows;
     }
-
-    async deleteProperty(id: string): Promise<number> {
-        throw new NotImplemented("StructureTypePropertiesRepository function deleteProperty not implemented yet!");
-    }
-
-    async editProperty() {
-        throw new NotImplemented("StructureTypePropertiesRepository function editProperty not implemented yet!");
-    }
-
 }
