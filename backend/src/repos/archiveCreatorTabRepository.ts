@@ -45,7 +45,7 @@ export class ArchiveCreatorTabRepository extends CrudRepository<ArchiveCreatorTa
     async deleteTab(tabKey: string): Promise<number> {
         const rows = await this.qb()
             .where({ key: tabKey })
-            .delete<number>();
+            .delete();
         return rows;
     }
 }

@@ -47,7 +47,7 @@ export class StructureTypeTabRepository extends CrudRepository<StructureTypeTab>
     async deleteTab(tabKey: string): Promise<number> {
         const rows = await this.qb()
             .where({ key: tabKey })
-            .delete<number>();
+            .delete();
         return rows;
     }
 }
