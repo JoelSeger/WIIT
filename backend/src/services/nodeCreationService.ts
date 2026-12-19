@@ -21,8 +21,41 @@ export interface CreateNodeRequest {
   createdBy: number | null;
 }
 
+/** A node type the user can choose. code is what POST /api/nodes wants as nodeTypeCode. */
+export interface AllowedNodeType {
+  code: string;
+  name: string;
+  description: string | null;
+}
+
 export class NodeCreationService {
   constructor(private readonly uow: UnitOfWork, private readonly properties: NodeEditProperties = new NodePropertyService(uow)) {}
+
+  /**
+   * The node types that may be created in one place of a tree: under a parent, or at the top when
+   * parentId is null. The same rules as createNode checks, so what is offered is also accepted.
+   * An empty list means that nothing may lie there (e.g. under an Arkivbox).
+   */
+  async findAllowedTypes(structureId: number, parentId: number | null): Promise<AllowedNodeType[]> {
+    const repos = this.uow.repos;
+
+    const structure = await repos.structures.findById(structureId);
+    if (!structure) throw new NotFoundError(`Structure ${structureId} was not found`);
+
+    let types;
+    if (parentId === null) {
+      types = await repos.nodeTypes.findAllowedRoots(structure.structureType);
+    } else {
+      const parent = await repos.nodes.findById(parentId);
+      if (!parent) throw new NotFoundError(`Parent node ${parentId} was not found`);
+      if (parent.structureId !== structureId) {
+        throw new ValidationError("Parent node must belong to the same structure");
+      }
+      types = await repos.nodeTypes.findAllowedChildren(parent.nodeTypeId, structure.structureType);
+    }
+
+    return types.map((t) => ({ code: t.code, name: t.name, description: t.description ?? null }));
+  }
 
   async createNode(data: CreateNodeRequest): Promise<Node> {
     return this.uow.run(async (repos) => {

@@ -47,7 +47,8 @@ export interface FormTab {
 }
 
 export interface NodeForm {
-  nodeId: number;
+  /** null in the empty form of a node that does not exist yet (GET /api/nodes/new-form). */
+  nodeId: number | null;
   nodeTypeCode: string;
   node: NodeHeader;
   tabs: FormTab[];
