@@ -25,15 +25,9 @@ function validateBody(body: unknown): void {
   if (s.isListedInNavigator !== undefined) parseBoolean(s.isListedInNavigator, "structure.isListedInNavigator");
   if (s.fields !== undefined && s.fields !== null) parseStructureFields(s.fields);
 
-  if (b.archiveId !== undefined && !isPositiveInt(b.archiveId)) throw new ValidationError("archiveId must be a positive integer.");
-  if (b.archiveCreatorId !== undefined && !isPositiveInt(b.archiveCreatorId)) {
-    throw new ValidationError("archiveCreatorId must be a positive integer.");
-  }
-  if (b.newArchive && (typeof b.newArchive.name !== "string" || b.newArchive.name.trim() === "")) {
-    throw new ValidationError("newArchive.name is required.");
-  }
-  if (b.newArchiveCreator && (typeof b.newArchiveCreator.name !== "string" || b.newArchiveCreator.name.trim() === "")) {
-    throw new ValidationError("newArchiveCreator.name is required.");
+  // The arkivbildare the structure belongs to: required, and it must already exist.
+  if (!isPositiveInt(b.archiveCreatorId)) {
+    throw new ValidationError("archiveCreatorId is required and must be a positive integer.");
   }
 }
 
