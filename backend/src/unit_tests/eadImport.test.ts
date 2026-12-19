@@ -300,7 +300,7 @@ describe('eadImport', () => {
                 id: 1, code: 'min_struktur', name: 'Min struktur', structure_type: 'klassificering',
                 description: null, valid_from: null, valid_to: null, is_published: false,
                 version: '1.0', agency_name: 'Malmö universitet', language_code: 'swe',
-                external_id: 'REC-1', created_by: 7, updated_by: 7,
+                external_id: 'REC-1', created_by: 7, updated_by: 7, archive_creator_id: null,
             }]);
 
             const styra = nodeByTitle(db, 'Styra');
@@ -1235,23 +1235,24 @@ describe('eadImport', () => {
 
 
         /*
-         Verifies that an archiveId from the caller wins: the file's archive is not looked up,
-         the structure is linked to the given archive and the result has no archive.
-         An RA-EAD file without archive and archiveId is not linked at all.
+         Verifies which arkivbildare an arkivschema gets (migration 017). The one named in the
+         file wins over the one chosen by the caller, and the structure is linked to the file's
+         arkiv. An RA-EAD file without arkiv gets the chosen arkivbildare and no arkiv link.
          */
-        test('_TC374_importEad_raEadUsesGivenArchiveIdOrNone', async () => {
+        test('_TC374_importEad_raEadUsesFilesCreatorOrTheChosenOne', async () => {
             const db = makeFakeDb({ node_types: RA_TYPES });
 
-            const result = await importEad(db.knex, raInput({ archiveId: 77 }));
+            const result = await importEad(db.knex, raInput({ archiveCreatorId: 77 }));
 
-            expect(db.tables.archive_creators).toBeUndefined();
-            expect(db.tables.archives).toBeUndefined();
-            expect(db.tables.archive_structures).toEqual([{ id: 1, archive_id: 77, structure_id: 1, created_by: 7 }]);
-            expect(result).not.toHaveProperty('archive');
+            expect(db.tables.structures![0]).toMatchObject({ archive_creator_id: 1 });
+            expect(db.tables.archive_structures).toEqual([{ id: 1, archive_id: 1, structure_id: 1, created_by: 7 }]);
+            expect(result.archive).toMatchObject({ id: 1, creatorId: 1 });
 
             const withoutArchive = makeFakeDb({ node_types: RA_TYPES });
-            await importEad(withoutArchive.knex, raInput({ archive: null }));
+            const noArchive = await importEad(withoutArchive.knex, raInput({ archive: null, archiveCreatorId: 77 }));
+            expect(withoutArchive.tables.structures![0]).toMatchObject({ archive_creator_id: 77 });
             expect(withoutArchive.tables.archive_structures).toBeUndefined();
+            expect(noArchive).not.toHaveProperty('archive');
         });
 
     });
