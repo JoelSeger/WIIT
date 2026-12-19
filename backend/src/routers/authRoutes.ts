@@ -3,6 +3,7 @@ import type { Knex } from "knex";
 import { AuthController } from "../controllers/authController";
 import { AuthService } from "../services/authService";
 import { UnitOfWork } from "../config/db";
+import {ssoConfigured} from "../config/sso";
 
 /**
  * Two switches on purpose: a dev login left on in production would let anyone
@@ -25,7 +26,10 @@ export function createAuthRouter(db: Knex): Router {
   router.get("/me", controller.me);
   router.post("/logout", controller.logout);
 
-  // Later, real SSO (OIDC): GET /login and GET /callback go here and call the same AuthService.login
-
+  // Real login with an MAU account (OIDC). Only mounted when the Entra values are in .env
+  if (ssoConfigured()) {
+    router.get("/login", controller.ssoLogin);
+    router.get("/callback", controller.ssoCallback);
+  }
   return router;
 }

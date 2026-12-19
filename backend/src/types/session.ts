@@ -11,6 +11,8 @@ export type SessionUser = User & { roles: string[] };
 declare module 'express-session' {
   interface SessionData {
     user?: SessionUser;
+    // Set by ssoLogin, read once by ssoCallback
+    sso?: { state: string; verifier: string };
   }
 }
 

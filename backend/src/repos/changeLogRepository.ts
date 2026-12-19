@@ -20,7 +20,8 @@ export class ChangeLogRepository extends CrudRepository<ChangeLog> {
     async record(entry: Omit<ChangeLog, "id" | "changedAt">): Promise<void> {
         await this.qb()
             .insert({
-                ...entry
+                ...entry,
+                changedAt: new Date()
             });
     }
 

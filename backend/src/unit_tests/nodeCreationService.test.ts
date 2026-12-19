@@ -3,7 +3,8 @@
  The service gets a UnitOfWork and a NodePropertyService through the constructor, and the
  tests give it fakes for both: plain objects full of jest.fn(). The service does all its
  work inside uow.run, which normally opens a transaction. Here run just calls the work
- right away with the fake repositories (structures, nodeTypes and nodes).
+ right away with the fake repositories (structures, nodeTypes, nodes and changeLog, where
+ every new node is logged).
  Nothing here touches any db.
  Covers createNode from start to end: missing structure, unknown node type, node type of the
  wrong structure type, root rules (allowed and not allowed), parent checks (missing, other
@@ -117,7 +118,8 @@ describe('NodeCreationService', () => {
     let nodeTypes: { findByCode: jest.Mock; isAllowedChild: jest.Mock };
     let nodes: { findById: jest.Mock; existsByStructureParentAndReferenceCode: jest.Mock; createNode: jest.Mock };
     let properties: { saveValuesInTransaction: jest.Mock };
-    let repos: { structures: unknown; nodeTypes: unknown; nodes: unknown };
+    let changeLog: { record: jest.Mock };
+    let repos: { structures: unknown; nodeTypes: unknown; nodes: unknown; changeLog: unknown };
     let uow: { run: jest.Mock };
     let service: NodeCreationService;
 
@@ -126,6 +128,7 @@ describe('NodeCreationService', () => {
         nodeTypes = { findByCode: jest.fn(), isAllowedChild: jest.fn() };
         nodes = { findById: jest.fn(), existsByStructureParentAndReferenceCode: jest.fn(), createNode: jest.fn() };
         properties = { saveValuesInTransaction: jest.fn() };
+        changeLog = { record: jest.fn() };
 
         structures.findById.mockResolvedValue(makeStructure());
         nodeTypes.findByCode.mockResolvedValue(makeNodeType());
@@ -135,7 +138,7 @@ describe('NodeCreationService', () => {
         nodes.createNode.mockResolvedValue(makeNode({ id: 99 }));
         properties.saveValuesInTransaction.mockResolvedValue(undefined);
 
-        repos = { structures, nodeTypes, nodes };
+        repos = { structures, nodeTypes, nodes, changeLog };
         uow = { run: jest.fn(async (work: (r: typeof repos) => Promise<unknown>) => work(repos)) };
 
         service = new NodeCreationService(uow as unknown as UnitOfWork, properties as unknown as NodeEditProperties);

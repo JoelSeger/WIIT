@@ -43,7 +43,7 @@ const makeStructure = (overrides: Partial<StructureRow> = {}): StructureRow =>({
     id: 20,
     code: 'GV',
     name: 'Arkivförteckning GV',
-    structure_type: 'arkivforteckning',
+    structure_type: 'arkivschema',
     description: null,
 
     valid_from: null,
