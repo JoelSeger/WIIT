@@ -1,6 +1,10 @@
 import { UnitOfWork } from "../config/db";
 import { ConflictError, isForeignKeyViolation, NotFoundError, NotImplemented } from "../helper/errors";
-import { FieldDefinition, PropertyDefinition } from "../models/property/propertyDefinition";
+import { ArchiveCreatorProperty } from "../models/property/archiveCreatorProperty";
+import { NodeTypeProperty } from "../models/property/nodeTypeProperty";
+import { FieldDefinition } from "../models/property/propertyDefinition";
+import { PropertyOption } from "../models/property/propertyOption";
+import { StructureTypeProperty } from "../models/property/structureTypeProperty";
 import { Repositories } from "../repos/repositories";
 
 export type PropertyOwner =
@@ -10,10 +14,10 @@ export type PropertyOwner =
 
 export interface IPropertyRepo<T> {
     list(owner: PropertyOwner, property: Omit<T, "id">): Promise<T[]>;
-    findOneProperty(propertyId: number): Promise<T | undefined>;
+    findOneProperty(owner: PropertyOwner, propertyId: number): Promise<T | undefined>;
     insert(owner: PropertyOwner, property: T): Promise<void>;
-    updateSortOrder(indetification: number | string | null, propertyDefinitionId: number, sortOrder: number): Promise<void>;
-    deleteProperty(indetification: number | string | null, propertyDefinitionId: number): Promise<number>;
+    updateSortOrder(owner: PropertyOwner, propertyDefinitionId: number, sortOrder: number): Promise<void>;
+    deleteProperty(owner: PropertyOwner, propertyDefinitionId: number): Promise<number>;
 }
 
 // Uses FieldDefinition instead of PropertyDefinition because my colleages AI
@@ -42,7 +46,11 @@ export class PropertyService {
         }
     }
 
-    private async listByOwner(owner: PropertyOwner, trxRepos?: Repositories): Promise<FieldDefinition[]> {
+    private async listByOwner(owner: PropertyOwner, trxRepos?: Repositories): Promise<{
+        lists: {
+            fieldDefinitions: FieldDefinition[]
+            propertyTypes: NodeTypeProperty[] | ArchiveCreatorProperty[] | StructureTypeProperty[]
+    }}> {
         const propertyTypeRepo = this.getOwnerPropertyRepo(owner, trxRepos);
 
         const propertyTypes = await propertyTypeRepo.list(owner);
@@ -58,11 +66,81 @@ export class PropertyService {
 
         if (!properties) throw new NotFoundError(`No properties with owner: ${owner} found!`);
 
-        return properties as FieldDefinition[];
+        return {
+            lists: {
+                fieldDefinitions: properties,
+                propertyTypes: propertyTypes
+        }}
+    }
+
+    private async getOwnerSortOrder(owner: PropertyOwner, trxRepos?: Repositories): Promise<number> {
+        const repo = this.getOwnerPropertyRepo(owner, trxRepos);
+        const existing = await repo.list(owner);
+
+        var sortOrder = 0;
+
+        for (let property of existing) {
+            if (property.sortOrder > sortOrder) sortOrder = property.sortOrder;
+        }
+
+        return sortOrder + 10;
+    }
+
+    private async getOptionsSortOrder(propertyDefinitionId: number, trxRepos?: Repositories): Promise<number> {
+        var propertyOptions: PropertyOption[] = [];
+
+        if (trxRepos) {
+             propertyOptions = await trxRepos.propertyOptions.list(propertyDefinitionId);
+        } else {
+            propertyOptions = await this.uow.repos.propertyOptions.list(propertyDefinitionId);
+        }
+
+        var sortOrder = 0;
+
+        for (let option of propertyOptions) {
+            if (option.sortOrder > sortOrder) sortOrder = option.sortOrder;
+        }
+
+        return sortOrder;
     }
 
     // if data_type === 'enum' insert a propertyOption to descirbe it!
-    async createProperty(property: Omit<FieldDefinition, "id">): Promise<FieldDefinition> { }
+    async createProperty(property: Omit<FieldDefinition, "id">, owner?: PropertyOwner, tabKey?: string, propertyOption?: Omit<PropertyOption, "id" | "propertyDefinitionId" | "isActive" | "sortOrder">): Promise<FieldDefinition> {
+        if (property.dataType === "enum" && !propertyOption) throw new ConflictError(`To create a property with an enum type you need to provide the porpertyOption object!`);
+
+        return this.uow.run(async (repos) => {
+
+            const created = await repos.propertyDefinitions.createProperty({
+                key: property.key,
+                label: property.label,
+                dataType: property.dataType,
+                isPublic: false,
+                eadElement: property.eadElement,
+                helpText: property.helpText,
+                isActive: true,
+                isRepeatable: property.isRepeatable
+            })
+
+            if (property.dataType === "enum" && propertyOption) {
+                const sortOrder = await this.getOptionsSortOrder(created.id);
+
+                await repos.propertyOptions.createOption({
+                    propertyDefinitionId: created.id,
+                    value: propertyOption.value,
+                    sortOrder: sortOrder,
+                    isActive: true,
+                })
+            }
+
+            if (owner) {
+                await this.attachPropertyToOwner(repos, owner, created.id, tabKey);
+            }
+
+            return created as FieldDefinition;
+        })
+
+
+    }
 
     async deleteProperty(propertyId: number): Promise<FieldDefinition> {
         try {
@@ -75,38 +153,34 @@ export class PropertyService {
         }
     }
 
-    async editProperty(property: Partial<Omit<FieldDefinition, "id">>): Promise<FieldDefinition> {
-        const edited = await this.uow.repos.propertyDefinitions.editProperty(property);
+    async editProperty(id: number, property: Partial<Omit<FieldDefinition, "id">>): Promise<FieldDefinition> {
+        const edited = await this.uow.repos.propertyDefinitions.editProperty(id, property);
         return edited;
     }
 
-    async setPropertyActive(isActive: boolean): Promise<FieldDefinition> {
-        const updatedTab = await this.uow.repos.propertyDefinitions.editProperty({ isActive: isActive });
+    async setPropertyActive(id: number, isActive: boolean): Promise<FieldDefinition> {
+        const updatedTab = await this.uow.repos.propertyDefinitions.editProperty(id, { isActive: isActive });
         return updatedTab;
     }
 
-    async attachPropertyToOwner(trxRepos: Repositories, owner: PropertyOwner, propertyId: number, sortOrder?: number): Promise<void> {
-        const property = trxRepos.propertyDefinitions.findOne(propertyId);
-        const propertyTypeRepo = this.getOwnerPropertyRepo(owner);
+    private async attachPropertyToOwner(trxRepos: Repositories, owner: PropertyOwner, propertyDefinitionId: number, tabKey?: string): Promise<void> {
+        const sortOrder = await this.getOwnerSortOrder(owner);
+        const propertyTypeRepo = this.getOwnerPropertyRepo(owner, trxRepos);
 
-        if (!property) throw new NotFoundError(`Property ${propertyId} does not exist!`);
+        const existing = (await this.listByOwner(owner)).lists.fieldDefinitions;
+        const alreadyExist = existing.some((row) => row.id === propertyDefinitionId);
 
-        const existing = await this.listByOwner(owner);
-        const alreadyAttached = existing.some((row) => row.id === propertyId);
-        if (alreadyAttached) throw new ConflictError(`Property ${propertyId} is already attached to this owner!`);
+        if (alreadyExist) throw new ConflictError(`Property with id: ${propertyDefinitionId} is already attached to this PropertyOwner: ${owner}!`);
 
-        var localSort = 0;
+        const propertyTypes = (await this.listByOwner(owner)).lists.propertyTypes;
+        const property = propertyTypes.find((row) => row.propertyDefinitionId === propertyDefinitionId);
 
-        for (let property in existing) {
-            if(property.sort)
+        if (!property) throw new NotFoundError(`Property with id: ${propertyDefinitionId} could not be found!`);
+
+        if (property.sortOrder === undefined) property.sortOrder = sortOrder;
+
+        if (property) {
+            await propertyTypeRepo.insert(owner, property, tabKey)
         }
-
-        await this.attachPropertyToTab(owner, property, tabKey);
     }
-
-    async attachPropertyToTab(owner: PropertyOwner, property: FieldDefinition, tabKey: string): Promise<void> {
-        throw new NotImplemented("PropertyService function attachPropertyToTab is not yet implemented!");
-    }
-
-
 }

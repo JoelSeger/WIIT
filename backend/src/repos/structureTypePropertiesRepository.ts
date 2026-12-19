@@ -18,22 +18,26 @@ export class StructureTypePropertiesRepository extends CrudRepository<StructureT
         return properties as StructureTypeProperty[];
     }
 
-    async findOneProperty(propertyId: number): Promise<StructureTypeProperty | undefined> {
+    async findOneProperty(owner: PropertyOwner, propertyDefinitionId: number): Promise<StructureTypeProperty | undefined> {
+        if (owner.kind !== "structure_type") throw new ConflictError(`PropertyOwner needs to be of type 'structure_type' to find one 'structure_type_properties'!`);
         const property = await this.qb()
-            .where({ propertyDefinitionId: propertyId })
+            .where({
+                structureType: owner.structureType,
+                propertyDefinitionId: propertyDefinitionId
+            })
             .first();
 
-        if (!property) throw new NotFoundError(`Property with id: ${propertyId} could not be found!`);
+        if (!property) throw new NotFoundError(`Property with id: ${propertyDefinitionId} could not be found!`);
 
         return property as StructureTypeProperty;
     }
-    async insert(owner: PropertyOwner, property: Omit<StructureTypeProperty, "structureType">): Promise<void> {
+    async insert(owner: PropertyOwner, property: Omit<StructureTypeProperty, "structureType">, tabKey?: string): Promise<void> {
         if (owner.kind !== "structure_type") throw new ConflictError("PropertyOwner needs to be of type 'structure_type' in order to insert a tab into 'structure_type_properties'");
         await this.qb()
             .insert({
                 structureType: owner.structureType,
                 propertyDefinitionId: property.propertyDefinitionId,
-                tabKey: property.tabKey,
+                tabKey: tabKey ?? property.tabKey,
                 groupKey: property.groupKey,
                 sortOrder: property.sortOrder,
                 isRequired: property.isRequired ?? true,
@@ -41,20 +45,22 @@ export class StructureTypePropertiesRepository extends CrudRepository<StructureT
             })
     }
 
-    async updateSortOrder(structureType: string, propertyDefinitionId: number, sortOrder: number): Promise<void> {
+    async updateSortOrder(owner: PropertyOwner, propertyDefinitionId: number, sortOrder: number): Promise<void> {
+        if (owner.kind !== "structure_type") throw new ConflictError(`PropertyOwner needs to be of type 'structure_type' to update 'structure_type_properties'!`);
         await this.qb()
             .where({
-                structureType: structureType,
+                structureType: owner.structureType,
                 propertyDefinitionId: propertyDefinitionId
             })
             .update({ sortOrder: sortOrder });
     }
 ;
 
-    async deleteProperty(structureType: string, propertyDefinitionId: number): Promise<number> {
+    async deleteProperty(owner: PropertyOwner, propertyDefinitionId: number): Promise<number> {
+        if (owner.kind !== "structure_type") throw new ConflictError(`PropertyOwner needs to be of type 'structure_type' to delete 'structure_type_properties'!`);
         const rows = await this.qb()
             .where({
-                structureType: structureType,
+                structureType: owner.structureType,
                 propertyDefinitionId: propertyDefinitionId
             })
             .delete();

@@ -100,15 +100,9 @@ export class PropertyDefinitionRepository extends CrudRepository<FieldDefinition
     return deleted as FieldDefinition;
   }
 
-    async editProperty(edit: Partial<FieldDefinition>): Promise<FieldDefinition> {
-        const [edited] = await this.qb()
-            .update({
-                ...edit
-            })
-            .returning('*');
-
-        if (!edited) throw new ConflictError(`Could not edit propertyDefinition.`)
-
-        return edited as FieldDefinition;
-    }
+  async editProperty(id: number, edit: Partial<Omit<FieldDefinition, "id">>) {
+    const [edited] = await this.qb().where({ id }).update(edit).returning("*");
+    if (!edited) throw new NotFoundError(`PropertyDefinition ${id} was not found`);
+    return edited as FieldDefinition;
+  }
 }

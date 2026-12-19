@@ -1,8 +1,8 @@
 import { Knex } from "knex";
-import { StructureTypeTab } from "../models/tabTypes";
 import { CrudRepository } from "./crudRepository";
 import { ConflictError, NotFoundError, NotImplemented } from "../helper/errors";
 import { ITabRepo, TabOwner } from "../services/tabService";
+import { StructureTypeTab } from "../models/structure/structureTypeTab";
 
 export class StructureTypeTabRepository extends CrudRepository<StructureTypeTab> implements ITabRepo<StructureTypeTab> {
     constructor(knex: Knex) { super(knex, "structure_type_tabs") };
@@ -18,9 +18,13 @@ export class StructureTypeTabRepository extends CrudRepository<StructureTypeTab>
         return tabs as StructureTypeTab[];
     }
 
-    async findOneTab(tabKey: string): Promise<StructureTypeTab | undefined> {
+    async findOneTab(owner: TabOwner, tabKey: string): Promise<StructureTypeTab | undefined> {
+        if (owner.kind !== "structure_type") throw new ConflictError("TabOwner needs to be of type 'structure_type' to find one 'structure_type_tabs'")
         const tab = await this.qb()
-            .where({ key: tabKey })
+            .where({
+                structureType: owner.structureType,
+                tabKey: tabKey
+            })
             .first();
 
         if (!tab) throw new NotFoundError(`Tab with key: ${tabKey} could not be found!`);
@@ -28,25 +32,38 @@ export class StructureTypeTabRepository extends CrudRepository<StructureTypeTab>
         return tab as StructureTypeTab;
     }
 
-    async insert(owner: TabOwner, tabKey: string, sortOrder: number) {
+    async insert(owner: TabOwner, tabKey: string, sortOrder: number): Promise<StructureTypeTab> {
         if (owner.kind !== "structure_type") throw new ConflictError("TabOwner needs to be of type 'structure_type' in order to insert a tab into 'structure_type_tabs'")
-        await this.qb()
+        const [tab] = await this.qb()
             .insert({
                 structureType: owner.structureType,
                 tabKey: tabKey,
                 sortOrder: sortOrder
-            });
+            })
+            .returning('*');
+
+        if (!tab) throw new ConflictError(`Could not create tab: ${tabKey}`);
+
+        return tab as StructureTypeTab;
     }
 
-    async updateSortOrder(tabKey: string, sortOrder: number): Promise<void> {
+    async updateSortOrder(owner: TabOwner, tabKey: string, sortOrder: number): Promise<void> {
+        if (owner.kind !== "structure_type") throw new ConflictError("TabOwner needs to be of type 'structure_type' to update 'structure_type_tabs'")
         await this.qb()
-            .where({ key: tabKey })
+            .where({
+                structureType: owner.structureType,
+                tabKey: tabKey
+            })
             .update({ sortOrder: sortOrder });
     }
 
-    async deleteTab(tabKey: string): Promise<number> {
+    async deleteTab(owner: TabOwner, tabKey: string): Promise<number> {
+        if (owner.kind !== "structure_type") throw new ConflictError("TabOwner needs to be of type 'structure_type' to delete 'structure_type_tabs'")
         const rows = await this.qb()
-            .where({ key: tabKey })
+            .where({
+                structureType: owner.structureType,
+                tabKey: tabKey
+            })
             .delete();
         return rows;
     }

@@ -58,7 +58,8 @@ export class PropertyTabRepository extends CrudRepository<PropertyTab> {
   }
 
     // Must only be able to edit tabs with kind = "fields"
-    async editTab(originalTabKey: string, editedTab: Partial<Omit<PropertyTab, "key" | "fields">>): Promise<PropertyTab> {
+    async editTab(originalTabKey: string, editedTab: Partial<Omit<PropertyTab, "key">>): Promise<PropertyTab> {
+        if (editedTab.kind != "fields") throw new ConflictError(`Only the fields tab kind is allowed to be edited!`);
         const affectedRows = await this.qb()
             .where({ key: originalTabKey })
             .update({ ...editedTab });
@@ -77,7 +78,7 @@ export class PropertyTabRepository extends CrudRepository<PropertyTab> {
 
     async getGlobalSortOrder(): Promise<number> {
         const rows = await this.qb()
-            .count("id as CNT")
+            .count("key as CNT")
             .first();
 
         if (rows === undefined) throw new ConflictError('Could not retrive global sort order.')
