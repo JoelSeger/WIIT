@@ -46,51 +46,11 @@ export class PropertyService {
         }
     }
 
-    private async listByOwner(owner: PropertyOwner, trxRepos?: Repositories): Promise<{
-        lists: {
-            fieldDefinitions: FieldDefinition[]
-            propertyTypes: NodeTypeProperty[] | ArchiveCreatorProperty[] | StructureTypeProperty[]
-    }}> {
-        const propertyTypeRepo = this.getOwnerPropertyRepo(owner, trxRepos);
-
-        const propertyTypes = await propertyTypeRepo.list(owner);
-        const ids = [...new Set(propertyTypes.map((property) => property.propertyDefinitionId))];
-
-        var properties: FieldDefinition[];
-
-        if (trxRepos) {
-            properties = await trxRepos.propertyDefinitions.findByIds(ids);
-        } else {
-            properties = await this.uow.repos.propertyDefinitions.findByIds(ids);
-        }
-
-        if (!properties) throw new NotFoundError(`No properties with owner: ${owner} found!`);
-
-        return {
-            lists: {
-                fieldDefinitions: properties,
-                propertyTypes: propertyTypes
-        }}
-    }
-
-    private async getOwnerSortOrder(owner: PropertyOwner, trxRepos?: Repositories): Promise<number> {
-        const repo = this.getOwnerPropertyRepo(owner, trxRepos);
-        const existing = await repo.list(owner);
-
-        var sortOrder = 0;
-
-        for (let property of existing) {
-            if (property.sortOrder > sortOrder) sortOrder = property.sortOrder;
-        }
-
-        return sortOrder + 10;
-    }
-
     private async getOptionsSortOrder(propertyDefinitionId: number, trxRepos?: Repositories): Promise<number> {
         var propertyOptions: PropertyOption[] = [];
 
         if (trxRepos) {
-             propertyOptions = await trxRepos.propertyOptions.list(propertyDefinitionId);
+            propertyOptions = await trxRepos.propertyOptions.list(propertyDefinitionId);
         } else {
             propertyOptions = await this.uow.repos.propertyOptions.list(propertyDefinitionId);
         }
@@ -102,6 +62,38 @@ export class PropertyService {
         }
 
         return sortOrder;
+    }
+
+    async listForOwner(owner: PropertyOwner): Promise<{
+        property: {
+            propertyDefinition: FieldDefinition,
+            propertyOption?: PropertyOption
+        }
+    }[]> {
+        const repo = this.getOwnerPropertyRepo(owner);
+        const ownerProperties = await repo.list(owner);
+        const ids = ownerProperties.map((p) => p.propertyDefinitionId);
+        const properties = await this.uow.repos.propertyDefinitions.findByIds(ids);
+        const options = await this.uow.repos.propertyOptions.findByDefinitionIds(ids);
+
+        const returnValues: {
+            property: {
+                propertyDefinition: FieldDefinition,
+                propertyOption?: PropertyOption
+            }
+        }[] = [];
+
+        for (const p of properties) {
+            const option = options.find((o) => o.propertyDefinitionId === p.id);
+            returnValues.push({
+                property: {
+                    propertyDefinition: p,
+                    propertyOption: option
+                }
+            });
+        }
+
+        return returnValues;
     }
 
     // if data_type === 'enum' insert a propertyOption to descirbe it!
@@ -138,13 +130,18 @@ export class PropertyService {
 
             return created as FieldDefinition;
         })
-
-
     }
 
     async deleteProperty(propertyId: number): Promise<FieldDefinition> {
         try {
-            return await this.uow.repos.propertyDefinitions.deleteProperty(propertyId);
+            return await this.uow.run(async (repos) => {
+                const property = await repos.propertyDefinitions.findOne(propertyId);
+                if (!property) throw new NotFoundError(`Property with id: ${propertyId} could not be found!`);
+                if (property.dataType === "enum") {
+                    repos.propertyOptions.deleteOption((await repos.propertyOptions.findByDefinitionId(propertyId)).id);
+                }
+                return repos.propertyDefinitions.deleteProperty(property.id);
+            })
         } catch (err) {
             if (isForeignKeyViolation(err)) {
                 throw new ConflictError(`Property ${propertyId} is in use and cannot be deleted; disable it instead!`);
@@ -163,24 +160,21 @@ export class PropertyService {
         return updatedTab;
     }
 
-    private async attachPropertyToOwner(trxRepos: Repositories, owner: PropertyOwner, propertyDefinitionId: number, tabKey?: string): Promise<void> {
-        const sortOrder = await this.getOwnerSortOrder(owner);
-        const propertyTypeRepo = this.getOwnerPropertyRepo(owner, trxRepos);
+    async attachPropertyToOwner(repos: Repositories, owner: PropertyOwner, defId: number, tabKey = "allmant") {
+        const repo = this.getOwnerPropertyRepo(owner, repos);
 
-        const existing = (await this.listByOwner(owner)).lists.fieldDefinitions;
-        const alreadyExist = existing.some((row) => row.id === propertyDefinitionId);
+        const existing = await repo.list(owner);
+        if (existing.some(p => p.propertyDefinitionId === defId)) throw new ConflictError("Already attached");
 
-        if (alreadyExist) throw new ConflictError(`Property with id: ${propertyDefinitionId} is already attached to this PropertyOwner: ${owner}!`);
+        await repos.tabs.findTabByKey(tabKey); // must exist (and be a 'fields' tab)
 
-        const propertyTypes = (await this.listByOwner(owner)).lists.propertyTypes;
-        const property = propertyTypes.find((row) => row.propertyDefinitionId === propertyDefinitionId);
+        const sortOrder = Math.max(0, ...existing.map(p => p.sortOrder)) + 10;
 
-        if (!property) throw new NotFoundError(`Property with id: ${propertyDefinitionId} could not be found!`);
+        await repo.insert(owner, { propertyDefinitionId: defId, tabKey, groupKey: null, sortOrder, isRequired: false, labelOverride: null });
+    }
 
-        if (property.sortOrder === undefined) property.sortOrder = sortOrder;
-
-        if (property) {
-            await propertyTypeRepo.insert(owner, property, tabKey)
-        }
+    async detachProperty(owner: PropertyOwner, propertyDefinitionId: number) {
+        const repo = this.getOwnerPropertyRepo(owner);
+        repo.deleteProperty(owner, propertyDefinitionId);
     }
 }

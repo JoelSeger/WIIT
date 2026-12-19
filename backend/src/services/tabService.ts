@@ -66,8 +66,9 @@ export class TabService {
     }
 
     private async getGlobalSortOrder(repos: Repositories): Promise<number> {
-        const sortOrder = await repos.tabs.getGlobalSortOrder();
-        return (sortOrder ?? 0) + 10;
+        const tabs = await repos.tabs.list();
+        const sortOrder = Math.max(0, ...tabs.map(p => p.sortOrder)) + 10;
+        return sortOrder;
     }
 
     private async listByOwner(owner: TabOwner, trxRepos?: Repositories): Promise<PropertyTab[]> {
@@ -87,6 +88,17 @@ export class TabService {
         if (!tabs) throw new NotFoundError(`No tabs with owner: ${owner} found!`);
 
         return tabs as PropertyTab[];
+    }
+
+    async listAll(): Promise<PropertyTab[]> {
+        return await this.uow.repos.tabs.list();
+    }
+
+    async listForOwner(owner: TabOwner): Promise<PropertyTab[]> {
+        const repo = this.getOwnerTabRepo(owner);
+        const ownerTabs = await repo.list(owner);
+        const keys = ownerTabs.map((tab) => tab.tabKey);
+        return await this.uow.repos.tabs.findTabsByKeys(keys);
     }
 
     async createTab(input: { label: string, isActive?: boolean, owner?: TabOwner }): Promise<PropertyTab> {
@@ -114,15 +126,8 @@ export class TabService {
         })
     }
 
-    async deleteTab(key: string): Promise<PropertyTab> {
-        try {
-            return await this.uow.repos.tabs.deleteTab(key);
-        } catch (err) {
-            if (isForeignKeyViolation(err)) {
-                throw new ConflictError(`Tab '${key}' is in use and cannot be deleted; disable it instead`);
-            }
-            throw err;
-        }
+    async retireTab(key: string): Promise<PropertyTab> {
+        return await this.uow.repos.tabs.retireTab(key);
     }
 
     async renameTab(key: string, label: string): Promise<PropertyTab> {
@@ -130,12 +135,25 @@ export class TabService {
         if (!trimmed) {
             throw new ValidationError("Tab label is required!")
         }
-        return this.uow.repos.tabs.editTab(key, { label: label })
+        return this.uow.repos.tabs.editTab(key, { label: trimmed })
     }
 
     async setTabActive(tabKey: string, isActive: boolean): Promise<PropertyTab> {
         const updatedTab = await this.uow.repos.tabs.editTab(tabKey, { isActive: isActive });
         return updatedTab;
+    }
+
+    async attachTab(owner: TabOwner, key: string): Promise<void> {
+        return await this.uow.run(async (repos) => {
+            this.attachTabToOwner(repos, owner, key);
+        })
+    }
+
+    async detachTab(owner: TabOwner, key: string): Promise<void> {
+        return await this.uow.run(async (repos) => {
+            const repo = this.getOwnerTabRepo(owner, repos);
+            repo.deleteTab(owner, key);
+        })
     }
 
     private async attachTabToOwner(trxRepos: Repositories, owner: TabOwner, tabKey: string, sortOrder?: number): Promise<void> {

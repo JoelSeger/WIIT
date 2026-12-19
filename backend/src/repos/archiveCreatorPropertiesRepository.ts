@@ -34,7 +34,7 @@ export class ArchiveCreatorPropertiesRepository extends CrudRepository<ArchiveCr
         if (owner.kind !== "archive_creator") throw new ConflictError("PropertyOwner needs to be of type 'archive_creator' in order to insert a tab into 'archive_creator_properties'!");
         await this.qb()
             .insert({
-                PropertyDefinitionId: property.propertyDefinitionId,
+                propertyDefinitionId: property.propertyDefinitionId,
                 tabKey: tabKey ?? property.tabKey,
                 groupKey: property.groupKey,
                 sortOrder: property.sortOrder,

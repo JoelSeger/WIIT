@@ -8,6 +8,15 @@ export class PropertyTabRepository extends CrudRepository<PropertyTab> {
     super(knex, "property_tabs");
   }
 
+  async list(): Promise<PropertyTab[]> {
+      const tabs = await this.qb()
+          .select('*');
+
+      if (!tabs) throw new NotFoundError(`No tabs found!`);
+
+      return tabs as PropertyTab[];
+  }
+
   async findTabByKey(key: string): Promise<PropertyTab> {
       const tab = await this.findOne({ key: key });
       if (!tab || tab === undefined) throw new NotFoundError(`Tab with key: ${key} could not be found.`)
@@ -30,7 +39,7 @@ export class PropertyTabRepository extends CrudRepository<PropertyTab> {
           .where({ key: key })
           .first();
 
-      return exists;
+      return exists ? true : false;
   }
 
   async createTab(tab: Omit<PropertyTab, "kind">): Promise<PropertyTab> {
@@ -44,9 +53,10 @@ export class PropertyTabRepository extends CrudRepository<PropertyTab> {
     return await this.create(newTab);
   }
 
-  async deleteTab(key: string): Promise<PropertyTab> {
+  async retireTab(key: string): Promise<PropertyTab> {
       const tab = await this.findOne({ key: key });
       if (!tab) throw new NotFoundError(`Tab with key: ${key} does not exist`);
+      if (tab.kind !== "fields") throw new ConflictError(`Can only retire tabs where tab.kind === 'fields'!`);
 
       await this.qb()
           .where({ key })
@@ -58,31 +68,10 @@ export class PropertyTabRepository extends CrudRepository<PropertyTab> {
   }
 
     // Must only be able to edit tabs with kind = "fields"
-    async editTab(originalTabKey: string, editedTab: Partial<Omit<PropertyTab, "key">>): Promise<PropertyTab> {
-        if (editedTab.kind != "fields") throw new ConflictError(`Only the fields tab kind is allowed to be edited!`);
-        const affectedRows = await this.qb()
-            .where({ key: originalTabKey })
-            .update({ ...editedTab });
-
-        if (affectedRows === 0) {
-            throw new NotFoundError(`Tab with key: ${originalTabKey} was not found!`);
-        }
-
-        const updatedTab = await this.findOne({ key: originalTabKey });
-        if (!updatedTab) {
-            throw new NotFoundError(`Tab with key: ${originalTabKey} was not found!`);
-        }
-
-        return updatedTab;
-    }
-
-    async getGlobalSortOrder(): Promise<number> {
-        const rows = await this.qb()
-            .count("key as CNT")
-            .first();
-
-        if (rows === undefined) throw new ConflictError('Could not retrive global sort order.')
-
-        return Number(rows.CNT);
+    async editTab(key: string, edit: Partial<Pick<PropertyTab, "label" | "isActive" | "sortOrder">>) {
+      const tab = await this.findTabByKey(key);
+      if (tab.kind !== "fields") throw new ConflictError("Only tabs of kind 'fields' can be edited");
+      await this.qb().where({ key }).update(edit);
+      return this.findTabByKey(key);
     }
 }

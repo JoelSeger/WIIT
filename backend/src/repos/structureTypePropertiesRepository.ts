@@ -40,7 +40,7 @@ export class StructureTypePropertiesRepository extends CrudRepository<StructureT
                 tabKey: tabKey ?? property.tabKey,
                 groupKey: property.groupKey,
                 sortOrder: property.sortOrder,
-                isRequired: property.isRequired ?? true,
+                isRequired: property.isRequired,
                 labelOverride: property.labelOverride
             })
     }
