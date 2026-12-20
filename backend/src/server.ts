@@ -46,6 +46,7 @@ app.use('/api', createEadExportRouter({ knex: dbRaw, requireRole }));
 app.use('/api', createEadImportRouter({ knex: dbRaw, requireRole }));
 app.use('/api/structures', createStructureRouter(db));
 app.use('/api/archive-creators', createArchiveCreatorRoutes(db));
+app.use('/api/changelog', createChangeLogRoutes(db));
 app.use('/api/nodes', createNodeCreationRouter(db));         // POST create
 // Routes call next(err) (multer, import errors), so something has to answer
 app.use((err: Error & { status?: number }, req: Request, res: Response, _next: NextFunction) => {
