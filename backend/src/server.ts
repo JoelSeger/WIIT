@@ -12,6 +12,7 @@ import { createTreeRouter } from './routers/treeRoutes';
 import { createSearchRouter } from './routers/searchRoutes';
 import { createAuthRouter, devLoginAllowed } from './routers/authRoutes';
 import { createArchiveCreatorRoutes } from './routers/archiveCreatorRoutes';
+import { createChangeLogRoutes } from './routers/changeLogRoutes';
 import { createStructureRouter } from './routers/structureRoutes';
 import logger from './config/logger';
 
