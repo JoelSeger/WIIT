@@ -1,6 +1,9 @@
-import { Component, inject, input, signal, computed, output, effect, OnDestroy } from '@angular/core';
+import { Component, inject, input, signal, computed, output, effect, OnDestroy, DestroyRef } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
+import { LoadingSpinner } from '../../components/loading-spinner/loading-spinner';
 
 // Same shape as the backend TreeNode (backend/src/models/node/treeNode.ts)
 export interface NodeValue {
@@ -31,13 +34,15 @@ export interface FlatTreeNode extends TreeNode {
 
 /** F4.3 Tree-view, F4.3.1 Expand/Collapse */
 @Component({
-  imports: [],
+  imports: [LoadingSpinner],
   selector: 'app-tree-view',
   styleUrl: './tree-view.scss',
   templateUrl: './tree-view.html',
 })
 export class TreeView implements OnDestroy {
   private http = inject(HttpClient);
+  private route = inject(ActivatedRoute);
+  private destroyRef = inject(DestroyRef);
   private request?: Subscription;
 
   structureId = input.required<number>();
@@ -57,6 +62,13 @@ export class TreeView implements OnDestroy {
       const id = this.structureId();
       if (id) this.fetchTree(id);
     });
+
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => {
+        const id = Number(params.get('nodeId'));
+        this.selectedId.set(Number.isInteger(id) && id > 0 ? id : null);
+      });
   }
 
   ngOnDestroy() {
