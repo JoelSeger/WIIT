@@ -1,20 +1,26 @@
-import type { ArchiveCreator } from "../models/archive/archiveCreator";
-import type { Archive } from "../models/archive/archive";
 import type { Structure } from "../models/structure/structure";
-import type { CreateStructureRequest } from "../types/structureCreation.types";
+
+import type {
+  CreateStructureRequest,
+} from "../types/structureCreation.types";
 import type { StructureTabData, StructureTabDataPatch } from "../models/structure/structureTabData";
 import { ConflictError, NotFoundError, ValidationError } from "./errorService";
 import { assertValidPreviousVersion, validateFieldInputs } from "./structureTabDataRules";
 import { UnitOfWork } from "../config/db";
 
 export interface CreateStructureResult {
-  archiveCreator?: ArchiveCreator;
-  archive: Archive;
   structure: Structure;
   /** Under arbete, Listas i navigatorn and Beskrivningsfält of the new structure. */
   tabData: StructureTabData;
 }
 
+/**
+ * Creates a klassificeringsstruktur under an EXISTING arkivbildare (migration 017: the structure
+ * points at its arkivbildare directly, with no arkiv in between).
+ *
+ * Making an arkivbildare is not done here: that is ArchiveCreatorService (POST
+ * /api/archive-creators/create). This service only checks that the arkivbildare it is given exists.
+ */
 export class StructureCreationService {
   constructor(private readonly uow: UnitOfWork) {}
 
@@ -25,6 +31,9 @@ export class StructureCreationService {
     const name = request.structure.name?.trim();
     if (!code) throw new ValidationError("Structure code is required.");
     if (!name) throw new ValidationError("Structure name is required.");
+    if (request.archiveCreatorId === undefined || request.archiveCreatorId === null) {
+      throw new ValidationError("archiveCreatorId is required.");
+    }
 
     if (await this.uow.repos.structures.findByCode(code)) {
       throw new ConflictError(`A structure with code '${code}' already exists.`);
@@ -32,117 +41,13 @@ export class StructureCreationService {
 
     return this.uow.run(async (repos) => {
 
-      let createdCreator: ArchiveCreator | undefined;
-      let archive: Archive;
+      // 1. The arkivbildare the structure belongs to must exist
+      const creator = await repos.archiveCreators.findById(request.archiveCreatorId);
+      if (!creator) {
+        throw new NotFoundError("Archive creator not found.");
+      } 
 
-      // 1. Determin wether it is an existing archive or a new one
-      if (request.archiveId !== undefined) {
-        if (request.newArchive) {
-          throw new ValidationError("Provide either archiveId or newArchive, not both.");
-        }
-
-        const existingArchive =
-            await repos.archives.findById(request.archiveId);
-
-        if (!existingArchive) {
-          throw new NotFoundError("Archive not found.");
-        }
-
-        archive = existingArchive;
-      } else {
-        if (!request.newArchive) {
-          throw new ValidationError("Provide archiveId or newArchive.");
-        }
-
-        // 2. Choosing an archive_craetor when creating an archive
-        let creatorId: number;
-
-        if (request.archiveCreatorId !== undefined) {
-          if (request.newArchiveCreator) {
-            throw new ValidationError("Provide either archiveCreatorId or newArchiveCreator, not both.");
-          }
-
-          const existingCreator =
-              await repos.archiveCreators.findById(
-                  request.archiveCreatorId,
-              );
-
-          if (!existingCreator) {
-            throw new NotFoundError("Archive creator not found.");
-          }
-
-          creatorId = existingCreator.id;
-        } else {
-          if (!request.newArchiveCreator) {
-            throw new ValidationError("A new archive requires an existing or a new archive creator.");
-          }
-
-          const now = new Date();
-
-          createdCreator = await repos.archiveCreators.create({
-            parentId: null,
-            creatorType: "corporate",
-            name: request.newArchiveCreator.name,
-            startYear:
-                request.newArchiveCreator.startYear ?? null,
-            endYear:
-                request.newArchiveCreator.endYear ?? null,
-            description:
-                request.newArchiveCreator.description ?? null,
-            externalId: null,
-            isPublished: false,
-            createdAt: now,
-            createdBy: request.createdBy,
-            updatedAt: now,
-            updatedBy: request.createdBy,
-          });
-
-            creatorId = createdCreator.id;
-
-            await repos.changeLog.record({
-                entityType: "archive_creator",
-                entityId: creatorId,
-                structureId: null,
-                action: "create",
-                oldValue: null,
-                newValue: JSON.stringify(createdCreator),
-                comment: null,
-                changedBy: request.createdBy
-            })
-        }
-
-        // Create archive
-        const now = new Date();
-
-        archive = await repos.archives.create({
-          archiveCreatorId: creatorId,
-          referenceCode:
-              request.newArchive.referenceCode ?? null,
-          name: request.newArchive.name,
-          startYear: null,
-          endYear: null,
-          description: null,
-          externalId: null,
-          isPublished: false,
-          createdAt: now,
-          createdBy: request.createdBy,
-          updatedAt: now,
-          updatedBy: request.createdBy,
-        });
-
-        await repos.changeLog.record({
-          entityType: "archive",
-          entityId: archive.id,
-          structureId: null,
-          action: "create",
-          oldValue: null,
-          newValue: JSON.stringify(archive),
-          comment: null,
-          changedBy: request.createdBy
-        })
-      }
-
-      // The Allmänt / Beskrivning tabs: checked before anything about the structure is written.
+      // 2. The Allmänt / Beskrivning tabs: checked before anything about the structure is written.
       const previousStructureId = request.structure.previousStructureId ?? null;
       if (previousStructureId !== null) {
         await assertValidPreviousVersion(repos.structures, null, "klassificering", previousStructureId);
@@ -151,7 +56,7 @@ export class StructureCreationService {
           ? validateFieldInputs(await repos.dbStructureTabData.findDefinitions("klassificering"), request.structure.fields)
           : [];
 
-      // Create structure
+      // 3. Create the structure, directly under its arkivbildare
       const now = new Date();
 
       const structure = await repos.structures.create({
@@ -168,6 +73,7 @@ export class StructureCreationService {
         license: request.structure.license ?? null,
         version: request.structure.version ?? null,
         previousStructureId,
+        archiveCreatorId: creator.id,
         externalId: request.structure.externalId ?? null,
         createdAt: now,
         createdBy: request.createdBy,
@@ -175,38 +81,7 @@ export class StructureCreationService {
         updatedBy: request.createdBy,
       });
 
-      await repos.changeLog.record({
-        entityType: "structure",
-        entityId: structure.id,
-        structureId: structure.id,
-        action: "create",
-        oldValue: null,
-        newValue: JSON.stringify(structure),
-        comment: null,
-        changedBy: request.createdBy
-      });
-
-      // 5. Link an archive to a structure
-      const link = await repos.archiveStructures.create({
-        archiveId: archive.id,
-        structureId: structure.id,
-        validFrom: null,
-        validTo: null,
-        createdBy: request.createdBy,
-      });
-
-        await repos.changeLog.record({
-            entityType: "archive_structure",
-            entityId: link.id,
-            structureId: link.structureId,
-            action: "create",
-            oldValue: null,
-            newValue: JSON.stringify(link),
-            comment: `Added a link between structure: ${link.structureId} and archive: ${link.archiveId}`,
-            changedBy: request.createdBy
-        });
-
-      // Under arbete, Listas i navigatorn and Beskrivningsfält.
+      // 4. Under arbete, Listas i navigatorn and Beskrivningsfält.
       const tabDataPatch: StructureTabDataPatch = {};
       if (request.structure.isUnderWork !== undefined) tabDataPatch.isUnderWork = request.structure.isUnderWork;
       if (request.structure.isListedInNavigator !== undefined) {
@@ -218,8 +93,6 @@ export class StructureCreationService {
       }
 
       return {
-        archiveCreator: createdCreator,
-        archive,
         structure,
         tabData: await repos.dbStructureTabData.find(structure.id),
       };
