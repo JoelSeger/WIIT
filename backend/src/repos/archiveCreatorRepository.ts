@@ -56,11 +56,9 @@ export class ArchiveCreatorRepository
    * Only the creator's own structures: those of the creators below it (parent_id) are not included.
    */
   async findClassificationStructures(archiveCreatorId: number): Promise<ArchiveCreatorStructureRow[]> {
-    return this.qb("archives as a")
-        .join("archive_structures as l", "l.archive_id", "a.id")
-        .join("structures as s", "s.id", "l.structure_id")
-        .where("a.archive_creator_id", archiveCreatorId)
-        .distinct("s.id as id", "s.name as name", "s.version as version", "s.structure_type as structureType")
-        .orderBy("s.name", "asc");
+    return this.qb("structures")
+        .where({ archiveCreatorId })
+        .select("id", "name", "version", "structureType")
+        .orderBy("name", "asc");
   }
 }
