@@ -8,10 +8,10 @@ import { requireRole } from "../middleware/auth";
 import { UnitOfWork } from "../config/db";
 
 /**
- * GET   /api/archive-creators            list for menus
+ * GET   /api/archive-creators/list       list for menus
  * POST  /api/archive-creators/create     create (name, parentId, years, organisationskod)
  * GET   /api/archive-creators/:id/form   the columns and every tab with its fields and values
- * PATCH /api/archive-creators/:id        save the columns and the values of the tabs
+ * PATCH /api/archive-creators/:id/edit   save the columns and the values of the tabs
  *
  * There is no DELETE: an arkivbildare is never removed, it is unpublished (isPublished: false).
  */
