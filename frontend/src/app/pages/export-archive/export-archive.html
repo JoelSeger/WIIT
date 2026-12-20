@@ -7,35 +7,45 @@
   <label for="structure">Välj struktur</label>
   <select id="structure"
     [ngModel]="selectedStructureId()"
-    (ngModelChange)="selectedStructureId.set($event)">
+    (ngModelChange)="selectedStructureId.set($event)"
+    title="Välj struktur att exportera">
+
+    <option [ngValue]="null">Välj struktur</option>
     @for (structure of structures(); track structure.id) {
-      <option [ngValue]="structure.id">
-        {{ structure.name }}
-      </option>
+      <option [ngValue]="structure.id">{{ structure.name }}</option>
     }
   </select>
 </div>
 
-    <div class="export-format">
+    <div class="export-format" title="Exportformat: EAD3/XML">
+    @if (selectedStructure(); as s) {
+      <img src="/icons/code-xml.svg" alt="" class="format-icon">
+      <p>Sammanfattning</p>
+      <p><strong>{{ s.name }}</strong></p>
+      <small>Typ: {{ s.structureType }}@if (!s.isPublished) { : Ej publicerad }</small>
+    } @else {
       <img src="/icons/code-xml.svg" alt="" class="format-icon">
       <p>Exportformat</p>
       <p>EAD3/XML</p>
-      <small>Formatet är förvalt och kan inte ändras.</small>
+      <small>Välj en struktur för att se vad som exporteras. <br>Formatet är förvalt och kan inte ändras.</small>
+    }
     </div>
 
     <button 
-    class="export-button" 
-    type="button" 
-    title="Exportera"
-    (click)="exportArchive()">
-      Exportera
+      class="export-button" 
+      type="button" 
+      title="Exportera strukturen som EAD3/XML"
+      (click)="exportArchive()"
+      [disabled]="!selectedStructureId()"
+      aria-label="Exportera strukturen som EAD3/XML">
+        Exportera
     </button>
     @if (showNotification()) {
-  <app-notification-popup
-    [type]="notificationType()"
-    [message]="notificationMessage()"
-    (closed)="showNotification.set(false)">
-  </app-notification-popup>
-}
+      <app-notification-popup
+        [type]="notificationType()"
+        [message]="notificationMessage()"
+        (closed)="showNotification.set(false)">
+      </app-notification-popup>
+    }
   </div>
 </main>
