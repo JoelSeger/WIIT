@@ -96,6 +96,21 @@ export class NodePropertyController extends BaseController {
     }
   };
 
+  /** GET /api/nodes/new-form?structureId=1&nodeTypeCode=process   the same form, empty, for "create node" */
+  getNewForm = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const structureId = Number(req.query.structureId);
+      if (!isPositiveInt(structureId)) throw new ValidationError("structureId must be a positive integer");
+      const nodeTypeCode = req.query.nodeTypeCode;
+      if (typeof nodeTypeCode !== "string" || nodeTypeCode.trim() === "") {
+        throw new ValidationError("nodeTypeCode is required");
+      }
+      this.success(res, await this.properties.getNewForm(structureId, nodeTypeCode.trim()));
+    } catch (err: unknown) {
+      this.handleError(res, err);
+    }
+  };
+
   /** PUT /api/nodes/:id/properties   body: { values: [ { key, value, rowIndex?, isOwn?, publishedText? } ] } */
   saveProperties = async (req: Request, res: Response): Promise<void> => {
     try {
