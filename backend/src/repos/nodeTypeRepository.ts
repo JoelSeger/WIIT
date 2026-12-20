@@ -35,6 +35,24 @@ export class NodeTypeRepository extends CrudRepository<NodeType> {
     };
   }
 
+  /** Active types that may be a top node in this kind of structure (node_types.can_be_root), by name. */
+  async findAllowedRoots(structureType: string): Promise<NodeType[]> {
+    return this.qb()
+      .where({ structureType, isActive: true, canBeRoot: true })
+      .orderBy("name");
+  }
+
+  /** Active types that may lie directly under the parent type (node_type_rules), by name. */
+  async findAllowedChildren(parentTypeId: number, structureType: string): Promise<NodeType[]> {
+    return this.qb("node_types as t")
+      .join("node_type_rules as r", "r.child_type_id", "t.id")
+      .where("r.parent_type_id", parentTypeId)
+      .where("t.structure_type", structureType)
+      .where("t.is_active", true)
+      .select("t.*")
+      .orderBy("t.name");
+  }
+
   async isAllowedChild(parentTypeId: number, childTypeId: number): Promise<boolean> {
     const rule = await this.qb("node_type_rules")
       .where({
