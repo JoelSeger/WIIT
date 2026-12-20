@@ -1,16 +1,17 @@
-import { Component, inject, signal, DestroyRef } from '@angular/core';
+import { Component, inject, signal, DestroyRef, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DetailViewComponent } from '../detail-view/detail-view';
 import { NodeEditForm } from '../node-edit-form/node-edit-form';
+import { NodeCreateForm } from '../node-create-form/node-create-form';
 import { TreeNode } from '../../models/tree-node.model';
 import { LoadingSpinner } from '../../components/loading-spinner/loading-spinner';
-import { LoginService } from '../../core/services/login.service';
+import { NotificationPopup } from '../../components/notification-popup/notification-popup';
 
 @Component({
   standalone: true,
-  imports: [DetailViewComponent, NodeEditForm, LoadingSpinner],
+  imports: [DetailViewComponent, NodeEditForm, NodeCreateForm, LoadingSpinner, NotificationPopup],
   selector: 'app-node-detail-page',
   template: `
     @if (isLoading()) {
@@ -25,12 +26,14 @@ import { LoginService } from '../../core/services/login.service';
         (cancel)="isEditing.set(false)"
         (saved)="onSaved()">
       </app-node-edit-form>
+    } @else if (isCreating() && createParentId() !== null) {
+      <app-node-create-form
+        [structureId]="structureId()"
+        [parentId]="createParentId()!"
+        (cancel)="isCreating.set(false)"
+        (created)="onCreated($event)">
+      </app-node-create-form>
     } @else {
-      @if (actionError()) {
-        <div style="margin: 16px 32px; padding: 12px; background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; border-radius: 4px;">
-          {{ actionError() }}
-        </div>
-      }
       <app-detail-view
         [node]="selectedNode()"
         [ancestors]="ancestors()"
@@ -40,9 +43,92 @@ import { LoginService } from '../../core/services/login.service';
         (deleteRequested)="onDeleteNode($event)">
       </app-detail-view>
     }
-  `
+
+    @if (deleteCandidate(); as node) {
+      <div class="modal-backdrop" (click)="cancelDelete()">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="delete-title"
+             (click)="$event.stopPropagation()">
+          <h3 id="delete-title">Radera noden?</h3>
+          <p>Är du säker på att du vill radera <strong>{{ node.title }}</strong>? Detta går inte att ångra.</p>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline" (click)="cancelDelete()">Avbryt</button>
+            <button type="button" class="btn btn-danger" (click)="confirmDelete()">Radera</button>
+          </div>
+        </div>
+      </div>
+    }
+
+    @if (notificationMessage()) {
+      <app-notification-popup
+        [type]="notificationType()"
+        [message]="notificationMessage()!"
+        (closed)="notificationMessage.set(null)">
+      </app-notification-popup>
+    }
+  `,
+  styles: [`
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    .modal {
+      background: #fff;
+      padding: 24px;
+      border-radius: 8px;
+      max-width: 420px;
+      width: 90%;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+    .modal h3 {
+      margin: 0 0 12px;
+      font-size: 18px;
+      color: #333;
+    }
+    .modal p {
+      margin: 0;
+      color: #505050;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 20px;
+    }
+    .btn {
+      padding: 0.75rem 1.5rem;
+      border-radius: 20px;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .btn-outline {
+      background: #fff;
+      border-color: #666;
+      color: #333;
+    }
+    .btn-outline:hover {
+      background: #f0f0f0;
+    }
+    .btn-danger {
+      background: #b91c1c;
+      border-color: #b91c1c;
+      color: #fff;
+    }
+    .btn-danger:hover {
+      background: #991b1b;
+      border-color: #991b1b;
+    }
+  `]
 })
-export class NodeDetailPage {
+export class NodeDetailPage implements OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private http = inject(HttpClient);
@@ -54,8 +140,15 @@ export class NodeDetailPage {
   actionError = signal<string | null>(null);
   ancestors = signal<TreeNode[]>([]);
   structureId = signal<number>(0);
-  actionSuccess = signal<string | null>(null);
+  deleteCandidate = signal<TreeNode | null>(null);
+
   isEditing = signal<boolean>(false);
+  isCreating = signal<boolean>(false);
+  createParentId = signal<number | null>(null);
+
+  notificationType = signal<'success' | 'error'>('success');
+  notificationMessage = signal<string | null>(null);
+  private notifyTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
@@ -64,6 +157,12 @@ export class NodeDetailPage {
 
       this.structureId.set(structureId);
       this.isEditing.set(false);
+      this.isCreating.set(false);
+      this.createParentId.set(null);
+      this.actionError.set(null);
+      this.deleteCandidate.set(null);
+      this.notificationMessage.set(null);
+      clearTimeout(this.notifyTimer);
 
       if (structureId && nodeId) {
         this.fetchTreeAndFindNode(structureId, nodeId);
@@ -74,51 +173,66 @@ export class NodeDetailPage {
     });
   }
 
-private fetchTreeAndFindNode(structureId: number, nodeId: number) {
-  this.isLoading.set(true);
-  this.errorMessage.set(null);
-  this.actionError.set(null);
-  this.selectedNode.set(null);
-  this.ancestors.set([]);
+  private fetchTreeAndFindNode(structureId: number, nodeId: number) {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+    this.actionError.set(null);
+    this.selectedNode.set(null);
+    this.ancestors.set([]);
 
-  this.http.get<TreeNode[]>(`/api/tree/structures/${structureId}`)
-    .pipe(takeUntilDestroyed(this.destroyRef))
-    .subscribe({
-      next: (tree) => {
-        const path = this.findPathToNode(tree, nodeId);
+    this.http.get<TreeNode[]>(`/api/tree/structures/${structureId}`)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (tree) => {
+          const path = this.findPathToNode(tree, nodeId);
 
-        if (path && path.length > 0) {
-          const foundNode = path[path.length - 1];
-          const parents = path.slice(0, -1);
-
-          this.selectedNode.set(foundNode);
-          this.ancestors.set(parents);
-        } else {
-          this.errorMessage.set('Noden existerar inte, eller är inte publicerad.');
+          if (path && path.length > 0) {
+            this.selectedNode.set(path[path.length - 1]);
+            this.ancestors.set(path.slice(0, -1));
+          } else {
+            this.errorMessage.set('Noden existerar inte, eller är inte publicerad.');
+          }
+          this.isLoading.set(false);
+        },
+        error: () => {
+          this.errorMessage.set('Kunde inte hämta data från servern.');
+          this.isLoading.set(false);
         }
-        this.isLoading.set(false);
-      },
-      error: () => {
-        this.errorMessage.set('Kunde inte hämta data från servern.');
-        this.isLoading.set(false);
-      }
-    });
-}
+      });
+  }
 
   private findPathToNode(nodes: TreeNode[], targetId: number, currentPath: TreeNode[] = []): TreeNode[] | null {
     for (const node of nodes) {
       const newPath = [...currentPath, node];
-
-      if (node.id === targetId) {
-        return newPath;
-      }
-
+      if (node.id === targetId) return newPath;
       if (node.children && node.children.length > 0) {
         const found = this.findPathToNode(node.children, targetId, newPath);
         if (found) return found;
       }
     }
     return null;
+  }
+
+  private notifySuccess(message: string): void {
+    this.notificationType.set('success');
+    this.notificationMessage.set(message);
+    this.scheduleDismiss();
+  }
+
+  private notifyError(message: string): void {
+    this.notificationType.set('error');
+    this.notificationMessage.set(message);
+    this.actionError.set(message);
+    this.scheduleDismiss();
+  }
+
+  private scheduleDismiss(): void {
+    clearTimeout(this.notifyTimer);
+    this.notifyTimer = setTimeout(() => this.notificationMessage.set(null), 4000);
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.notifyTimer);
   }
 
   onEditNode(_id: number) {
@@ -128,12 +242,22 @@ private fetchTreeAndFindNode(structureId: number, nodeId: number) {
 
   onSaved() {
     this.isEditing.set(false);
+    this.notifySuccess('Ändringarna sparades.');
     const id = this.selectedNode()?.id;
     if (id) this.fetchTreeAndFindNode(this.structureId(), id);
   }
 
   onAddChild(parentId: number) {
-    console.log('Skapa undernod till:', parentId);
+    this.actionError.set(null);
+    this.createParentId.set(parentId);
+    this.isCreating.set(true);
+  }
+
+  onCreated(newId: number) {
+    this.isCreating.set(false);
+    this.createParentId.set(null);
+    this.notifySuccess('Noden skapades.');
+    this.router.navigate(['/structures', this.structureId(), 'nodes', newId]);
   }
 
   onPublishToggle(node: TreeNode) {
@@ -142,35 +266,46 @@ private fetchTreeAndFindNode(structureId: number, nodeId: number) {
 
     this.http.patch(`/api/nodes/${node.id}/publish`, { isPublished: newStatus }).subscribe({
       next: () => {
+        this.notifySuccess(newStatus ? 'Noden publicerades.' : 'Noden avpublicerades.');
         this.fetchTreeAndFindNode(this.structureId(), node.id);
       },
       error: (err) => {
-        this.actionError.set(err.error?.error || 'Kunde inte ändra publiceringsstatus.');
+        this.notifyError(err.error?.error || 'Kunde inte ändra publiceringsstatus.');
       }
     });
   }
 
-  onDeleteNode(id: number) {
-    if (!confirm('Är du säker på att du vill radera denna nod?')) return;
+  onDeleteNode(_id: number) {
+    const node = this.selectedNode();
+    if (node) this.deleteCandidate.set(node);
+  }
 
+  cancelDelete() {
+    this.deleteCandidate.set(null);
+  }
+
+  confirmDelete() {
+    const node = this.deleteCandidate();
+    if (!node) return;
+
+    this.deleteCandidate.set(null);
     this.actionError.set(null);
-    this.http.delete(`/api/nodes/${id}`).subscribe({
-      next: () => {
-        this.actionSuccess.set('Noden har raderats.');
-        setTimeout(() => this.actionSuccess.set(null), 3000);
 
+    this.http.delete(`/api/nodes/${node.id}`).subscribe({
+      next: () => {
+        this.notifySuccess('Noden har raderats.');
         const parentId = this.ancestors().at(-1)?.id;
         if (parentId) {
           this.router.navigate(['/structures', this.structureId(), 'nodes', parentId]);
         } else {
-          this.router.navigate(['/archive-structure']); // eller vad din trädsida heter
+          this.router.navigate(['/archive-structure']);
         }
       },
       error: (err) => {
-        if (err.status === 409) {
-          this.actionError.set(err.error?.error || 'Noden har undernoder. Ta bort dessa först.');
+        if (err.status === 409 || err.status === 400) {
+          this.notifyError(err.error?.error || 'Noden har undernoder. Ta bort dessa först.');
         } else {
-          this.actionError.set(err.error?.error || 'Kunde inte ta bort noden.');
+          this.notifyError(err.error?.error || 'Kunde inte ta bort noden.');
         }
       }
     });

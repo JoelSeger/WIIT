@@ -1,94 +1,93 @@
 @if (isLoading()) {
-    <div class="state-message">Laddar formulär...</div>
+<div class="state-message">Laddar formulär...</div>
 } @else if (formData(); as data) {
-    <div class="edit-form">
-        <header class="edit-header">
-            <h2>Redigera: <em>{{ data.node.title }}</em></h2>
-        </header>
+<div class="edit-form">
+    <header class="edit-header">
+        <h2>Redigera: <em>{{ data.node.title }}</em></h2>
+    </header>
 
-        @if (errorMessage()) {
-            <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+    @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+    }
+
+    <form (ngSubmit)="onSave()" novalidate>
+        <div class="form-group">
+            <label for="title">Titel: </label>
+            <input id="title" name="title" type="text" [(ngModel)]="data.node.title" required />
+        </div>
+
+        <div class="form-group">
+            <label for="referenceCode">Referenskod: </label>
+            <input id="referenceCode" name="referenceCode" type="text" [(ngModel)]="data.node.referenceCode" />
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="validFrom">Giltig från: </label>
+                <input id="validFrom" name="validFrom" type="date" [(ngModel)]="data.node.validFrom" />
+            </div>
+
+            <div class="form-group">
+                <label for="validTo">Giltig till: </label>
+                <input id="validTo" name="validTo" type="date" [(ngModel)]="data.node.validTo" />
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="description">Beskrivning: </label>
+            <textarea id="description" name="description" rows="4" [(ngModel)]="data.node.description"></textarea>
+        </div>
+
+        @for (tab of data.tabs; track tab.tabKey) {
+        @if (tab.kind === 'fields' && tab.fields && tab.fields.length > 0) {
+        <section class="dynamic-tab">
+            <h3>{{ tab.label }}</h3>
+
+            @for (field of tab.fields; track field.key) {
+            <div class="form-group">
+                <label [for]="'field-' + field.key">{{ field.label }}</label>
+                @switch (field.dataType) {
+                @case ('boolean') {
+                <input [id]="'field-' + field.key" [name]="field.key" type="checkbox"
+                    [(ngModel)]="field.values[0].value" />
+                }
+                @case ('enum') {
+                <select [id]="'field-' + field.key" [name]="field.key" [(ngModel)]="field.values[0].value">
+                    <option [ngValue]="null">Välj</option>
+                    @for (opt of field.options ?? []; track opt) {
+                    <option [ngValue]="opt">{{ opt }}</option>
+                    }
+                </select>
+                }
+                @case ('date') {
+                <input [id]="'field-' + field.key" [name]="field.key" type="date" [(ngModel)]="field.values[0].value" />
+                }
+                @case ('url') {
+                <input [id]="'field-' + field.key" [name]="field.key" type="url" [(ngModel)]="field.values[0].value" />
+                }
+                @case ('longtext') {
+                <textarea [id]="'field-' + field.key" [name]="field.key" rows="3"
+                    [(ngModel)]="field.values[0].value"></textarea>
+                }
+                @default {
+                <input [id]="'field-' + field.key" [name]="field.key" type="text" [(ngModel)]="field.values[0].value" />
+                }
+                }
+            </div>
+            }
+        </section>
+        }
         }
 
-        <form (ngSubmit)="onSave()" novalidate>
-            <div class="form-group">
-                <label for="title">Titel: </label>
-                <input id="title" name="title" type="text" [(ngModel)]="data.node.title" required />
-            </div>
-
-            <div class="form-group">
-                <label for="referenceCode">Referenskod: </label>
-                <input id="referenceCode" name="referenceCode" type="text" [(ngModel)]="data.node.referenceCode"/>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="validFrom">Giltig från: </label>
-                    <input id="validFrom" name="validFrom" type="date" [(ngModel)]="data.node.validFrom"/>
-                </div>
-
-                <div class="form-group">
-                    <label for="validTo">Giltig till: </label>
-                    <input id="validTo" name="validTo" type="date" [(ngModel)]="data.node.validTo"/>
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label for="description">Beskrivning: </label>
-                <textarea id="description" name="description" rows="4" [(ngModel)]="data.node.description"></textarea>
-            </div>
-
-            @for (tab of data.tabs; track tab.tabKey) {
-                @if (tab.kind === 'fields' && tab.fields && tab.fields.length > 0) {
-                    <section class="dynamic-tab">
-                        <h3>{{ tab.label }}</h3>
-
-                        @for (field of tab.fields; track field.key) {
-                            <div class="form-group">
-                                <label [for]="'field-' + field.key">{{ field.label }}</label>
-
-                                @switch (field.dataType) {
-                                    @case ('boolean') {
-                                        <input [id]="'field-' + field.key" [name]="field.key" type="checkbox" [(ngModel)]="field.values[0].value"/>
-                                    }
-
-                                    @case ('enum') {
-                                        <select [id]="'field-' + field.key" [name]="field.key" [(ngModel)]="field.values[0].value">
-                                            <option [ngValue]="null">Välj</option>
-                                            @for (opt of field.options ?? []; track opt) {
-                                                <option [ngValue]="opt">{{ opt }}</option>
-                                            }
-                                        </select>
-                                    }
-
-                                    @case ('date') {
-                                        <input [id]="'field-' + field.key" [name]="field.key" type="date" [(ngModel)]="field.values[0].value"/>
-                                    }
-
-                                    @case ('url') {
-                                        <input [id]="'field-' + field.key" [name]="field.key" type="url" [(ngModel)]="field.values[0].value"/>
-                                    }
-
-                                    @case ('longtext') {
-                                        <textarea [id]="'field-' + field.key" [name]="field.key" rows="3" [(ngModel)]="field.values[0].value"></textarea>
-                                    }
-
-                                    @default {
-                                        <input [id]="'field-' + field.key" [name]="field.key" type="text" [(ngModel)]="field.values[0].value"/>
-                                    }
-                                } 
-                            </div>
-                        }
-                    </section>
-                }
-            } 
-
-            <div class="form-actions">
-                <button type="button" class="btn btn-outline" (click)="cancel.emit()" [disabled]="isSaving()">Avbryt</button>
-                <button type="submit" class="btn btn-primary" [disabled]="isSaving()">{{ isSaving() ? 'Sparar...' : 'Spara' }}</button>
-            </div>
-        </form>
-    </div>
+        <div class="form-actions">
+            <button type="button" class="btn btn-outline" (click)="cancel.emit()"
+                [disabled]="isSaving()">Avbryt</button>
+            <button type="submit" class="btn btn-primary" [disabled]="isSaving()">
+                {{ isSaving() ? 'Sparar...' : 'Spara' }}
+            </button>
+        </div>
+    </form>
+</div>
 } @else {
-    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+<div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
 }

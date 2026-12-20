@@ -5,13 +5,23 @@
     </header>
 
     @if (errorMessage()) {
-        <div class="alert alert-error">{{ errorMessage() }}</div>
-    } 
+        <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+    }
 
     <form (ngSubmit)="onConfirmImport()">
-        <div class="drop-zone" [class.dragging]="isDragging" [class.has-file]="selectedFile"
-            (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)"
-            (click)="fileInput.click()">
+        <div class="drop-zone"
+            role="button"
+            tabindex="0"
+            title="Dra och släpp en fil här eller klicka för att välja en fil"
+            aria-label="Välj EAD-fil att importera"
+            [class.dragging]="isDragging"
+            [class.has-file]="selectedFile"
+            (dragover)="onDragOver($event)"
+            (dragleave)="onDragLeave($event)"
+            (drop)="onDrop($event)"
+            (click)="fileInput.click()"
+            (keydown.enter)="fileInput.click()"
+            (keydown.space)="fileInput.click()">
             <input #fileInput type="file" (change)="onFileSelected($event)" hidden accept=".xml,.ead,.ead3" />
 
             @if (!selectedFile) {
@@ -29,7 +39,7 @@
                     <p><strong>{{ selectedFile.name }}</strong></p>
                     <p class="subtext">Klicka här för att byta fil</p>
                 </div>
-            } 
+            }
         </div>
 
         @if (previewResult(); as preview) {
@@ -58,7 +68,9 @@
 
                 @if (preview.warnings && preview.warnings.length > 0) {
                     <div class="warnings-box">
-                        <button type="button" class="warning-toggle" (click)="toggleWarnings()">
+                        <button type="button" class="warning-toggle" (click)="toggleWarnings()"
+                                [attr.aria-expanded]="showWarnings()"
+                                [attr.title]="showWarnings() ? 'Dölj varningar' : 'Visa varningar'">
                         {{ showWarnings() ? '▼' : '►'}} {{ preview.warnings.length }} varningar (importen fungerar ändå)
                         </button>
                         @if (showWarnings()) {
@@ -72,25 +84,33 @@
                 }
 
                 <div class="archive-select-box">
-                    <label for="archiveSelect"><strong>Koppla till arkiv</strong></label>
-                    <select id="archiveSelect" [(ngModel)]="selectedArchive" name="selectedArchive">
-                        <option value="2">Malmö Universitets arkiv</option>
+                    <label for="archiveSelect"><strong>Koppla till arkivbildare</strong></label>
+                    <select id="archiveSelect" name="selectedArchive"
+                            [(ngModel)]="selectedArchive"
+                            title="Välj arkivbildare">
+                        <option value="2">Malmö universitets arkivbildare (Malmö universitet)</option>
                         <option value="">Ingen koppling</option>
                     </select>
-                    <p class="help-text">Välj det arkiv som du vill koppla importen till.</p>
+                    <p class="help-text">Välj vilken arkivbildare importen ska kopplas till. Strukturen hamnar då under arkivbildaren i trädet.</p>
                 </div>
             </div>
         }
 
         <div class="form-actions">
-            <button type="button" class="btn btn-outline" routerLink="/">Avbryt</button>
+            <button type="button" class="btn btn-outline" routerLink="/"
+                    title="Avbryt importen" aria-label="Avbryt importen">Avbryt</button>
 
             @if (previewResult()?.valid) {
-                <button type="submit" class="btn btn-primary" [disabled]="isUploading()">
+                <button type="submit" class="btn btn-primary"
+                        [disabled]="isUploading()"
+                        title="Importera filen" aria-label="Importera filen">
                     {{ isUploading() ? 'Importerar...' : 'Importera' }}
                 </button>
             } @else {
-                <button type="button" class="btn btn-secondary" [disabled]="!selectedFile || isUploading()" (click)="onPreview()">
+                <button type="button" class="btn btn-secondary"
+                        [disabled]="!selectedFile || isUploading()"
+                        (click)="onPreview()"
+                        title="Förhandsgranska filen" aria-label="Förhandsgranska filen">
                     {{ isUploading() ? 'Granskar...' : 'Granska fil' }}
                 </button>
             }
@@ -99,7 +119,7 @@
 
     @if (importResult(); as result) {
         <div class="result-panel">
-            <h2><span class="icon">Importen lyckades!</span></h2>
+            <h2 role="status"><span class="icon">Importen lyckades!</span></h2>
 
             <div class="stats-grid">
                 <div class="stat-box">
@@ -132,5 +152,13 @@
                 </div>
             }
         </div>
+    }
+
+    @if (notificationMessage()) {
+        <app-notification-popup
+            [type]="notificationType()"
+            [message]="notificationMessage()!"
+            (closed)="notificationMessage.set(null)">
+        </app-notification-popup>
     }
 </div>

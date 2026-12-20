@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { TreeNode, NodeValue } from '../../models/tree-node.model';
 import { LoginService } from '../../core/services/login.service';
+import { Location } from '@angular/common';
 
 @Component({
   standalone: true,
@@ -22,12 +23,17 @@ export class DetailViewComponent implements OnChanges {
   @Output() deleteRequested = new EventEmitter<number>(); 
 
   private loginService = inject(LoginService)
+  private location = inject(Location);
 
   activeTab: 'allmant' | 'detaljer' = 'allmant';
 
   isAdmin(): boolean {
     const user = this.loginService.currentUser();
     return !!user && (user.roles.includes('admin') || user.roles.includes('editor'));
+  }
+
+  goBack(): void {
+    this.location.back();
   }
 
   ngOnChanges(changes: SimpleChanges) {

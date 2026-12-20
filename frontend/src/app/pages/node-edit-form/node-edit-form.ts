@@ -37,6 +37,7 @@ export interface NodeForm {
     validFrom: string | null;
     validTo: string | null;
     description: string | null;
+    isPublished?: boolean;
     rowVersion: any;
   };
   tabs: FormTab[];
