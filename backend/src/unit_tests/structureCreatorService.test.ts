@@ -1,16 +1,15 @@
 /**
  Unit tests for StructureCreationService (services/structureCreatorService.ts).
  The service gets its repositories from a UnitOfWork. The test gives it a fake one:
- uow.repos holds six plain objects full of jest.fn() (structures, archives,
- archiveCreators, archiveStructures, changeLog and dbStructureTabData), and uow.run,
- which normally opens a transaction, just runs the work right away with those same
- objects. Nothing here touches any db.
- Everything that gets created is also written to the change log, and the result has the
- tab data of the new structure, so the service needs those two mocks as well.
- Covers create from start to end: the checks on code and name, the duplicate code check,
- picking an existing archive or making a new one, picking an existing archive creator or
- making a new one, the "both/neither given" checks, the default values the new structure
- gets and the link row between archive and structure.
+ uow.repos holds plain objects full of jest.fn() (structures, archiveCreators and
+ dbStructureTabData), and uow.run, which normally opens a transaction, just runs the work
+ right away with those same objects. Nothing here touches any db.
+ Since migration 017 a structure belongs directly to an EXISTING arkivbildare
+ (archiveCreatorId). The service no longer makes archives or arkivbildare (that is
+ ArchiveCreatorService), so the old tests for that were rewritten under the same ids.
+ Covers create from start to end: the checks on code, name and archiveCreatorId, the
+ duplicate code check, the arkivbildare lookup, the default values the new structure gets,
+ the tab data (Under arbete, Listas i navigatorn, Beskrivningsfält) and Föregående version.
 
 
  Test Naming Convention: _TCnnn_<function>_<description> (for verification-doc match!)
@@ -26,9 +25,9 @@
 
 
 import type { UnitOfWork } from '../config/db';
-import type { Archive } from '../models/archive/archive';
 import type { ArchiveCreator } from '../models/archive/archiveCreator';
 import type { Structure } from '../models/structure/structure';
+import type { StructureFieldDefinition } from '../models/structure/structureTabData';
 import type { CreateStructureRequest } from '../types/structureCreation.types';
 import { ConflictError, NotFoundError, ValidationError } from '../services/errorService';
 import { StructureCreationService } from '../services/structureCreatorService';
@@ -43,6 +42,7 @@ const makeStructure = (overrides: Partial<Structure> = {}): Structure => ({
     structureType: 'klassificering',
     description: null,
     validFrom: null,
+
     validTo: null,
     isPublished: false,
     agencyCode: null,
@@ -56,19 +56,6 @@ const makeStructure = (overrides: Partial<Structure> = {}): Structure => ({
     ...overrides,
 });
 
-const makeArchive = (overrides: Partial<Archive> = {}): Archive => ({
-    id: 20,
-    archiveCreatorId: 30,
-    referenceCode: 'SE/ARK-1',
-    name: 'Arkivet',
-    isPublished: false,
-    createdAt: new Date('2026-01-01'),
-    createdBy:1,
-    updatedAt:new Date('2026-01-01'),
-    updatedBy: 1,
-    ...overrides,
-});
-
 const makeCreator = (overrides: Partial<ArchiveCreator> = {}): ArchiveCreator => ({
     id: 30,
     creatorType: 'corporate',
@@ -77,10 +64,14 @@ const makeCreator = (overrides: Partial<ArchiveCreator> = {}): ArchiveCreator =>
     ...overrides,
 });
 
+const BESLUT = {
+    key: 'beslut', label: 'Beslut', dataType: 'text', tab: 'beskrivning', hasOwnPublished: true, sortOrder: 1,
+} as StructureFieldDefinition;
+
 // Smallest valid request!
 const makeRequest = (overrides: Partial<CreateStructureRequest> = {}): CreateStructureRequest => ({
     createdBy: 7,
-    archiveId: 20,
+    archiveCreatorId: 30,
     structure: {
         code: 'KLA-1',
         name: 'Klassificering',
@@ -90,6 +81,10 @@ const makeRequest = (overrides: Partial<CreateStructureRequest> = {}): CreateStr
     ...overrides,
 });
 
+// Same request, with extra fields inside "structure"
+const withStructure = (extra: Partial<CreateStructureRequest['structure']>) =>
+    makeRequest({ structure: { code: 'KLA-1', name: 'Klassificering', structure_type: 'klassificering', ...extra } });
+
 
 // ──────────────────────────────────────
 // The Tests
@@ -97,11 +92,8 @@ const makeRequest = (overrides: Partial<CreateStructureRequest> = {}): CreateStr
 
 describe('StructureCreationService', () =>{
     let creators: { findById: jest.Mock; create: jest.Mock };
-    let archives: { findById: jest.Mock; create: jest.Mock };
-    let structures: {findByCode: jest.Mock; create: jest.Mock };
-    let links: { create: jest.Mock };
-    let changeLog: { record: jest.Mock };
-    let tabData: { find: jest.Mock };
+    let structures: { findByCode: jest.Mock; findById: jest.Mock; create: jest.Mock };
+    let tabData: { find: jest.Mock; save: jest.Mock; findDefinitions: jest.Mock };
     let uow: { repos: unknown; run: jest.Mock };
     let service: StructureCreationService;
 
@@ -109,27 +101,19 @@ describe('StructureCreationService', () =>{
         jest.clearAllMocks();
 
         creators = { findById: jest.fn(), create: jest.fn() };
-        archives = { findById: jest.fn(), create: jest.fn() };
-        structures= { findByCode: jest.fn(), create: jest.fn() };
-        links = { create: jest.fn() };
-        changeLog = { record: jest.fn() };
-        tabData = { find: jest.fn() };
+        structures = { findByCode: jest.fn(), findById: jest.fn(), create: jest.fn() };
+        tabData = { find: jest.fn(), save: jest.fn(), findDefinitions: jest.fn() };
 
         structures.findByCode.mockResolvedValue(undefined);
         structures.create.mockResolvedValue(makeStructure());
-        archives.findById.mockResolvedValue(makeArchive());
-        archives.create.mockResolvedValue(makeArchive({ id: 21 }));
-        creators.create.mockResolvedValue(makeCreator({ id: 31 }));
-        links.create.mockResolvedValue({ id: 1, archiveId: 20, structureId: 10 });
-        //what a new structure has when no tab data was sent
-        tabData.find.mockResolvedValue({ isUnderWork: false, isListedInNavigator: true, fields: [] });
+        creators.findById.mockResolvedValue(makeCreator());
+        tabData.findDefinitions.mockResolvedValue([BESLUT]);
+
+        tabData.find.mockResolvedValue({isUnderWork: false, isListedInNavigator: true, fields: []});
 
         const repos = {
             structures,
-            archives,
             archiveCreators: creators,
-            archiveStructures: links,
-            changeLog,
             dbStructureTabData: tabData,
         };
         uow = {
@@ -143,13 +127,13 @@ describe('StructureCreationService', () =>{
 
 
 
-    describe('create - before the transaction', () => {
+    describe('create - before the transaction', () =>{
 
         /*
          Verifies that a code made of only spaces counts as missing: we get a ValidationError
          and the service stops before it even looks for duplicates or opens a transaction.
          */
-        test('_TC045_create_rejectsBlankCode', async () => {
+        test('_TC045_create_rejectsBlankCode', async () =>{
             const request =makeRequest({ structure: { code: '   ', name: 'Namn', structure_type: 'klassificering' } });
 
             await expect(service.create(request)).rejects.toThrow(ValidationError);
@@ -164,7 +148,7 @@ describe('StructureCreationService', () =>{
          Verifies that a code that is already taken gives a ConflictError and that no
          transaction is started, so nothing gets written.
          */
-        test('_TC046_create_rejectsCodeThatAlreadyExists', async () => {
+        test('_TC046_create_rejectsCodeThatAlreadyExists', async () =>{
             structures.findByCode.mockResolvedValue(makeStructure());
 
             await expect(service.create(makeRequest())).rejects.toThrow(ConflictError);
@@ -178,54 +162,73 @@ describe('StructureCreationService', () =>{
 
 
 
-    describe('create - existing archive', () => {
+    describe('create - existing arkivbildare', () =>{
 
         /*
-         Verifies the simple case: an archiveId is given, the archive is looked up and the
-         new structure is linked to it. No archive or creator is created, so archiveCreator
-         in the result is undefined. Also checks the defaults the structure gets when only
-         code and name are sent (klassificering, unpublished, language 'swe', rest null).
+         Verifies the simple case: an archiveCreatorId is given, the arkivbildare is looked up
+         and the new structure points at it directly (migration 017, no archive in between).
+         No arkivbildare is created here. Also checks the defaults the structure gets when
+         only code and name are sent (klassificering, unpublished, language 'swe', rest null),
+         and that the result has the structure and its tab data.
+         (Before migration 017: _TC047_create_linksStructureToExistingArchive)
          */
-        test('_TC047_create_linksStructureToExistingArchive', async () => {
+        test('_TC047_create_makesStructureUnderExistingArchiveCreator', async () =>{
             const result = await service.create(makeRequest());
 
-            expect(archives.findById).toHaveBeenCalledWith(20);
-            expect(archives.create).not.toHaveBeenCalled();
+            expect(creators.findById).toHaveBeenCalledWith(30);
             expect(creators.create).not.toHaveBeenCalled();
-
             expect(structures.create).toHaveBeenCalledWith(expect.objectContaining({
                 code: 'KLA-1',
                 structureType: 'klassificering',
                 isPublished:false,
                 languageCode: 'swe',
+
                 description: null,
-                createdBy: 7,
+                previousStructureId: null,
+                archiveCreatorId: 30,
+                createdBy:7,
+                updatedBy:7,
+
             }));
 
-            expect(links.create).toHaveBeenCalledWith({
-                archiveId: 20,
-                structureId: 10,
-                validFrom:null,
-                validTo: null,
-                createdBy: 7,
-            });
-
-            expect(result.archive.id).toBe(20);
             expect(result.structure.id).toBe(10);
-            expect(result.archiveCreator).toBeUndefined();
+            expect(tabData.find).toHaveBeenCalledWith(10);
+            expect(result.tabData).toEqual({ isUnderWork: false, isListedInNavigator: true, fields: [] });
         });
 
 
         /*
-         Verifies that an archiveId that doesn't exist gives a NotFoundError and that no
-         structure is created for it.
+         Verifies that a request without archiveCreatorId is a ValidationError: a structure
+         always has to belong to an arkivbildare. The service stops before it looks for
+         duplicates or opens a transaction.
+         (Before migration 017: _TC048_create_throwsWhenArchiveNotFound)
          */
-        test('_TC048_create_throwsWhenArchiveNotFound', async () =>{
-            archives.findById.mockResolvedValue(undefined);
+        test('_TC048_create_rejectsMissingArchiveCreatorId', async () =>{
+            const request = makeRequest({ archiveCreatorId: undefined as unknown as number });
 
-            await expect(service.create(makeRequest({ archiveId: 999 }))).rejects.toThrow(NotFoundError);
+            await expect(service.create(request)).rejects.toThrow(ValidationError);
+            await expect(service.create(request)).rejects.toThrow('archiveCreatorId is required.');
+            expect(structures.findByCode).not.toHaveBeenCalled();
+            expect(uow.run).not.toHaveBeenCalled();
+        });
+
+
+        /*
+         Verifies that an archiveCreatorId that doesn't exist gives a NotFoundError,
+         and the structure is never created.
+         */
+        test('_TC055_create_throwsWhenCreatorNotFound', async () =>{
+            creators.findById.mockResolvedValue(undefined);
+
+            const request = makeRequest({ archiveCreatorId: 999 });
+
+            await expect(service.create(request)).rejects.toThrow(NotFoundError);
+            await expect(service.create(request)).rejects.toThrow('Archive creator not found.');
+            expect(creators.findById).toHaveBeenCalledWith(999);
             expect(structures.create).not.toHaveBeenCalled();
-            expect(links.create).not.toHaveBeenCalled();
+            expect(tabData.save).not.toHaveBeenCalled();
+
+
         });
 
     });
@@ -233,154 +236,91 @@ describe('StructureCreationService', () =>{
 
 
 
-    describe('create - new archive', () => {
+    describe('create - tab data', () =>{
 
         /*
-         Verifies the longest path: a new creator, a new archive and the structure in one go.
-         The creator gets the fixed defaults (corporate, not published, no parent) and the
-         optional fields fall back to null. The archive points at the new creator, the link
-         row uses the new archive, and the new creator comes back in the result.
+         Verifies that Under arbete and Listas i navigatorn are saved for the new structure,
+         by the user who created it, and that the result has the tab data read back afterwards.
+         (Before migration 017: _TC049_create_makesNewCreatorAndNewArchive)
          */
-        test('_TC049_create_makesNewCreatorAndNewArchive', async () =>{
-            const request = makeRequest({
-                archiveId: undefined,
-                newArchiveCreator: { name: 'Ny bildare', startYear: 1990 },
-                newArchive: { referenceCode: 'SE/NY', name: 'Nytt arkiv' },
+        test('_TC049_create_savesTabDataOfNewStructure', async () =>{
+            tabData.find.mockResolvedValue({ isUnderWork: true, isListedInNavigator: false, fields: [] });
 
-            });
+            const result = await service.create(withStructure({ isUnderWork: true, isListedInNavigator: false }));
 
-            const result = await service.create(request);
-            expect(creators.create).toHaveBeenCalledWith({
-                parentId: null,
-                creatorType: 'corporate',
-                name: 'Ny bildare',
-                startYear: 1990,
-                endYear:null,
-                description:null,
-                externalId:null,
-                isPublished: false,
-                createdAt: expect.any(Date),
-                createdBy: 7,
-                updatedAt:expect.any(Date),
-                updatedBy: 7,
-            });
-
-            expect(archives.create).toHaveBeenCalledWith(
-                expect.objectContaining({ archiveCreatorId: 31, referenceCode: 'SE/NY', name: 'Nytt arkiv' }),
-            );
-            expect(links.create).toHaveBeenCalledWith(expect.objectContaining({ archiveId: 21, structureId: 10 }));
-            expect(result.archiveCreator?.id).toBe(31);
-            expect(result.archive.id).toBe(21);
+            expect(tabData.save).toHaveBeenCalledTimes(1);
+            expect(tabData.save).toHaveBeenCalledWith(10, { isUnderWork: true, isListedInNavigator: false }, 7);
+            expect(result.tabData).toEqual({ isUnderWork: true, isListedInNavigator: false, fields: [] });
 
         });
 
 
         /*
-         Verifies that a new archive can also use an archive creator that already exists:
-         the creator is looked up, the archive gets its id and no new creator is made.
-         The referenceCode is left out, so the archive gets null for it.
+         Verifies that nothing is saved for the tabs when the request has no tab data (also
+         not for an empty list of fields), so the new structure keeps the db defaults. The
+         field definitions are not even looked up then.
+         (Before migration 017: _TC053_create_makesNewArchiveWithExistingCreator)
          */
-        test('_TC053_create_makesNewArchiveWithExistingCreator', async () =>{
-            creators.findById.mockResolvedValue(makeCreator());
+        test('_TC053_create_savesNoTabDataWhenNoneSent', async () =>{
+            await service.create(makeRequest());
+            await service.create(withStructure({ fields: [] }));
 
-            const request = makeRequest({
-                archiveId: undefined,
-                archiveCreatorId: 30,
-                newArchive: { name: 'Nytt arkiv' } as unknown as CreateStructureRequest['newArchive'],
-
-            });
-
-            const result = await service.create(request);
-            expect(creators.findById).toHaveBeenCalledWith(30);
-            expect(creators.create).not.toHaveBeenCalled();
-            expect(archives.create).toHaveBeenCalledWith(
-                expect.objectContaining({ archiveCreatorId: 30, referenceCode: null, name: 'Nytt arkiv' }),
-            );
-
-            expect(result.archiveCreator).toBeUndefined();
+            expect(tabData.save).not.toHaveBeenCalled();
+            expect(tabData.findDefinitions).not.toHaveBeenCalled();
+            expect(tabData.find).toHaveBeenCalledTimes(2);
 
         });
 
 
         /*
-         Verifies that archiveCreatorId and newArchiveCreator can't both be sent,
-         same rule as for the archive. Nothing is looked up or created.
+         Verifies that the Beskrivningsfält rows are checked against the fields a
+         klassificering has and saved in their cleaned form (spaces around the text removed).
+         (Before migration 017: _TC054_create_rejectsCreatorIdTogetherWithNewCreator)
          */
-        test('_TC054_create_rejectsCreatorIdTogetherWithNewCreator', async () => {
-            const request = makeRequest({
-                archiveId: undefined,
-                archiveCreatorId: 30,
-                newArchiveCreator: { name: 'Ny bildare' },
-                newArchive: { referenceCode: 'SE/NY', name: 'Nytt arkiv' },
+        test('_TC054_create_savesFieldsCheckedAgainstDefinitions', async () =>{
+            await service.create(withStructure({ fields: [{ key: 'beslut', value: '  Ja  ', isOwn: true }] }));
 
-            });
+            expect(tabData.findDefinitions).toHaveBeenCalledWith('klassificering');
+            expect(tabData.save).toHaveBeenCalledWith(
+                10,
+                { fields: [{ key: 'beslut', value: 'Ja', isOwn: true, publishedText: null }] },
+                7,
+            );
+        });
 
+
+        /*
+         Verifies that a Beskrivningsfält that a klassificering doesn't have is a
+         ValidationError, and that the structure is not created then.
+         (Before migration 017: _TC056_create_rejectsNewArchiveWithoutCreator)
+         */
+
+        test('_TC056_create_rejectsFieldThatDoesNotExist', async () =>{
+            const request = withStructure({ fields: [{ key: 'finnsInte', value: 'x' }] });
+
+            await expect(service.create(request)).rejects.toThrow(ValidationError);
             await expect(service.create(request)).rejects.toThrow(
-                'Provide either archiveCreatorId or newArchiveCreator, not both.',
+                "Field 'finnsInte' does not exist for this kind of structure",
             );
-            expect(creators.findById).not.toHaveBeenCalled();
-            expect(archives.create).not.toHaveBeenCalled();
-        });
 
-
-        /*
-         Verifies that an archiveCreatorId that doesn't exist gives a NotFoundError,
-         and the archive and structure are never created.
-         */
-        test('_TC055_create_throwsWhenCreatorNotFound', async () => {
-            creators.findById.mockResolvedValue(undefined);
-
-            const request = makeRequest({
-                archiveId: undefined,
-                archiveCreatorId: 999,
-                newArchive: { referenceCode: 'SE/NY', name: 'Nytt arkiv' },
-            });
-
-            await expect(service.create(request)).rejects.toThrow(NotFoundError);
-            await expect(service.create(request)).rejects.toThrow('Archive creator not found.');
-            expect(archives.create).not.toHaveBeenCalled();
             expect(structures.create).not.toHaveBeenCalled();
-
-
-        });
-
-
-        /*
-         Verifies that a new archive without any creator (no id and no new one) is rejected.
-         */
-
-        test('_TC056_create_rejectsNewArchiveWithoutCreator', async () => {
-            const request = makeRequest({
-                archiveId: undefined,
-                newArchive: { referenceCode: 'SE/NY', name: 'Nytt arkiv' },
-            });
-
-            await expect(service.create(request)).rejects.toThrow(
-                'A new archive requires an existing or a new archive creator.',
-            );
-
-            expect(creators.create).not.toHaveBeenCalled();
-            expect(archives.create).not.toHaveBeenCalled();
+            expect(tabData.save).not.toHaveBeenCalled();
 
         });
 
 
         /*
-         Verifies that the optional fields of a new creator are saved when they are sent
-         (endYear and description), and that a startYear that is left out becomes null.
+         Verifies that Föregående version is looked up and, when it is another klassificering,
+         saved as previousStructureId of the new structure.
+         (Before migration 017: _TC057_create_keepsOptionalCreatorFields)
          */
-        test('_TC057_create_keepsOptionalCreatorFields', async() => {
-            const request = makeRequest({
-                archiveId: undefined,
-                newArchiveCreator: { name: 'Ny bildare', endYear: 2020, description: 'Nedlagd' },
-                newArchive: { referenceCode: 'SE/NY', name: 'Nytt arkiv' },
-            });
+        test('_TC057_create_keepsValidPreviousVersion', async() =>{
+            structures.findById.mockResolvedValue(makeStructure({ id: 3, code: 'KLA-0' }));
 
-            await service.create(request);
+            await service.create(withStructure({ previousStructureId: 3 }));
 
-            expect(creators.create).toHaveBeenCalledWith(
-                expect.objectContaining({ startYear: null, endYear: 2020, description: 'Nedlagd' }),
-            );
+            expect(structures.findById).toHaveBeenCalledWith(3);
+            expect(structures.create).toHaveBeenCalledWith(expect.objectContaining({ previousStructureId: 3 }));
 
         });
 
@@ -394,7 +334,7 @@ describe('StructureCreationService', () =>{
          and nothing else happens.
          */
 
-        test('_TC058_create_rejectsBlankName', async () => {
+        test('_TC058_create_rejectsBlankName', async () =>{
             const request =makeRequest({structure: { code: 'KLA-1',name: '  ', structure_type: 'klassificering' } });
 
             await expect(service.create(request)).rejects.toThrow('Structure name is required.');
@@ -406,27 +346,36 @@ describe('StructureCreationService', () =>{
 
 
         /*
-         Verifies that sending both archiveId and newArchive is not allowed, the client
-         has to pick one. The archive is not looked up and nothing is created.
+         Verifies that a Föregående version that doesn't exist gives an error, and that one of
+         another type (not a klassificering) is refused too. In both cases the structure is
+         not created.
+         (Before migration 017: _TC059_create_rejectsArchiveIdTogetherWithNewArchive)
          */
-        test('_TC059_create_rejectsArchiveIdTogetherWithNewArchive', async () => {
-            const request = makeRequest({ newArchive: {referenceCode: 'SE/NY', name: 'Nytt arkiv' }});
+        test('_TC059_create_rejectsWrongPreviousVersion', async () =>{
+            structures.findById.mockResolvedValueOnce(undefined);
+            await expect(service.create(withStructure({ previousStructureId: 99 }))).rejects.toThrow(
+                'Previous version 99 was not found',
+            );
 
-            await expect(service.create(request)).rejects.toThrow('Provide either archiveId or newArchive, not both.');
+            structures.findById.mockResolvedValueOnce(makeStructure({ id: 4, structureType: 'arkivschema' }));
+            await expect(service.create(withStructure({ previousStructureId: 4 }))).rejects.toThrow(
+                'The previous version must be a structure of the same type',
+            );
 
-            expect(archives.findById).not.toHaveBeenCalled();
             expect(structures.create).not.toHaveBeenCalled();
         });
 
 
         /*
-         Verifies that a request with neither archiveId nor newArchive is rejected,
-         a structure always has to belong to an archive.
+         Verifies that archiveCreatorId null is rejected the same way as a missing one,
+         a structure always has to belong to an arkivbildare.
+         (Before migration 017: _TC060_create_rejectsRequestWithoutAnyArchive)
          */
-        test('_TC060_create_rejectsRequestWithoutAnyArchive', async() => {
-            const request = makeRequest({ archiveId: undefined });
+        test('_TC060_create_rejectsNullArchiveCreatorId', async() =>{
+            const request = makeRequest({ archiveCreatorId: null as unknown as number });
 
-            await expect(service.create(request)).rejects.toThrow('Provide archiveId or newArchive.');
+            await expect(service.create(request)).rejects.toThrow('archiveCreatorId is required.');
+            expect(uow.run).not.toHaveBeenCalled();
             expect(structures.create).not.toHaveBeenCalled();
 
         });
@@ -449,7 +398,7 @@ describe('StructureCreationService', () =>{
          Verifies that the optional structure fields the client does send are saved as they
          are, and that the language from the request wins over the 'swe' default.
          */
-        test('_TC062_create_keepsOptionalStructureFields', async () => {
+        test('_TC062_create_keepsOptionalStructureFields', async () =>{
             const validFrom = new Date('2026-01-01');
             const validTo = new Date('2030-12-31');
             const request =makeRequest({
@@ -460,6 +409,7 @@ describe('StructureCreationService', () =>{
                     description:'En beskrivning',
                     validFrom,
                     validTo,
+
                     agencyCode: 'SE2120000000',
                     agencyName: 'Myndigheten',
                     languageCode: 'eng',
