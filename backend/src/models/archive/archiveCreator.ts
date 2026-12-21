@@ -8,6 +8,7 @@ export interface ArchiveCreator {
   description?: string | null;
   externalId?: string |null;
   isPublished: boolean | null;
+  isUnderWork?: boolean;          // "Under arbete" (migration 016)
   createdAt?: Date;
   createdBy?: number | null;
   updatedAt?: Date;

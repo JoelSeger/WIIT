@@ -1,28 +1,18 @@
 import { type Repositories } from "../repos/repositories";
-import type { PropertyDefinition } from "../models/property/propertyDefinition";
 import type { NodePropertyValues } from "../models/node/nodePropertyValues";
 import type { Node } from "../models/node/node";
 import type { PropertyTab } from "../models/property/propertyTab";
-import {
-  type FormField,
-  type FormFieldValue,
-  type FormTab,
-  type NodeForm,
-  type NodeHeader,
-  type PropertyScalar,
-  type PropertyValueInput,
+import type {
+  FormField,
+  FormFieldValue,
+  FormTab,
+  NodeForm,
+  NodeHeader,
+  PropertyValueInput,
 } from "../types/node.properties.types";
 import { NotFoundError, ValidationError } from "../services/errorService";
 import { UnitOfWork } from "../config/db";
-
-interface StoredValue {
-  valueText: string | null;
-  valueNumber: number | null;
-  valueDate: string | null;
-  valueBoolean: boolean | null;
-}
-
-const EMPTY: StoredValue = { valueText: null, valueNumber: null, valueDate: null, valueBoolean: null };
+import { EMPTY, checkOwnPublished, coerce, isEmpty, toDateString, toFormValue } from "./propertyValueHelper";
 
 export class NodePropertyService {
   constructor(private readonly uow: UnitOfWork) {}
@@ -95,7 +85,7 @@ export class NodePropertyService {
         options: options.filter((o) => o.propertyDefinitionId === def.id).map((o) => o.value),
         values: stored
             .filter((v) => v.propertyDefinitionId === def.id)
-            .map((v) => this.toFormValue(def, v)),
+            .map((v) => toFormValue(def, v)),
       };
       byTab.set(tabKey, [...(byTab.get(tabKey) ?? []), field]);
     }
@@ -114,8 +104,8 @@ export class NodePropertyService {
       title: node.title,
       referenceCode: node.referenceCode ?? null,
       previousReferenceCode: node.previousReferenceCode ?? null,
-      validFrom: this.toDateString(node.validFrom),
-      validTo: this.toDateString(node.validTo),
+      validFrom: toDateString(node.validFrom),
+      validTo: toDateString(node.validTo),
       description: node.description ?? null,
       isPublished: !!node.isPublished,
       rowVersion: Buffer.isBuffer(node.rowVersion) ? node.rowVersion.toString("base64") : null,
@@ -149,7 +139,7 @@ export class NodePropertyService {
     for (const def of defs) {
       result[def.key] = stored
           .filter((v) => v.propertyDefinitionId === def.id)
-          .map((v) => this.toFormValue(def, v));
+          .map((v) => toFormValue(def, v));
     }
     return result;
   }
@@ -204,8 +194,8 @@ export class NodePropertyService {
       let kept = 0;
 
       group.forEach((input, position) => {
-        const { isOwn, publishedText } = this.checkOwnPublished(def, input);
-        const hasValue = !this.isEmpty(input.value);
+        const { isOwn, publishedText } = checkOwnPublished(def, input);
+        const hasValue = !isEmpty(input.value);
         // An unchecked Eget with nothing else in the row means "not filled in": nothing is stored.
         if (!hasValue && isOwn !== true && publishedText === null) return;
 
@@ -226,7 +216,7 @@ export class NodePropertyService {
         rows.push({
           nodeId: node.id,
           propertyDefinitionId: def.id,
-          ...(hasValue ? this.coerce(def, input.value, allowed) : EMPTY),
+          ...(hasValue ? coerce(def, input.value, allowed) : EMPTY),
           valueOrder: rowIndex,
           isOwn,
           publishedText,
@@ -260,132 +250,11 @@ export class NodePropertyService {
   // Helpers
   // ---------------------------------------------------------------------------
 
-  private toFormValue(def: PropertyDefinition, v: NodePropertyValues): FormFieldValue {
-    return {
-      rowIndex: v.valueOrder,
-      value: this.readValue(def, v),
-      isOwn: v.isOwn === null || v.isOwn === undefined ? null : !!v.isOwn,
-      publishedText: v.publishedText ?? null,
-    };
-  }
-
   /**
    * A field on a tab that is retired (or missing) is shown on Allmänt, so its values do not
    * disappear from the form.
    */
   private asTabKey(value: string | null, tabs: PropertyTab[]): string {
     return value && tabs.some((t) => t.key === value) ? value : "allmant";
-  }
-
-  private toDateString(d: unknown): string | null {
-    if (!d) return null;
-    return d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
-  }
-
-  private isEmpty(value: PropertyScalar | undefined): boolean {
-    return value === null || value === undefined || (typeof value === "string" && value.trim() === "");
-  }
-
-  /**
-   * Eget (checkbox) and Publicerad (text box) exist only on fields with hasOwnPublished.
-   * What "Eget" means is not known yet, so it is stored as given and nothing depends on it.
-   */
-  private checkOwnPublished(
-      def: PropertyDefinition,
-      input: PropertyValueInput,
-  ): { isOwn: boolean | null; publishedText: string | null } {
-    const hasOwn = input.isOwn !== null && input.isOwn !== undefined;
-    const published = typeof input.publishedText === "string" ? input.publishedText.trim() : "";
-
-    if ((hasOwn || published !== "") && !def.hasOwnPublished) {
-      throw new ValidationError(`Field '${def.key}' has no Eget/Publicerad columns`);
-    }
-    if (hasOwn && typeof input.isOwn !== "boolean") {
-      throw new ValidationError(`Field '${def.key}': isOwn must be true or false`);
-    }
-    if (input.publishedText !== null && input.publishedText !== undefined && typeof input.publishedText !== "string") {
-      throw new ValidationError(`Field '${def.key}': publishedText must be text`);
-    }
-    return { isOwn: hasOwn ? (input.isOwn as boolean) : null, publishedText: published === "" ? null : published };
-  }
-
-  /** Checks the value against the data type and puts it in the one column that type uses. */
-  private coerce(def: PropertyDefinition, raw: PropertyScalar, allowed: string[]): StoredValue {
-    const bad = (what: string) => new ValidationError(`Field '${def.key}' must be ${what}`);
-
-    switch (def.dataType) {
-      case "text":
-      case "longtext":
-        return { ...EMPTY, valueText: String(raw).trim() };
-
-      case "url": {
-        const text = String(raw).trim();
-        if (!/^https?:\/\/\S+$/i.test(text)) throw bad("a web address starting with http:// or https://");
-        return { ...EMPTY, valueText: text };
-      }
-
-      case "enum": {
-        // the database cannot check enum values (migration 009), so the service does
-        const text = String(raw).trim();
-        if (!allowed.includes(text)) throw bad(`one of: ${allowed.join(", ") || "(no choices defined)"}`);
-        return { ...EMPTY, valueText: text };
-      }
-
-      case "number": {
-        const n = typeof raw === "number" ? raw : Number(String(raw).replace(",", "."));
-        if (!Number.isFinite(n)) throw bad("a number");
-        return { ...EMPTY, valueNumber: n };
-      }
-
-      case "integer": {
-        // heltal (migration 013): stored in value_number like decimals, but must be whole
-        const n = typeof raw === "number" ? raw : Number(String(raw).trim());
-        if (!Number.isSafeInteger(n)) throw bad("a whole number");
-        return { ...EMPTY, valueNumber: n };
-      }
-
-      case "date": {
-        const text = String(raw).trim();
-
-        const hasCorrectFormat = /^\d{4}-\d{2}-\d{2}$/.test(text);
-
-        if (!hasCorrectFormat) {
-          throw bad("a date as YYYY-MM-DD");
-        }
-        const parsedDate = new Date(`${text}T00:00:00.000Z`);
-        const isValidDate =
-            !Number.isNaN(parsedDate.getTime()) &&
-            parsedDate.toISOString().slice(0, 10) === text;
-
-        if (!isValidDate) {
-          throw bad("a date as YYYY-MM-DD");
-        }
-
-        return { ...EMPTY, valueDate: text };
-      }
-      case "boolean": {
-        if (typeof raw === "boolean") return { ...EMPTY, valueBoolean: raw };
-        if (raw === "true" || raw === "false") return { ...EMPTY, valueBoolean: raw === "true" };
-        throw bad("true or false");
-      }
-    }
-  }
-
-  /** The reverse: the value of the one column the data type uses. */
-  private readValue(def: PropertyDefinition, row: NodePropertyValues): PropertyScalar {
-    switch (def.dataType) {
-      case "number":
-      case "integer":
-        return row.valueNumber === null || row.valueNumber === undefined ? null : Number(row.valueNumber);
-      case "date": {
-        const d = row.valueDate;
-        if (!d) return null;
-        return d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
-      }
-      case "boolean":
-        return row.valueBoolean === null || row.valueBoolean === undefined ? null : !!row.valueBoolean;
-      default:
-        return row.valueText ?? null;
-    }
   }
 }
