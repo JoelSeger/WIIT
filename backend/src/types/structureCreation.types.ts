@@ -1,17 +1,5 @@
 import type { StructureFieldInput } from "./structureDetails.types";
 
-export interface NewArchiveCreatorInput {
-  name: string;
-  startYear?: number | null;
-  endYear?: number | null;
-  description?: string | null;
-}
-
-export interface NewArchiveInput {
-  referenceCode: string;
-  name: string;
-}
-
 export interface NewStructureInput {
   code: string;
   name: string;
@@ -42,17 +30,11 @@ export interface CreateStructureRequest {
   /** Set by the controller from the logged-in user. Any value sent by the client is ignored. */
   createdBy: number | null;
 
-  // Välja en befintlig arkivbildare
-  archiveCreatorId?: number;
-
-  // Eller skapa en ny arkivbildare
-  newArchiveCreator?: NewArchiveCreatorInput;
-
-  // Arkiven som strukturen ska kopplas till
-  // Required när man väljer en befintlig struktur
-  archiveId?: number;
-
-  newArchive?: NewArchiveInput;
+  /**
+   * The arkivbildare the structure belongs to. It must already exist: an arkivbildare is made with
+   * POST /api/archive-creators/create, not here.
+   */
+  archiveCreatorId: number;
 
   structure: NewStructureInput;
 }
