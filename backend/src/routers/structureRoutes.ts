@@ -8,6 +8,8 @@ import { StructureCreationController } from "../controllers/structureCreationCon
 import {StructureEditController} from "../controllers/structureEditController";
 import {StructureUnitsService} from "../services/structureUnitsService";
 import { StructureCreationService } from "../services/structureCreatorService";
+import { StructureDeleteService } from "../services/structureDeleteService";
+import {StructureDeleteController} from "../controllers/structureDeleteController";
 
 /**
  * GET /api/structures  - all structures (id, code, name, type …)
@@ -22,6 +24,7 @@ export function createStructureRouter(db: Knex): Router {
   const uow = new UnitOfWork(db);
   const structureEdit= new StructureEditController(new StructureEditService(uow), new StructureUnitsService(uow));
   const creationController = new StructureCreationController(new StructureCreationService(new UnitOfWork(db)));
+  const deletion = new StructureDeleteController(new StructureDeleteService(uow));
 
   // Rework this to fit the current pattern
   router.get("/summaries", controller.findSummaries);
@@ -30,5 +33,6 @@ export function createStructureRouter(db: Knex): Router {
   router.get("/:id/", requireRole("editor"), structureEdit.getDetails);
   router.patch("/:id/edit", requireRole("editor"), structureEdit.edit);
   router.get("/:id/units", requireRole("editor"), structureEdit.getUnits);
+  router.delete("/:id/delete", requireRole("editor"), deletion.deleteStructure);
   return router;
 }
