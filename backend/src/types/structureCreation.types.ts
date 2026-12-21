@@ -1,9 +1,11 @@
 import type { StructureFieldInput } from "./structureDetails.types";
 
 export interface NewStructureInput {
-  code: string;
+  /** klassificering or forvaring. Which types can be created is decided in structureCreatorService. */
+  structureType: string;
   name: string;
-  structure_type: "klassificering";
+  /** Optional. Left out: made from the name ("Arkivförteckning 2024 -" becomes "arkivforteckning_2024"). */
+  code?: string | null;
   version?: string | null;
   description?: string | null;
   validFrom?: Date | null;
@@ -31,10 +33,11 @@ export interface CreateStructureRequest {
   createdBy: number | null;
 
   /**
-   * The arkivbildare the structure belongs to. It must already exist: an arkivbildare is made with
+   * The arkivbildare the structure belongs to. Required for a klassificeringsstruktur, not allowed
+   * for a Förvaring. It must already exist: an arkivbildare is made with
    * POST /api/archive-creators/create, not here.
    */
-  archiveCreatorId: number;
+  archiveCreatorId?: number | null;
 
   structure: NewStructureInput;
 }
