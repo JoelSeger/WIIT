@@ -7,8 +7,12 @@
  the code taken, does the arkivbildare exist) are tested in structureCreatorService.test.ts.
  Since migration 017 the body only has archiveCreatorId (an existing arkivbildare), no archiveId,
  newArchive or newArchiveCreator, so TC475 and TC476 were rewritten under the same ids.
- Covers create: the normal answer, who is saved as the creator, the checks on code, name, the
- tab data, the Beskrivningsfält and the arkivbildare, and how errors from the service are answered.
+ Since the Förvaring change (develop, 2026-12-21) the body has structureType, the code is
+ optional and archiveCreatorId is only checked for its form here (which types need one is
+ decided in the service), so TC470, TC475 and TC476 were updated again under the same ids.
+ Covers create: the normal answer, who is saved as the creator, the checks on structureType,
+ code, name, the tab data, the Beskrivningsfält and archiveCreatorId, and how errors from the
+ service are answered.
 
 
  Test Naming Convention: _TCnnn_<function>_<description> (for verification-doc match!)
@@ -46,7 +50,7 @@ const makeRes = () => {
 
 
 const makeStructure = (overrides: Record<string, unknown> = {}) => ({
-    code: 'KLA-1', name: 'Klassificering', structure_type: 'klassificering', ...overrides,
+    code: 'KLA-1', name: 'Klassificering', structureType: 'klassificering', ...overrides,
 });
 const makeBody = (overrides: Record<string, unknown> = {}) => ({
     archiveCreatorId: 30, structure: makeStructure(), ...overrides,
@@ -134,20 +138,22 @@ describe('StructureCreationController', () => {
 
 
         /*
-         Verifies the code: it must be text, cannot be empty or only spaces, and 50 characters
-         is the longest allowed.
+         Verifies the code: it is optional (left out, null or empty, the service makes one from
+         the name), but when it is sent it must be text, and 50 characters is the longest allowed.
          */
         test('_TC470_create_checksCode', async () =>{
-            for (const code of [undefined, '', '   ', 12]) {
-                await expectRejected(makeBody({ structure: makeStructure({ code }) }), 'Structure code is required.');
+            for (const code of [12, true, {}]) {
+                await expectRejected(makeBody({ structure: makeStructure({ code }) }), 'Structure code must be text.');
             }
             await expectRejected(
                 makeBody({structure: makeStructure({ code: 'a'.repeat(51)}) }), 'Structure code must be at most 50 characters.',
 
             );
 
-            const res = await send(makeBody({ structure: makeStructure({ code: 'a'.repeat(50) }) }));
-            expect(res.status).toHaveBeenCalledWith(201);
+            for (const code of [undefined, null, '', 'a'.repeat(50)]) {
+                const res = await send(makeBody({ structure: makeStructure({ code }) }));
+                expect(res.status).toHaveBeenCalledWith(201);
+            }
 
         });
 
@@ -238,36 +244,37 @@ describe('StructureCreationController', () => {
     describe('create - arkivbildare', () => {
 
         /*
-         Verifies that the id of the arkivbildare is required and must be a whole number
-         above 0.
+         Verifies that an archiveCreatorId that is sent must be a whole number above 0. Left
+         out or null it is passed on to the service, which decides if the type needs one (a
+         Förvaring has none).
          (Before migration 017: _TC475_create_rejectsWrongIds, which also checked archiveId)
          */
         test('_TC475_create_rejectsWrongArchiveCreatorId', async () =>{
-            for (const id of [undefined, 0, -1, 1.5, '30', null]){
-                await expectRejected(
-                    makeBody({ archiveCreatorId: id }), 'archiveCreatorId is required and must be a positive integer.',
-                );
+            for (const id of [0, -1, 1.5, '30']){
+                await expectRejected(makeBody({ archiveCreatorId: id }), 'archiveCreatorId must be a positive integer.');
+            }
+
+            for (const id of [undefined, null]) {
+                const res = await send(makeBody({ archiveCreatorId: id }));
+                expect(res.status).toHaveBeenCalledWith(201);
             }
         });
 
 
         /*
-         Verifies that the old ways of choosing an archive or an arkivbildare (archiveId,
-         newArchive, newArchiveCreator) are not enough any more: without archiveCreatorId
-         the body is refused.
-         (Before migration 017: _TC476_create_rejectsNewArchiveOrCreatorWithoutName)
+         Verifies that structureType is required and must be text that is not empty. Which
+         types can be created (klassificering, forvaring) is checked in the service, so any
+         text is passed on.
+         (Before migration 017: _TC476_create_rejectsNewArchiveOrCreatorWithoutName,
+          then until the Förvaring change: _TC476_create_rejectsOldArchiveFieldsWithoutArchiveCreatorId)
          */
-        test('_TC476_create_rejectsOldArchiveFieldsWithoutArchiveCreatorId', async () =>{
-            const oldBodies = [
-                {archiveId: 20},
-                {newArchive: { referenceCode: 'SE/1', name: 'Nytt arkiv' }},
-                {newArchiveCreator: { name: 'Ny bildare' }},
-            ];
-            for (const old of oldBodies) {
-                await expectRejected(
-                    { structure: makeStructure(), ...old }, 'archiveCreatorId is required and must be a positive integer.',
-                );
+        test('_TC476_create_requiresStructureType', async () =>{
+            for (const structureType of [undefined, null, '', '   ', 5]) {
+                await expectRejected(makeBody({ structure: makeStructure({ structureType }) }), 'structureType is required.');
             }
+
+            const res = await send(makeBody({ archiveCreatorId: undefined, structure: makeStructure({ structureType: 'forvaring' }) }));
+            expect(res.status).toHaveBeenCalledWith(201);
         });
 
     });

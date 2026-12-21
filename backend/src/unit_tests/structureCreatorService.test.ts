@@ -1,15 +1,18 @@
 /**
  Unit tests for StructureCreationService (services/structureCreatorService.ts).
  The service gets its repositories from a UnitOfWork. The test gives it a fake one:
- uow.repos holds plain objects full of jest.fn() (structures, archiveCreators and
- dbStructureTabData), and uow.run, which normally opens a transaction, just runs the work
- right away with those same objects. Nothing here touches any db.
- Since migration 017 a structure belongs directly to an EXISTING arkivbildare
+ uow.repos holds plain objects full of jest.fn() (structures, archiveCreators,
+ dbStructureTabData and changeLog), and uow.run, which normally opens a transaction, just
+ runs the work right away with those same objects. Nothing here touches any db.
+ Since migration 017 a klassificering belongs directly to an EXISTING arkivbildare
  (archiveCreatorId). The service no longer makes archives or arkivbildare (that is
  ArchiveCreatorService), so the old tests for that were rewritten under the same ids.
- Covers create from start to end: the checks on code, name and archiveCreatorId, the
- duplicate code check, the arkivbildare lookup, the default values the new structure gets,
- the tab data (Under arbete, Listas i navigatorn, Beskrivningsfält) and Föregående version.
+ Since the Förvaring change (develop, 2026-12-21) the code is optional (made from the name
+ when left out), so TC045 and TC061 were rewritten under the same ids as well.
+ Covers create from start to end: the checks on name and archiveCreatorId, the code (sent or
+ made from the name, duplicates), the arkivbildare lookup, the default values the new
+ structure gets, the tab data (Under arbete, Listas i navigatorn, Beskrivningsfält),
+ Föregående version and the change log entry.
 
 
  Test Naming Convention: _TCnnn_<function>_<description> (for verification-doc match!)
@@ -75,7 +78,7 @@ const makeRequest = (overrides: Partial<CreateStructureRequest> = {}): CreateStr
     structure: {
         code: 'KLA-1',
         name: 'Klassificering',
-        structure_type: 'klassificering',
+        structureType: 'klassificering',
 
     },
     ...overrides,
@@ -83,7 +86,7 @@ const makeRequest = (overrides: Partial<CreateStructureRequest> = {}): CreateStr
 
 // Same request, with extra fields inside "structure"
 const withStructure = (extra: Partial<CreateStructureRequest['structure']>) =>
-    makeRequest({ structure: { code: 'KLA-1', name: 'Klassificering', structure_type: 'klassificering', ...extra } });
+    makeRequest({ structure: { code: 'KLA-1', name: 'Klassificering', structureType: 'klassificering', ...extra } });
 
 
 // ──────────────────────────────────────
@@ -94,6 +97,7 @@ describe('StructureCreationService', () =>{
     let creators: { findById: jest.Mock; create: jest.Mock };
     let structures: { findByCode: jest.Mock; findById: jest.Mock; create: jest.Mock };
     let tabData: { find: jest.Mock; save: jest.Mock; findDefinitions: jest.Mock };
+    let changeLog: { record: jest.Mock };
     let uow: { repos: unknown; run: jest.Mock };
     let service: StructureCreationService;
 
@@ -103,6 +107,7 @@ describe('StructureCreationService', () =>{
         creators = { findById: jest.fn(), create: jest.fn() };
         structures = { findByCode: jest.fn(), findById: jest.fn(), create: jest.fn() };
         tabData = { find: jest.fn(), save: jest.fn(), findDefinitions: jest.fn() };
+        changeLog = { record: jest.fn() };
 
         structures.findByCode.mockResolvedValue(undefined);
         structures.create.mockResolvedValue(makeStructure());
@@ -115,6 +120,7 @@ describe('StructureCreationService', () =>{
             structures,
             archiveCreators: creators,
             dbStructureTabData: tabData,
+            changeLog,
         };
         uow = {
             repos,
@@ -130,31 +136,34 @@ describe('StructureCreationService', () =>{
     describe('create - before the transaction', () =>{
 
         /*
-         Verifies that a code made of only spaces counts as missing: we get a ValidationError
-         and the service stops before it even looks for duplicates or opens a transaction.
+         Verifies that a code made of only spaces, null or no code at all counts as "not sent":
+         the code is then made from the name, without accents and with _ between the words.
+         (Before the Förvaring change: _TC045_create_rejectsBlankCode)
          */
-        test('_TC045_create_rejectsBlankCode', async () =>{
-            const request =makeRequest({ structure: { code: '   ', name: 'Namn', structure_type: 'klassificering' } });
+        test('_TC045_create_makesCodeFromNameWhenNoneSent', async () =>{
+            for (const code of ['   ', null, undefined]) {
+                structures.create.mockClear();
+                await service.create(withStructure({ code, name: 'Förvaring 2024 -' }));
 
-            await expect(service.create(request)).rejects.toThrow(ValidationError);
-            await expect(service.create(request)).rejects.toThrow('Structure code is required.');
-            expect(structures.findByCode).not.toHaveBeenCalled();
-            expect(uow.run).not.toHaveBeenCalled();
-
+                expect(structures.create).toHaveBeenCalledWith(expect.objectContaining({
+                    code: 'forvaring_2024', name: 'Förvaring 2024 -',
+                }));
+            }
         });
 
 
         /*
-         Verifies that a code that is already taken gives a ConflictError and that no
-         transaction is started, so nothing gets written.
+         Verifies that a code that is already taken gives a ConflictError and that nothing
+         gets written: no structure and no change log entry.
          */
         test('_TC046_create_rejectsCodeThatAlreadyExists', async () =>{
             structures.findByCode.mockResolvedValue(makeStructure());
 
             await expect(service.create(makeRequest())).rejects.toThrow(ConflictError);
             await expect(service.create(makeRequest())).rejects.toThrow("A structure with code 'KLA-1' already exists.");
-            expect(uow.run).not.toHaveBeenCalled();
+            expect(structures.findByCode).toHaveBeenCalledWith('KLA-1');
             expect(structures.create).not.toHaveBeenCalled();
+            expect(changeLog.record).not.toHaveBeenCalled();
 
         });
 
@@ -169,7 +178,8 @@ describe('StructureCreationService', () =>{
          and the new structure points at it directly (migration 017, no archive in between).
          No arkivbildare is created here. Also checks the defaults the structure gets when
          only code and name are sent (klassificering, unpublished, language 'swe', rest null),
-         and that the result has the structure and its tab data.
+         that the result has the structure and its tab data, and that the creation is written
+         to the change log (F7).
          (Before migration 017: _TC047_create_linksStructureToExistingArchive)
          */
         test('_TC047_create_makesStructureUnderExistingArchiveCreator', async () =>{
@@ -194,20 +204,34 @@ describe('StructureCreationService', () =>{
             expect(result.structure.id).toBe(10);
             expect(tabData.find).toHaveBeenCalledWith(10);
             expect(result.tabData).toEqual({ isUnderWork: false, isListedInNavigator: true, fields: [] });
+
+            expect(changeLog.record).toHaveBeenCalledTimes(1);
+            expect(changeLog.record).toHaveBeenCalledWith({
+                entityType: 'structure',
+                entityId: 10,
+                structureId: 10,
+                action: 'create',
+                oldValue: null,
+                newValue: JSON.stringify(makeStructure()),
+                comment: null,
+                changedBy: 7,
+            });
         });
 
 
         /*
-         Verifies that a request without archiveCreatorId is a ValidationError: a structure
+         Verifies that a klassificering without archiveCreatorId is a ValidationError: it
          always has to belong to an arkivbildare. The service stops before it looks for
          duplicates or opens a transaction.
          (Before migration 017: _TC048_create_throwsWhenArchiveNotFound)
          */
         test('_TC048_create_rejectsMissingArchiveCreatorId', async () =>{
-            const request = makeRequest({ archiveCreatorId: undefined as unknown as number });
+            const request = makeRequest({ archiveCreatorId: undefined });
 
             await expect(service.create(request)).rejects.toThrow(ValidationError);
-            await expect(service.create(request)).rejects.toThrow('archiveCreatorId is required.');
+            await expect(service.create(request)).rejects.toThrow(
+                "archiveCreatorId is required for a structure of type 'klassificering'.",
+            );
             expect(structures.findByCode).not.toHaveBeenCalled();
             expect(uow.run).not.toHaveBeenCalled();
         });
@@ -335,7 +359,7 @@ describe('StructureCreationService', () =>{
          */
 
         test('_TC058_create_rejectsBlankName', async () =>{
-            const request =makeRequest({structure: { code: 'KLA-1',name: '  ', structure_type: 'klassificering' } });
+            const request =makeRequest({structure: { code: 'KLA-1',name: '  ', structureType: 'klassificering' } });
 
             await expect(service.create(request)).rejects.toThrow('Structure name is required.');
             expect(structures.findByCode).not.toHaveBeenCalled();
@@ -368,13 +392,15 @@ describe('StructureCreationService', () =>{
 
         /*
          Verifies that archiveCreatorId null is rejected the same way as a missing one,
-         a structure always has to belong to an arkivbildare.
+         a klassificering always has to belong to an arkivbildare.
          (Before migration 017: _TC060_create_rejectsRequestWithoutAnyArchive)
          */
         test('_TC060_create_rejectsNullArchiveCreatorId', async() =>{
-            const request = makeRequest({ archiveCreatorId: null as unknown as number });
+            const request = makeRequest({ archiveCreatorId: null });
 
-            await expect(service.create(request)).rejects.toThrow('archiveCreatorId is required.');
+            await expect(service.create(request)).rejects.toThrow(
+                "archiveCreatorId is required for a structure of type 'klassificering'.",
+            );
             expect(uow.run).not.toHaveBeenCalled();
             expect(structures.create).not.toHaveBeenCalled();
 
@@ -382,15 +408,25 @@ describe('StructureCreationService', () =>{
 
 
         /*
-         Verifies that a request where code and name are missing completely (not just blank)
-         is handled the same way and doesn't crash on the trim.
+         Verifies that a code made from the name gets _2, _3 … after it when it is taken
+         (instead of a ConflictError), and that it is cut so it never gets longer than the 50
+         characters the code column allows, also with the number after it.
+         (Before the Förvaring change: _TC061_create_rejectsMissingCode)
          */
-        test('_TC061_create_rejectsMissingCode', async () =>{
-            const request = makeRequest({
-                structure: { structure_type: 'klassificering' } as unknown as CreateStructureRequest['structure'],
-            });
+        test('_TC061_create_addsNumberWhenMadeCodeIsTaken', async () =>{
+            const taken = new Set(['klassificering', 'klassificering_2']);
+            structures.findByCode.mockImplementation(async (code: string) =>
+                (taken.has(code) ? makeStructure({ code }) : undefined));
 
-            await expect(service.create(request)).rejects.toThrow('Structure code is required.');
+            await service.create(withStructure({ code: undefined }));
+            expect(structures.create).toHaveBeenLastCalledWith(expect.objectContaining({ code: 'klassificering_3' }));
+
+            const longName = 'a'.repeat(60);
+            taken.add('a'.repeat(50));
+            await service.create(withStructure({ code: undefined, name: longName }));
+            expect(structures.create).toHaveBeenLastCalledWith(
+                expect.objectContaining({ code: `${'a'.repeat(48)}_2` }),
+            );
         });
 
 
@@ -405,7 +441,7 @@ describe('StructureCreationService', () =>{
                 structure: {
                     code: 'KLA-2',
                     name: 'Med allt',
-                    structure_type: 'klassificering',
+                    structureType: 'klassificering',
                     description:'En beskrivning',
                     validFrom,
                     validTo,
@@ -435,6 +471,79 @@ describe('StructureCreationService', () =>{
             }));
         });
 
+
+    });
+
+
+
+    describe('create - Förvaring and other types', () =>{
+
+        /*
+         Verifies that a Förvaring is created without an arkivbildare: none is looked up, the
+         structure gets archiveCreatorId null and its own type, and the creation is written to
+         the change log. Leaving archiveCreatorId out and sending null both work.
+         */
+        test('_TC516_create_makesForvaringWithoutArchiveCreator', async () =>{
+            const forvaring = makeStructure({ id: 11, code: 'FOR-1', name: 'Förvaring', structureType: 'forvaring' });
+            structures.create.mockResolvedValue(forvaring);
+
+            for (const archiveCreatorId of [undefined, null]) {
+                const result = await service.create(makeRequest({
+                    archiveCreatorId,
+                    structure: { code: 'FOR-1', name: 'Förvaring', structureType: 'forvaring' },
+                }));
+
+                expect(structures.create).toHaveBeenLastCalledWith(expect.objectContaining({
+                    code: 'FOR-1', structureType: 'forvaring', archiveCreatorId: null,
+                }));
+                expect(result.structure).toBe(forvaring);
+            }
+
+            expect(creators.findById).not.toHaveBeenCalled();
+            expect(changeLog.record).toHaveBeenCalledTimes(2);
+            expect(changeLog.record).toHaveBeenLastCalledWith(expect.objectContaining({
+                entityType: 'structure', entityId: 11, action: 'create',
+            }));
+        });
+
+
+        /*
+         Verifies that a Förvaring with an archiveCreatorId is refused, because a Förvaring
+         does not belong to an arkivbildare. Nothing is looked up or written.
+         */
+        test('_TC517_create_rejectsForvaringWithArchiveCreator', async () =>{
+            const request = makeRequest({
+                archiveCreatorId: 30,
+                structure: { code: 'FOR-1', name: 'Förvaring', structureType: 'forvaring' },
+            });
+
+            await expect(service.create(request)).rejects.toThrow(ValidationError);
+            await expect(service.create(request)).rejects.toThrow(
+                "A structure of type 'forvaring' does not belong to an arkivbildare.",
+            );
+            expect(uow.run).not.toHaveBeenCalled();
+            expect(creators.findById).not.toHaveBeenCalled();
+            expect(structures.create).not.toHaveBeenCalled();
+        });
+
+
+        /*
+         Verifies that only klassificering and forvaring can be created. An arkivschema (it is
+         only imported), an unknown type, and a name that only exists on every JavaScript object
+         ('constructor') are all refused before anything is looked up or written.
+         */
+        test('_TC518_create_rejectsTypeThatCannotBeCreated', async () =>{
+            for (const structureType of ['arkivschema', 'okänd', 'constructor']) {
+                const request = withStructure({ structureType });
+
+                await expect(service.create(request)).rejects.toThrow(ValidationError);
+                await expect(service.create(request)).rejects.toThrow(
+                    `A structure of type '${structureType}' cannot be created.`,
+                );
+            }
+            expect(uow.run).not.toHaveBeenCalled();
+            expect(structures.create).not.toHaveBeenCalled();
+        });
 
     });
 
