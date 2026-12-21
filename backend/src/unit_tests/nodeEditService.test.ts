@@ -9,7 +9,7 @@
  the tests decide what those two answers are.
  Covers editNode (only real changes are saved, the date and reference code checks, the
  property fields, the change log row and the check that nobody else changed the node) and
- publishUnpublishNode.
+ publish UnpublishNode.
 
 
  Test Naming Convention: _TCnnn_<function>_<description> (for verification-doc match!)
@@ -52,7 +52,6 @@ const makeNode = (overrides: Partial<Node> = {}): Node => ({
     ...overrides,
 });
 
-// What getForm gives back, the service only passes it on
 const FORM = { nodeId: 5, nodeTypeCode: 'process' };
 
 
@@ -65,7 +64,7 @@ describe('NodeEditService', () => {
         findById: jest.Mock;
         updateAttributes: jest.Mock;
         existsReferenceCodeInStructure: jest.Mock;
-        flipPublished: jest.Mock;
+        setPublished: jest.Mock;
     };
     let changeLog: { record: jest.Mock };
     let properties: { snapshotValues: jest.Mock; saveValuesInTransaction: jest.Mock; getForm: jest.Mock };
@@ -78,7 +77,7 @@ describe('NodeEditService', () => {
             findById: jest.fn(),
             updateAttributes: jest.fn(),
             existsReferenceCodeInStructure: jest.fn(),
-            flipPublished: jest.fn(),
+            setPublished: jest.fn(),
         };
         changeLog = { record: jest.fn() };
         properties = { snapshotValues: jest.fn(), saveValuesInTransaction: jest.fn(), getForm: jest.fn() };
@@ -366,56 +365,58 @@ describe('NodeEditService', () => {
     describe('publishUnpublishNode', () => {
 
         /*
-         Verifies publishing: the repository switches the status and gives the node back, and
-         the change log says 'publish' with false as the old value and true as the new one.
+         Verifies publishing an unpublished node: the new state is saved and the node comes back
+         with it. The change log says 'publish', and the old and new value are JSON objects,
+         since the CHECK on change_log does not accept a plain true or false.
          */
         test('_TC441_publishUnpublishNode_logsPublish', async () => {
-            const published = makeNode({ isPublished: true });
-            nodes.flipPublished.mockResolvedValue(published);
-
-            const result = await service.publishUnpublishNode(5, 7);
+            const result = await service.publishUnpublishNode(5, true, 7);
 
             expect(uow.run).toHaveBeenCalledTimes(1);
-            expect(nodes.flipPublished).toHaveBeenCalledWith(5);
+            expect(nodes.findById).toHaveBeenCalledWith(5);
+            expect(nodes.setPublished).toHaveBeenCalledWith(5, true);
             expect(changeLog.record).toHaveBeenCalledTimes(1);
             expect(changeLog.record).toHaveBeenCalledWith({
                 entityType: 'node',
                 entityId: 5,
                 structureId: 10,
                 action: 'publish',
-                oldValue: 'false',
-                newValue: 'true',
+                oldValue: '{"isPublished":false}',
+                newValue: '{"isPublished":true}',
                 comment: 'Changed the published status',
                 changedBy: 7,
             });
-            expect(result).toBe(published);
+            expect(result).toEqual(makeNode({ isPublished: true }));
         });
 
 
         /*
-         Verifies the other direction: a node that was published becomes unpublished, and the
-         change log says 'unpublish' with the values the other way around.
+         Verifies the other direction: a published node becomes unpublished, and the change log
+         says 'unpublish' with the values the other way around. Without a logged-in user the
+         row has null as changedBy.
          */
         test('_TC442_publishUnpublishNode_logsUnpublish', async () => {
-            nodes.flipPublished.mockResolvedValue(makeNode({ isPublished: false }));
+            nodes.findById.mockResolvedValue(makeNode({ isPublished: true }));
 
-            const result = await service.publishUnpublishNode(5, 7);
+            const result = await service.publishUnpublishNode(5, false, null);
 
+            expect(nodes.setPublished).toHaveBeenCalledWith(5, false);
             expect(changeLog.record).toHaveBeenCalledWith(expect.objectContaining({
-                action: 'unpublish', oldValue: 'true', newValue: 'false',
+                action: 'unpublish', oldValue: '{"isPublished":true}', newValue: '{"isPublished":false}', changedBy: null,
             }));
             expect(result.isPublished).toBe(false);
         });
 
 
         /*
-         Verifies that a node that does not exist gives the NotFoundError from the repository
-         and that nothing is logged.
+         Verifies that a node that does not exist gives a NotFoundError, and that nothing is
+         saved or logged.
          */
-        test('_TC443_publishUnpublishNode_rejectsMissingNode', async () => {
-            nodes.flipPublished.mockRejectedValue(new NotFoundError('Node 99 was not found'));
+        test('_TC443_publishUnpublishNode_rejectsMissingNode', async () =>{
+            nodes.findById.mockResolvedValue(undefined);
 
-            await expect(service.publishUnpublishNode(99, 7)).rejects.toThrow(NotFoundError);
+            await expect(service.publishUnpublishNode(99, true, 7)).rejects.toThrow(NotFoundError);
+            expect(nodes.setPublished).not.toHaveBeenCalled();
             expect(changeLog.record).not.toHaveBeenCalled();
         });
 
