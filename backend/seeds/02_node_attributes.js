@@ -81,14 +81,14 @@ const REFERENCES = [
   { key: 'referens_titel',     label: 'Titel',        data_type: 'text',    sort_order: 91 },
   { key: 'referens_lank',      label: 'Filnamn/Länk', data_type: 'text',    sort_order: 92 },
   { key: 'referens_typ',       label: 'Typ',          data_type: 'text',    sort_order: 93 },
-  { key: 'referens_publicera', label: 'Publicera',    data_type: 'boolean', sort_order: 94 },
+  { key: 'referens_publicera', label: 'Publicera referens', data_type: 'boolean', sort_order: 94, help_text: 'Visar referensen för allmänheten. Påverkar inte om noden är publicerad.' },
 ].map((d) => ({ ...d, tab_key: 'referenser', group_key: 'referens', is_repeatable: true }));
 
 // Allmänt for the three upper levels
 const UPPER_GENERAL = [
   { key: 'kortnamn',        label: 'Kort namn',       sort_order: 1 },
   { key: 'publikt_namn',    label: 'Publikt namn',    sort_order: 2 },
-  { key: 'kortbeskrivning', label: 'Kortbeskrivning', sort_order: 3, data_type: 'longtext' },
+  { key: 'kortbeskrivning', label: 'Kort beskrivning', sort_order: 3, data_type: 'longtext' },
 ].map((d) => ({ ...d, tab_key: 'allmant' }));
 
 const BY_TYPE = {
