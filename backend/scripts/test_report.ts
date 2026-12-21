@@ -134,6 +134,26 @@ if (existsSync(integrationPath) && Math.abs(statSync(integrationPath).mtimeMs - 
     }
 }
 
+// Frontend unit tests (Vitest, frontend/src/unit_tests_vitest), from their own XML written by `ng test`.
+// Shown in a separate table at the bottom. Skipped if the file is missing or not from this test run.
+const frontendPath = `${reportsDir}/junit-frontend.xml`;
+if (existsSync(frontendPath) && Math.abs(statSync(frontendPath).mtimeMs - junitMtime) < 5 * 60 * 1000) {
+    const frontendXml = readFileSync(frontendPath, 'utf8');
+    md += '\n## 🖥️ Frontend Unit Tests (Vitest)\n\n';
+    md += '| ID | Class – function | Status |\n';
+    md += '|----|------------------|--------|\n';
+    for (const [, attrs, body = ''] of frontendXml.matchAll(testcaseRe)) {
+        // "LoginComponent &gt; _FT001_onSubmit_doesNotLogInWhenFormIsEmpty" → LoginComponent, FT001 + the rest
+        const fullName = (attrs.match(/\bname="([^"]*)"/) || [])[1] || '';
+        const className = fullName.split(' &gt; ')[0];
+        const m = fullName.match(/_([^_\s]+)_(.+)$/);
+        const id = m ? m[1] : '—';
+        const what = m ? m[2] : fullName;
+        const failed = body.includes('<failure') || body.includes('<error');
+        md += `| ${id} | \`${className}\` – ${what} | ${failed ? '❌ Failed' : '✅ Passed'} |\n`;
+    }
+}
+
 writeFileSync(summaryLatest, md);
 const archiveMd = `${reportsDir}/test-summary_${ts}.md`;
 writeFileSync(archiveMd, md);
