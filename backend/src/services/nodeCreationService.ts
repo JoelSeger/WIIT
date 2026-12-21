@@ -28,6 +28,12 @@ export interface AllowedNodeType {
   description: string | null;
 }
 
+/**
+ * Structure types without placement rules: any of their node types may lie at the top or under any
+ * other node. A Förvaring is built freely by the users.
+ */
+const FREE_STRUCTURE_TYPES = new Set(["forvaring"]);
+
 export class NodeCreationService {
   constructor(private readonly uow: UnitOfWork, private readonly properties: NodeEditProperties = new NodePropertyService(uow)) {}
 
@@ -42,16 +48,21 @@ export class NodeCreationService {
     const structure = await repos.structures.findById(structureId);
     if (!structure) throw new NotFoundError(`Structure ${structureId} was not found`);
 
+    const isFree = FREE_STRUCTURE_TYPES.has(structure.structureType);
     let types;
     if (parentId === null) {
-      types = await repos.nodeTypes.findAllowedRoots(structure.structureType);
+      types = isFree
+        ? await repos.nodeTypes.findActiveByStructureType(structure.structureType)
+        : await repos.nodeTypes.findAllowedRoots(structure.structureType);
     } else {
       const parent = await repos.nodes.findById(parentId);
       if (!parent) throw new NotFoundError(`Parent node ${parentId} was not found`);
       if (parent.structureId !== structureId) {
         throw new ValidationError("Parent node must belong to the same structure");
       }
-      types = await repos.nodeTypes.findAllowedChildren(parent.nodeTypeId, structure.structureType);
+      types = isFree
+        ? await repos.nodeTypes.findActiveByStructureType(structure.structureType)
+        : await repos.nodeTypes.findAllowedChildren(parent.nodeTypeId, structure.structureType);
     }
 
     return types.map((t) => ({ code: t.code, name: t.name, description: t.description ?? null }));
@@ -75,10 +86,11 @@ export class NodeCreationService {
         );
       }
 
+      const isFree = FREE_STRUCTURE_TYPES.has(structure.structureType);
       if (data.parentId === null) {
         // Which types may be a top node is data: node_types.can_be_root (migration 012).
         // In which kind of structure was checked above (the type's own structure_type).
-        if (!childType.canBeRoot) {
+        if (!isFree && !childType.canBeRoot) {
           throw new ValidationError(
             `Node type '${data.nodeTypeCode}' is not allowed as a root node in a ${structure.structureType} structure`,
           );
@@ -89,7 +101,7 @@ export class NodeCreationService {
         if (parent.structureId !== data.structureId) {
           throw new ValidationError("Parent node must belong to the same structure");
         }
-        const isAllowed = await repos.nodeTypes.isAllowedChild(parent.nodeTypeId, childType.id);
+        const isAllowed = isFree || await repos.nodeTypes.isAllowedChild(parent.nodeTypeId, childType.id);
         if (!isAllowed) {
           throw new ValidationError(`Node type '${data.nodeTypeCode}' is not allowed under this parent`);
         }

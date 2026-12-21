@@ -14,8 +14,15 @@ function validateBody(body: unknown): void {
     throw new ValidationError("Structure data is required.");
   }
   const s = b.structure;
-  if (typeof s.code !== "string" || s.code.trim() === "") throw new ValidationError("Structure code is required.");
-  if (s.code.trim().length > 50) throw new ValidationError("Structure code must be at most 50 characters.");
+  // Which types can be created, and which need an arkivbildare, is checked in the service.
+  if (typeof s.structureType !== "string" || s.structureType.trim() === "") {
+    throw new ValidationError("structureType is required.");
+  }
+  // The code is optional: without it the service makes one from the name.
+  if (s.code !== undefined && s.code !== null) {
+    if (typeof s.code !== "string") throw new ValidationError("Structure code must be text.");
+    if (s.code.trim().length > 50) throw new ValidationError("Structure code must be at most 50 characters.");
+  }
   if (typeof s.name !== "string" || s.name.trim() === "") throw new ValidationError("Structure name is required.");
   if (s.name.trim().length > 255) throw new ValidationError("Structure name must be at most 255 characters.");
 
@@ -25,9 +32,8 @@ function validateBody(body: unknown): void {
   if (s.isListedInNavigator !== undefined) parseBoolean(s.isListedInNavigator, "structure.isListedInNavigator");
   if (s.fields !== undefined && s.fields !== null) parseStructureFields(s.fields);
 
-  // The arkivbildare the structure belongs to: required, and it must already exist.
-  if (!isPositiveInt(b.archiveCreatorId)) {
-    throw new ValidationError("archiveCreatorId is required and must be a positive integer.");
+  if (b.archiveCreatorId !== undefined && b.archiveCreatorId !== null && !isPositiveInt(b.archiveCreatorId)) {
+    throw new ValidationError("archiveCreatorId must be a positive integer.");
   }
 }
 
@@ -36,7 +42,7 @@ export class StructureCreationController extends BaseController {
     super();
   }
 
-  /** POST /api/structures */
+  /** POST /api/structures/create */
   create = async (req: Request, res: Response): Promise<void> => {
     try {
       validateBody(req.body);

@@ -1,12 +1,28 @@
 import type { Structure } from "../models/structure/structure";
-
-import type {
-  CreateStructureRequest,
-} from "../types/structureCreation.types";
 import type { StructureTabData, StructureTabDataPatch } from "../models/structure/structureTabData";
+import type { Repositories } from "../repos/repositories";
+import type { CreateStructureRequest } from "../types/structureCreation.types";
+import { slug } from "../ead/eadImport";
 import { ConflictError, NotFoundError, ValidationError } from "./errorService";
 import { assertValidPreviousVersion, validateFieldInputs } from "./structureTabDataRules";
 import { UnitOfWork } from "../config/db";
+
+type CreatableType = Extract<Structure["structureType"], "klassificering" | "forvaring">;
+
+/**
+ * The structure types that can be created, and whether a structure of the type belongs to an
+ * arkivbildare. A type that is not here cannot be created (an arkivschema is only imported).
+ * The rule comes from the standards, not from a setting, so it is code and not a table.
+ */
+const STRUCTURE_TYPE_RULES: Record<CreatableType, { needsArchiveCreator: boolean }> = {
+  klassificering: { needsArchiveCreator: true },
+  forvaring: { needsArchiveCreator: false },
+};
+
+const isCreatable = (type: string): type is CreatableType => Object.hasOwn(STRUCTURE_TYPE_RULES, type);
+
+/** structures.code is at most 50 characters. */
+const MAX_CODE = 50;
 
 export interface CreateStructureResult {
   structure: Structure;
@@ -15,8 +31,9 @@ export interface CreateStructureResult {
 }
 
 /**
- * Creates a klassificeringsstruktur under an EXISTING arkivbildare (migration 017: the structure
- * points at its arkivbildare directly, with no arkiv in between).
+ * Creates an empty, unpublished structure: a klassificeringsstruktur under an EXISTING arkivbildare
+ * (the structure points at it directly, with no arkiv in between), or a Förvaring, which belongs to
+ * no arkivbildare.
  *
  * Making an arkivbildare is not done here: that is ArchiveCreatorService (POST
  * /api/archive-creators/create). This service only checks that the arkivbildare it is given exists.
@@ -24,45 +41,47 @@ export interface CreateStructureResult {
 export class StructureCreationService {
   constructor(private readonly uow: UnitOfWork) {}
 
-  async create(
-      request: CreateStructureRequest,
-  ): Promise<CreateStructureResult> {
-    const code = request.structure.code?.trim();
+  async create(request: CreateStructureRequest): Promise<CreateStructureResult> {
+    const { structureType } = request.structure;
     const name = request.structure.name?.trim();
-    if (!code) throw new ValidationError("Structure code is required.");
     if (!name) throw new ValidationError("Structure name is required.");
-    if (request.archiveCreatorId === undefined || request.archiveCreatorId === null) {
-      throw new ValidationError("archiveCreatorId is required.");
+    if (!isCreatable(structureType)) {
+      throw new ValidationError(`A structure of type '${structureType}' cannot be created.`);
     }
 
-    if (await this.uow.repos.structures.findByCode(code)) {
-      throw new ConflictError(`A structure with code '${code}' already exists.`);
+    const archiveCreatorId = request.archiveCreatorId ?? null;
+    const { needsArchiveCreator } = STRUCTURE_TYPE_RULES[structureType];
+    if (needsArchiveCreator && archiveCreatorId === null) {
+      throw new ValidationError(`archiveCreatorId is required for a structure of type '${structureType}'.`);
+    }
+    if (!needsArchiveCreator && archiveCreatorId !== null) {
+      throw new ValidationError(`A structure of type '${structureType}' does not belong to an arkivbildare.`);
     }
 
+    // One transaction: if a step fails, nothing is saved.
     return this.uow.run(async (repos) => {
 
       // 1. The arkivbildare the structure belongs to must exist
-      const creator = await repos.archiveCreators.findById(request.archiveCreatorId);
-      if (!creator) {
+      if (archiveCreatorId !== null && !(await repos.archiveCreators.findById(archiveCreatorId))) {
         throw new NotFoundError("Archive creator not found.");
-      } 
+      }
 
       // 2. The Allmänt / Beskrivning tabs: checked before anything about the structure is written.
       const previousStructureId = request.structure.previousStructureId ?? null;
       if (previousStructureId !== null) {
-        await assertValidPreviousVersion(repos.structures, null, "klassificering", previousStructureId);
+        await assertValidPreviousVersion(repos.structures, null, structureType, previousStructureId);
       }
       const fieldValues = request.structure.fields && request.structure.fields.length > 0
-          ? validateFieldInputs(await repos.dbStructureTabData.findDefinitions("klassificering"), request.structure.fields)
+          ? validateFieldInputs(await repos.dbStructureTabData.findDefinitions(structureType), request.structure.fields)
           : [];
 
-      // 3. Create the structure, directly under its arkivbildare
+      // 3. Create the structure
       const now = new Date();
 
       const structure = await repos.structures.create({
-        code,
+        code: await this.chooseCode(repos, request.structure.code, name),
         name,
-        structureType: "klassificering",
+        structureType,
         description: request.structure.description ?? null,
         validFrom: request.structure.validFrom ?? null,
         validTo: request.structure.validTo ?? null,
@@ -73,7 +92,7 @@ export class StructureCreationService {
         license: request.structure.license ?? null,
         version: request.structure.version ?? null,
         previousStructureId,
-        archiveCreatorId: creator.id,
+        archiveCreatorId,
         externalId: request.structure.externalId ?? null,
         createdAt: now,
         createdBy: request.createdBy,
@@ -92,10 +111,44 @@ export class StructureCreationService {
         await repos.dbStructureTabData.save(structure.id, tabDataPatch, request.createdBy);
       }
 
+      // 5. Traceability
+      await repos.changeLog.record({
+        entityType: "structure",
+        entityId: structure.id,
+        structureId: structure.id,
+        action: "create",
+        oldValue: null,
+        newValue: JSON.stringify(structure),
+        comment: null,
+        changedBy: request.createdBy,
+      });
+
       return {
         structure,
         tabData: await repos.dbStructureTabData.find(structure.id),
       };
     });
+  }
+
+  /**
+   * A code that was sent is used as it is and must be free. Otherwise it is made from the name, the
+   * same way as in the import, with _2, _3 … after it when the code is taken.
+   */
+  private async chooseCode(repos: Repositories, sent: string | null | undefined, name: string): Promise<string> {
+    const wanted = sent?.trim();
+    if (wanted) {
+      if (await repos.structures.findByCode(wanted)) {
+        throw new ConflictError(`A structure with code '${wanted}' already exists.`);
+      }
+      return wanted;
+    }
+
+    const base = slug(name);
+    let code = base.slice(0, MAX_CODE);
+    for (let i = 2; await repos.structures.findByCode(code); i++) {
+      const suffix = `_${i}`;
+      code = base.slice(0, MAX_CODE - suffix.length) + suffix;
+    }
+    return code;
   }
 }
