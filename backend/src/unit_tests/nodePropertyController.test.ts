@@ -38,7 +38,7 @@ jest.mock('../config/logger', () => ({
 
 // setup for the tests
 
-// fake express request. The logged-in user (id 7) is in req.user and in the session, like in the app.
+// fake express request.
 const makeReq = (overrides: Record<string, unknown> = {}): Request => ({
     params: { id: '5' },
     body: {},
@@ -47,14 +47,14 @@ const makeReq = (overrides: Record<string, unknown> = {}): Request => ({
     ...overrides,
 }) as unknown as Request;
 
-// fake express response, status() returns itself so res.status(…).json(…) works!
+// fake express response
 const makeRes = () => {
     const res = { status: jest.fn(), json: jest.fn() };
     res.status.mockReturnValue(res);
     return res;
 };
 
-// Checks that the answer is an error with this status and message
+
 const expectError = (res: ReturnType<typeof makeRes>, status: number, message: string) => {
     expect(res.status).toHaveBeenCalledTimes(1);
     expect(res.status).toHaveBeenCalledWith(status);
@@ -93,7 +93,7 @@ describe('NodePropertyController', () => {
         res = makeRes();
     });
 
-    // Sends the request to one of the endpoints and gives back the answer
+    ///// Sends the request to one of the endpoints and gives back the answer
     const call = async (endpoint: keyof NodePropertyController, req: Request) => {
         res = makeRes();
         await (controller[endpoint] as (q: Request, s: Response) => Promise<void>)(req, res as unknown as Response);
@@ -408,14 +408,18 @@ describe('NodePropertyController', () => {
 
 
         /*
-         Verifies that nobody can save activities without being logged in: no user in the
-         session, or a user without id, gives a 401.
+         Verifies that the controller does not check the login itself anymore, the route does
+         that with requireRole('editor'). Without a user it sends null as the user to the
+         service.
          */
-        test('_TC462_saveActivities_rejectsWithoutUser', async () => {
-            for (const session of [{}, { user: {} }]) {
-                expectError(await call('saveActivities', makeReq({ session, body: { activities: [] } })), 401, 'Unauthorized');
-            }
-            expect(activities.replace).not.toHaveBeenCalled();
+        test('_TC462_saveActivities_sendsNullWithoutUser', async () => {
+            activities.replace.mockResolvedValue([]);
+
+            await call('saveActivities', makeReq({ user: undefined, session: {}, body: { activities: [] } }));
+
+            expect(activities.replace).toHaveBeenCalledWith(null, 5, []);
+            expect(res.status).not.toHaveBeenCalled();
+            expect(res.json).toHaveBeenCalledWith({ success: true, data: [], message: 'Activities saved' });
         });
 
 
@@ -443,27 +447,31 @@ describe('NodePropertyController', () => {
     describe('publishUnpublishNode', () => {
 
         /*
-         Verifies that the node and the logged-in user are sent to the service and that the
-         answer is the node with its new status.
+         Verifies that the node, the state asked for in the body and the logged-in user are sent
+         to the service, and that the answer is the node with its new status. Without a user it
+         sends null, the route checks the login.
          */
         test('_TC464_publishUnpublishNode_answersWithNode', async () => {
             const node = { id: 5, isPublished: true };
             editing.publishUnpublishNode.mockResolvedValue(node);
 
-            await call('publishUnpublishNode', makeReq());
+            await call('publishUnpublishNode', makeReq({ body: { isPublished: true } }));
 
-            expect(editing.publishUnpublishNode).toHaveBeenCalledWith(5, 7);
+            expect(editing.publishUnpublishNode).toHaveBeenCalledWith(5, true, 7);
             expect(res.json).toHaveBeenCalledWith({ success: true, data: node, message: undefined });
+
+            await call('publishUnpublishNode', makeReq({ body: { isPublished: false }, user: undefined }));
+            expect(editing.publishUnpublishNode).toHaveBeenLastCalledWith(5, false, null);
         });
 
 
         /*
-         Verifies that nobody can publish without being logged in: no user in the session, or a
-         user without id, gives a 401.
+         Verifies that the body must say which state is wanted, as true or false. Nothing else
+         is accepted, not even the text "true", and nothing reaches the service.
          */
-        test('_TC465_publishUnpublishNode_rejectsWithoutUser', async () => {
-            for (const session of [{}, { user: {} }]) {
-                expectError(await call('publishUnpublishNode', makeReq({ session })), 401, 'Unauthorized');
+        test('_TC465_publishUnpublishNode_requiresIsPublishedInBody', async () => {
+            for (const body of [undefined, {}, { isPublished: 'true' }, { isPublished: 1 }, { isPublished: null }]) {
+                expectError(await call('publishUnpublishNode', makeReq({ body })), 400, 'isPublished must be true or false');
             }
             expect(editing.publishUnpublishNode).not.toHaveBeenCalled();
         });
@@ -473,11 +481,12 @@ describe('NodePropertyController', () => {
          Verifies that a wrong id gives a 400 and a node that does not exist a 404.
          */
         test('_TC466_publishUnpublishNode_rejectsWrongOrMissingNode', async () => {
-            expectError(await call('publishUnpublishNode', makeReq({ params: { id: 'abc' } })), 400, 'A valid node id is required');
+            const body = { isPublished: true };
+            expectError(await call('publishUnpublishNode', makeReq({ params: { id: 'abc' }, body })), 400, 'A valid node id is required');
             expect(editing.publishUnpublishNode).not.toHaveBeenCalled();
 
             editing.publishUnpublishNode.mockRejectedValue(new NotFoundError('Node 5 was not found'));
-            expectError(await call('publishUnpublishNode', makeReq()), 404, 'Node 5 was not found');
+            expectError(await call('publishUnpublishNode', makeReq({ body })), 404, 'Node 5 was not found');
         });
 
     });
