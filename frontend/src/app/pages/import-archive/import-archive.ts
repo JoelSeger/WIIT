@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ImportArchiveService, ImportResponse, PreviewResult } from '../../core/services/import-archive';
 import { NotificationPopup } from '../../components/notification-popup/notification-popup';
+import { TreeRefreshService } from '../../core/services/tree-refresh.service';
 
 @Component({
   imports: [CommonModule, FormsModule, RouterLink, NotificationPopup],
@@ -14,6 +15,7 @@ import { NotificationPopup } from '../../components/notification-popup/notificat
 })
 export class ImportArchiveComponent {
   private importService = inject(ImportArchiveService);
+  private treeRefresh = inject(TreeRefreshService);
 
   selectedFile: File | null = null;
   isDragging = false;
@@ -127,6 +129,7 @@ export class ImportArchiveComponent {
         this.selectedFile = null;
         this.previewResult.set(null);
         this.notifySuccess('Importen lyckades.');
+        this.treeRefresh.refresh(); // show the new structures in the menu
       },
       error: (err) => {
         this.isUploading.set(false);

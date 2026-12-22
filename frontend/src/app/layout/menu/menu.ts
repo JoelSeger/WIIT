@@ -1,8 +1,10 @@
-import { Component, HostListener, ElementRef, ViewChild, inject, signal, OnInit } from '@angular/core';
+import { Component, HostListener, ElementRef, ViewChild, inject, signal, effect, untracked, OnDestroy } from '@angular/core';
 import { RouterLink, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
+import { Subscription } from 'rxjs';
 import { TreeView, FlatTreeNode } from '../tree-view/tree-view';
 import { LoginService } from '../../core/services/login.service';
+import { TreeRefreshService } from '../../core/services/tree-refresh.service';
 
 export interface StructureSummary {
   id: number;
@@ -19,10 +21,12 @@ export interface StructureSummary {
   styleUrl: './menu.scss',
   templateUrl: './menu.html',
 })
-export class Menu implements OnInit {
+export class Menu implements OnDestroy {
   @ViewChild('menuContainer') menuContainer!: ElementRef<HTMLElement>;
   private http = inject(HttpClient);
   private router = inject(Router);
+  private treeRefresh = inject(TreeRefreshService);
+  private request?: Subscription;
   loginService = inject(LoginService)
 
   isOpen = true; // Trädvyn är öppen som standard
@@ -38,8 +42,22 @@ export class Menu implements OnInit {
   isLoadingStructures = signal<boolean>(true);
   structureError = signal<boolean>(false);
 
-  ngOnInit() {
-    this.http.get<{ success: boolean; data: StructureSummary[] }>('/api/structures/summaries').subscribe({
+  constructor() {
+    // Load at start, and again after an import, changes to nodes or logout
+    effect(() => {
+      this.treeRefresh.version();
+      untracked(() => this.fetchStructures());
+    });
+  }
+
+  ngOnDestroy() {
+    this.request?.unsubscribe();
+  }
+
+  /** The old list stays on screen while the new one loads, so that opened trees stay open */
+  private fetchStructures() {
+    this.request?.unsubscribe();
+    this.request = this.http.get<{ success: boolean; data: StructureSummary[] }>('/api/structures/summaries').subscribe({
       next: (res) => {
         const published = res.data ?? [];
 
@@ -48,10 +66,13 @@ export class Menu implements OnInit {
           return (order[a.structureType] ?? 99) - (order[b.structureType] ?? 99);
         });
 
+        // New structures start open, and what the user has closed stays closed
+        const known = new Set(this.structures().map((s) => s.id));
+        const added = sorted.filter((s) => !known.has(s.id)).map((s) => s.id);
+        this.expandedStructures.update((open) => new Set([...open, ...added]));
         this.structures.set(sorted);
 
-        this.expandedStructures.set(new Set(sorted.map((s) => s.id)));
-
+        this.structureError.set(false);
         this.isLoadingStructures.set(false);
       },
       error: (err) => {

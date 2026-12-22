@@ -148,6 +148,10 @@ export class AuthController extends BaseController {
         // App role values from Entra (e.g. "Admin"); ad_group_roles turns them into WIIT roles
         groups: claims.roles ?? [],
       });
+      if (user.roles.length === 0) {
+        // Logged in but may not edit: Entra sent no App role, or one that is not in ad_group_roles
+        logger.warn({ userId: user.id, entraRoles: claims.roles ?? [] }, "SSO login gave no WIIT role");
+      }
     } catch (e) {
       if (e instanceof InactiveUserError) { res.redirect(frontendUrl("/login?login=inactive")); return; }
       logger.error({ err: e }, "SSO login failed");

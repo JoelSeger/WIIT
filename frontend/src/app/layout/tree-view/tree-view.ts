@@ -1,9 +1,10 @@
-import { Component, inject, input, signal, computed, output, effect, OnDestroy, DestroyRef } from '@angular/core';
+import { Component, inject, input, signal, computed, output, effect, untracked, OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { ActivatedRoute } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription } from 'rxjs';
+import { Subscription, filter } from 'rxjs';
 import { LoadingSpinner } from '../../components/loading-spinner/loading-spinner';
+import { TreeRefreshService } from '../../core/services/tree-refresh.service';
 
 // Same shape as the backend TreeNode (backend/src/models/node/treeNode.ts)
 export interface NodeValue {
@@ -41,8 +42,8 @@ export interface FlatTreeNode extends TreeNode {
 })
 export class TreeView implements OnDestroy {
   private http = inject(HttpClient);
-  private route = inject(ActivatedRoute);
-  private destroyRef = inject(DestroyRef);
+  private router = inject(Router);
+  private treeRefresh = inject(TreeRefreshService);
   private request?: Subscription;
 
   structureId = input.required<number>();
@@ -57,17 +58,20 @@ export class TreeView implements OnDestroy {
   flatNodes = computed(() => this.flatten(this.nodes(), this.expandedIds(), 0));
 
   constructor() {
-    // Reload when another structure is chosen
+    // Reload when another structure is chosen, and after changes to nodes or logout
     effect(() => {
       const id = this.structureId();
-      if (id) this.fetchTree(id);
+      this.treeRefresh.version();
+      if (id) untracked(() => this.fetchTree(id));
     });
 
-    this.route.paramMap
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(params => {
-        const id = Number(params.get('nodeId'));
-        this.selectedId.set(Number.isInteger(id) && id > 0 ? id : null);
+    // The tree is outside the node's route, so the chosen node is read from the URL
+    this.selectedId.set(this.nodeIdFromUrl());
+    this.router.events
+      .pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed())
+      .subscribe(() => {
+        this.selectedId.set(this.nodeIdFromUrl());
+        this.expandToSelected();
       });
   }
 
@@ -79,13 +83,14 @@ export class TreeView implements OnDestroy {
     this.request?.unsubscribe(); // ignore the answer for a structure that is no longer chosen
     this.isLoading.set(true);
     this.hasError.set(false);
-    this.selectedId.set(null);
 
     // The backend returns the tree array directly (no { success, data } wrapper)
     this.request = this.http.get<TreeNode[]>(`/api/tree/structures/${id}`).subscribe({
       next: (tree) => {
         this.nodes.set(tree);
-        this.expandedIds.set(new Set(tree.map((n) => n.id))); // roots open from start
+        // Everything starts collapsed. What the user has opened stays open, and the path to the
+        // chosen node is opened so that it can be seen.
+        this.expandToSelected();
         this.isLoading.set(false);
       },
       error: (err) => {
@@ -95,6 +100,26 @@ export class TreeView implements OnDestroy {
         this.isLoading.set(false);
       },
     });
+  }
+
+  private nodeIdFromUrl(): number | null {
+    const match = this.router.url.match(/^\/structures\/\d+\/nodes\/(\d+)/);
+    return match ? Number(match[1]) : null;
+  }
+
+  /** Opens the nodes above the chosen one, so that it is visible */
+  private expandToSelected() {
+    const above = this.ancestorIds(this.nodes(), this.selectedId());
+    if (above.length > 0) this.expandedIds.update((open) => new Set([...open, ...above]));
+  }
+
+  private ancestorIds(nodes: TreeNode[], targetId: number | null, above: number[] = []): number[] {
+    for (const node of nodes) {
+      if (node.id === targetId) return above;
+      const found = this.ancestorIds(node.children ?? [], targetId, [...above, node.id]);
+      if (found.length > 0) return found;
+    }
+    return [];
   }
 
   toggle(id: number, event?: Event) {

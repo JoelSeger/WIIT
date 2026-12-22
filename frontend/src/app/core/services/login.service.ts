@@ -2,6 +2,7 @@ import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { Router } from '@angular/router';
+import { TreeRefreshService } from './tree-refresh.service';
 
 export interface UserProfile {
   id: number;
@@ -15,6 +16,7 @@ export interface UserProfile {
 export class LoginService {
   private http = inject(HttpClient);
   private router = inject(Router);
+  private treeRefresh = inject(TreeRefreshService);
   private apiUrl = '/api/auth';
 
   currentUser = signal<UserProfile | null>(null);
@@ -67,7 +69,10 @@ export class LoginService {
 
   logoutAndRedirect(): void {
   this.logout().subscribe({
-    next: () => this.router.navigate(['/']),
+    next: () => {
+      this.treeRefresh.refresh(); // unpublished nodes must not stay in the tree
+      this.router.navigate(['/']);
+    },
     error: () => this.router.navigate(['/'])
   });
 } 
