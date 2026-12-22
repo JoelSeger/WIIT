@@ -1,4 +1,5 @@
-import type { NodeRepository } from "../repos/nodeRepository";
+import type { Repositories } from "../repos/repositories";
+import { assertReferenceCodeFree } from "./referenceCodeRules";
 import { ConflictError, NotFoundError, ValidationError } from "./errorService";
 import type { Node } from "../models/node/node";
 import type { NodeForm } from "../types/node.properties.types";
@@ -36,7 +37,7 @@ export class NodeEditService {
 
       // --- 1. the node's own columns -------------------------------------------------------
       const { changes, oldValues, newValues } = this.diffColumns(node, request);
-      await this.validateColumns(repos.nodes, node, changes);
+      await this.validateColumns(repos, node, changes);
 
       // --- 2. the property values ----------------------------------------------------------
       const inputs = request.properties ?? [];
@@ -137,7 +138,7 @@ export class NodeEditService {
   }
 
   /** Rules that depend on the stored node. Format checks were already done by the controller. */
-  private async validateColumns(nodes: NodeRepository, node: Node, changes: NodeAttributeChanges): Promise<void> {
+  private async validateColumns(repos: Repositories, node: Node, changes: NodeAttributeChanges): Promise<void> {
     // The date range is checked on the result: sending only validTo must still be <= stored validFrom.
     const validFrom = "validFrom" in changes ? changes.validFrom : this.toDateString(node.validFrom);
     const validTo = "validTo" in changes ? changes.validTo : this.toDateString(node.validTo);
@@ -146,10 +147,14 @@ export class NodeEditService {
     }
 
     if (changes.referenceCode) {
-      const taken = await nodes.existsReferenceCodeInStructure(node.structureId, changes.referenceCode, node.id);
-      if (taken) {
-        throw new ConflictError(`A node with reference code '${changes.referenceCode}' already exists in this structure`);
-      }
+      const type = await repos.nodeTypes.findOne(node.nodeTypeId);
+      if (!type) throw new NotFoundError(`Node type ${node.nodeTypeId} was not found`);
+      await assertReferenceCodeFree(
+          repos.nodes,
+          type,
+          { structureId: node.structureId, parentId: node.parentId ?? null, nodeId: node.id },
+          changes.referenceCode,
+      );
     }
   }
 

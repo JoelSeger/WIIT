@@ -79,6 +79,7 @@ export async function createTables(knex: Knex): Promise<void> {
     t.text('description');
     t.boolean('is_active').defaultTo(true);
     t.boolean('can_be_root').notNullable().defaultTo(false); t.boolean('has_activities').notNullable().defaultTo(false);   // 012
+    t.boolean('reference_code_unique_in_structure').notNullable().defaultTo(false); t.string('reference_code_prefix');   // 020
   });
   await knex.schema.createTable('node_type_rules', (t) => { t.integer('parent_type_id'); t.integer('child_type_id'); });
   await knex.schema.createTable('nodes', (t) => {
