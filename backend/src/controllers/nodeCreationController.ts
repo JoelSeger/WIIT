@@ -65,11 +65,29 @@ export function parseCreateNodeBody(body: unknown, userId: number | null): Creat
   };
 }
 
+/** An id in the address (?structureId=3) is always text, so it is checked and made a number here. */
+function parseQueryId(value: unknown, field: string): number {
+  const id = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : NaN;
+  if (!isPositiveInt(id)) throw new ValidationError(`${field} must be a positive integer`);
+  return id;
+}
+
 export class NodeCreationController extends BaseController {
 
   constructor(private readonly service: NodeCreationService) {
     super();
   }
+
+  /** GET /api/nodes/allowed-types?structureId=3&parentId=12   (no parentId = the top of the tree) */
+  findAllowedTypes = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const structureId = parseQueryId(req.query.structureId, "structureId");
+      const parentId = req.query.parentId === undefined ? null : parseQueryId(req.query.parentId, "parentId");
+      this.success(res, await this.service.findAllowedTypes(structureId, parentId));
+    } catch (err: unknown) {
+      this.handleError(res, err);
+    }
+  };
 
   /** POST /api/nodes */
   createNode = async (req: Request, res: Response): Promise<void> => {

@@ -33,9 +33,17 @@ jobs:
         with:
           node-version: '24' # better-sqlite3 (integration tests) needs Node 22 or newer
           cache: 'npm'
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
 
       - name: Install dependencies
+        run: npm ci
+
+      # Installed before the backend tests, so the frontend tests can run right after them
+      # and their result is part of the same report
+      - name: Install frontend dependencies
+        working-directory: frontend
         run: npm ci
 
       - name: Run tests
@@ -47,6 +55,17 @@ jobs:
         if: ${{ !cancelled() }}
         run: npx jest -c src/u_Integration_tests/jest.config.js --ci
 
+      # Frontend unit tests (Vitest), only the ones in src/unit_tests_vitest.
+      # Runs even if a backend test failed, so the report always has all tables.
+      - name: Run frontend unit tests
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: >-
+          npx ng test --watch=false
+          --include "src/unit_tests_vitest/**/*.spec.ts"
+          --reporters=default --reporters=junit
+          --output-file=../backend/src/unit_tests/reports/junit-frontend.xml
+
       - name: Summarize test results
         if: ${{ !cancelled() }}
         run: npm run report:summarize
@@ -56,7 +75,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: JEST Tests
-          path: backend/src/unit_tests/reports/junit.xml,backend/src/unit_tests/reports/junit-integration.xml
+          path: backend/src/unit_tests/reports/junit.xml,backend/src/unit_tests/reports/junit-integration.xml,backend/src/unit_tests/reports/junit-frontend.xml
           reporter: jest-junit
 
       - name: Upload test report as artifact
@@ -67,6 +86,7 @@ jobs:
           path: |
             backend/src/unit_tests/reports/junit.xml
             backend/src/unit_tests/reports/junit-integration.xml
+            backend/src/unit_tests/reports/junit-frontend.xml
             backend/src/unit_tests/reports/test-summary.md
             backend/src/unit_tests/reports/test-summary_*.md
 

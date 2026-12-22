@@ -1,5 +1,6 @@
 import type { Knex } from "knex";
 import { ArchiveCreatorRepository } from "./archiveCreatorRepository";
+import { ArchiveCreatorPropertyRepository } from "./archiveCreatorPropertyRepository";
 import { ArchiveRepository } from "./archiveRepository";
 import { ArchiveStructureRepository } from "./archiveStructureRepository";
 import { ChangeLogRepository } from "./changeLogRepository";
@@ -39,6 +40,7 @@ const registry = {
   changeLog: ChangeLogRepository,
   archives: ArchiveRepository,
   archiveCreators: ArchiveCreatorRepository,
+  archiveCreatorProperties: ArchiveCreatorPropertyRepository,
   archiveStructures: ArchiveStructureRepository,
   user: UserRepository,
   adGroupRoles: AdGroupRoleRepository,
