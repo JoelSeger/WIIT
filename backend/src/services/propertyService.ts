@@ -126,7 +126,7 @@ export class PropertyService {
             }
 
             if (owner) {
-                await this.attachPropertyToOwner(repos, owner, created.id, tabKey);
+                await this.attachPropertyToOwner(owner, created.id, tabKey, repos);
             }
 
             return created as FieldDefinition;
@@ -158,13 +158,20 @@ export class PropertyService {
         return updatedTab;
     }
 
-    async attachPropertyToOwner(repos: Repositories, owner: PropertyOwner, defId: number, tabKey = "allmant") {
+    async attachPropertyToOwner(owner: PropertyOwner, defId: number, tabKey = "allmant", repos?: Repositories) {
         const repo = this.getOwnerPropertyRepo(owner, repos);
 
         const existing = await repo.list(owner);
         if (existing.some(p => p.propertyDefinitionId === defId)) throw new ConflictError("Already attached");
 
-        const tab = await repos.tabs.findTabByKey(tabKey);
+        var tab: any;
+
+        if (repos) {
+            tab = await repos.tabs.findTabByKey(tabKey);
+        } else {
+            tab = await this.uow.repos.tabs.findTabByKey(tabKey);
+        }
+
         if (tab.kind !== "fields") throw new ConflictError(`Cannot attach fields to tab.kind == ${tab.kind}`);
 
         const sortOrder = Math.max(0, ...existing.map(p => p.sortOrder)) + 10;

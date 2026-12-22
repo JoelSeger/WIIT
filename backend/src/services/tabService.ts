@@ -130,10 +130,6 @@ export class TabService {
         })
     }
 
-    async retireTab(key: string): Promise<PropertyTab> {
-        return await this.uow.repos.tabs.retireTab(key);
-    }
-
     async renameTab(key: string, label: string): Promise<PropertyTab> {
         const trimmed = label.trim();
         if (!trimmed) {

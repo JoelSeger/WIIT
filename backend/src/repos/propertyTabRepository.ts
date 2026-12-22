@@ -53,23 +53,10 @@ export class PropertyTabRepository extends CrudRepository<PropertyTab> {
     return await this.create(newTab);
   }
 
-  async retireTab(key: string): Promise<PropertyTab> {
-      const tab = await this.findOne({ key: key });
-      if (!tab) throw new NotFoundError(`Tab with key: ${key} does not exist`);
-      if (tab.kind !== "fields") throw new ConflictError(`Can only retire tabs where tab.kind === 'fields'!`);
-
-      await this.qb()
-          .where({ key })
-          .update("isActive", false);
-
-      tab.isActive = false;
-
-      return tab;
-  }
-
     // Must only be able to edit tabs with kind = "fields"
     async editTab(key: string, edit: Partial<Pick<PropertyTab, "label" | "isActive" | "sortOrder">>) {
       const tab = await this.findTabByKey(key);
+      if (!tab) throw new NotFoundError(`Tab with key: ${key} does not exist`);
       if (tab.kind !== "fields") throw new ConflictError("Only tabs of kind 'fields' can be edited");
       await this.qb().where({ key }).update(edit);
       return this.findTabByKey(key);
