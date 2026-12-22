@@ -3,9 +3,9 @@ import type { StructureTabData, StructureTabDataPatch } from "../models/structur
 import type { Repositories } from "../repos/repositories";
 import type { CreateStructureRequest } from "../types/structureCreation.types";
 import { slug } from "../ead/eadImport";
-import { ConflictError, NotFoundError, ValidationError } from "./errorService";
 import { assertValidPreviousVersion, validateFieldInputs } from "./structureTabDataRules";
 import { UnitOfWork } from "../config/db";
+import { ConflictError, NotFoundError, ValidationError } from "../helper/errors";
 
 type CreatableType = Extract<Structure["structureType"], "klassificering" | "forvaring">;
 

@@ -1,5 +1,5 @@
+import { ValidationError } from "../helper/errors";
 import type { FormField, FormFieldValue, PropertyScalar, PropertyValueInput } from "../types/node.properties.types";
-import { ValidationError } from "./errorService";
 
 /**
  * How one value of a field is checked and stored, and read back. Shared by the node form

@@ -1,10 +1,7 @@
 import { UnitOfWork } from "../config/db";
 import { ConflictError, isForeignKeyViolation, NotFoundError, NotImplemented } from "../helper/errors";
-import { ArchiveCreatorProperty } from "../models/property/archiveCreatorProperty";
-import { NodeTypeProperty } from "../models/property/nodeTypeProperty";
 import { FieldDefinition } from "../models/property/propertyDefinition";
 import { PropertyOption } from "../models/property/propertyOption";
-import { StructureTypeProperty } from "../models/property/structureTypeProperty";
 import { Repositories } from "../repos/repositories";
 
 export type PropertyOwner =
@@ -75,6 +72,7 @@ export class PropertyService {
         const ids = ownerProperties.map((p) => p.propertyDefinitionId);
         const properties = await this.uow.repos.propertyDefinitions.findByIds(ids);
         const options = await this.uow.repos.propertyOptions.findByDefinitionIds(ids);
+        options.sort((a, b) => a.sortOrder - b.sortOrder);
 
         const returnValues: {
             property: {
@@ -97,7 +95,7 @@ export class PropertyService {
     }
 
     // if data_type === 'enum' insert a propertyOption to descirbe it!
-    async createProperty(property: Omit<FieldDefinition, "id">, owner?: PropertyOwner, tabKey?: string, propertyOption?: Omit<PropertyOption, "id" | "propertyDefinitionId" | "isActive" | "sortOrder">): Promise<FieldDefinition> {
+    async createProperty(property: Omit<FieldDefinition, "id">, owner?: PropertyOwner, tabKey?: string, propertyOption?: Omit<PropertyOption, "id" | "propertyDefinitionId" | "isActive" | "sortOrder">[]): Promise<FieldDefinition> {
         if (property.dataType === "enum" && !propertyOption) throw new ConflictError(`To create a property with an enum type you need to provide the porpertyOption object!`);
 
         return this.uow.run(async (repos) => {
@@ -106,22 +104,25 @@ export class PropertyService {
                 key: property.key,
                 label: property.label,
                 dataType: property.dataType,
-                isPublic: false,
+                isPublic: property.isPublic,
                 eadElement: property.eadElement,
                 helpText: property.helpText,
                 isActive: true,
-                isRepeatable: property.isRepeatable
+                isRepeatable: property.isRepeatable,
+                hasOwnPublished: property.hasOwnPublished
             })
 
             if (property.dataType === "enum" && propertyOption) {
-                const sortOrder = await this.getOptionsSortOrder(created.id);
-
-                await repos.propertyOptions.createOption({
-                    propertyDefinitionId: created.id,
-                    value: propertyOption.value,
-                    sortOrder: sortOrder,
-                    isActive: true,
-                })
+                var sortOrder = await this.getOptionsSortOrder(created.id, repos);
+                for (let option of propertyOption) {
+                    await repos.propertyOptions.createOption({
+                        propertyDefinitionId: created.id,
+                        value: option.value,
+                        sortOrder: sortOrder,
+                        isActive: property.isActive,
+                    })
+                    sortOrder++;
+                }
             }
 
             if (owner) {
@@ -137,9 +138,6 @@ export class PropertyService {
             return await this.uow.run(async (repos) => {
                 const property = await repos.propertyDefinitions.findOne(propertyId);
                 if (!property) throw new NotFoundError(`Property with id: ${propertyId} could not be found!`);
-                if (property.dataType === "enum") {
-                    repos.propertyOptions.deleteOption((await repos.propertyOptions.findByDefinitionId(propertyId)).id);
-                }
                 return repos.propertyDefinitions.deleteProperty(property.id);
             })
         } catch (err) {
@@ -166,7 +164,8 @@ export class PropertyService {
         const existing = await repo.list(owner);
         if (existing.some(p => p.propertyDefinitionId === defId)) throw new ConflictError("Already attached");
 
-        await repos.tabs.findTabByKey(tabKey); // must exist (and be a 'fields' tab)
+        const tab = await repos.tabs.findTabByKey(tabKey);
+        if (tab.kind !== "fields") throw new ConflictError(`Cannot attach fields to tab.kind == ${tab.kind}`);
 
         const sortOrder = Math.max(0, ...existing.map(p => p.sortOrder)) + 10;
 
@@ -175,6 +174,6 @@ export class PropertyService {
 
     async detachProperty(owner: PropertyOwner, propertyDefinitionId: number) {
         const repo = this.getOwnerPropertyRepo(owner);
-        repo.deleteProperty(owner, propertyDefinitionId);
+        await repo.deleteProperty(owner, propertyDefinitionId);
     }
 }

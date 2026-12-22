@@ -20,13 +20,15 @@ export class TabService {
     constructor(private readonly uow: UnitOfWork) { }
 
     private generateKey(label: string): string {
+      if (label.length > 30) throw new ConflictError(`Label: ${label} is too long! Labels may not exceed 30 characters`);
       const baseKey = label
         .toLowerCase()
         .trim()
         .split(" ").join("_")
         .split("å").join("a")
         .split("ä").join("a")
-        .split("ö").join("o");
+        .split("ö").join("o")
+        .replace(/[^a-z0-9]/g, '');
 
       return baseKey;
     }
@@ -98,7 +100,9 @@ export class TabService {
         const repo = this.getOwnerTabRepo(owner);
         const ownerTabs = await repo.list(owner);
         const keys = ownerTabs.map((tab) => tab.tabKey);
-        return await this.uow.repos.tabs.findTabsByKeys(keys);
+        const tabs = await this.uow.repos.tabs.findTabsByKeys(keys);
+        tabs.sort((a, b) => a.sortOrder - b.sortOrder);
+        return tabs;
     }
 
     async createTab(input: { label: string, isActive?: boolean, owner?: TabOwner }): Promise<PropertyTab> {
@@ -145,14 +149,14 @@ export class TabService {
 
     async attachTab(owner: TabOwner, key: string): Promise<void> {
         return await this.uow.run(async (repos) => {
-            this.attachTabToOwner(repos, owner, key);
+            await this.attachTabToOwner(repos, owner, key);
         })
     }
 
     async detachTab(owner: TabOwner, key: string): Promise<void> {
         return await this.uow.run(async (repos) => {
             const repo = this.getOwnerTabRepo(owner, repos);
-            repo.deleteTab(owner, key);
+            await repo.deleteTab(owner, key);
         })
     }
 
@@ -182,7 +186,7 @@ export class TabService {
         await tabTypeRepo.insert(owner, tab.key, sortOrder);
 
         if (owner.kind === "node_type" && tab.kind == "activities") {
-            await this.uow.repos.nodeTypes.setHasActivities?.(owner.nodeTypeId, true);
+            await trxRepos.nodeTypes.setHasActivities?.(owner.nodeTypeId, true);
         }
     }
 }

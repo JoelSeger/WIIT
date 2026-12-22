@@ -75,7 +75,7 @@ export class PropertyDefinitionRepository extends CrudRepository<FieldDefinition
         .orderBy("key", "asc");
   }
 
-  async createProperty(prop: Omit<FieldDefinition, "id" | "hasOwnPublished">): Promise<FieldDefinition> {
+  async createProperty(prop: Omit<FieldDefinition, "id">): Promise<FieldDefinition> {
       const [created] = await this.qb()
           .insert({
               ...prop

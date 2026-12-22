@@ -28,7 +28,7 @@ export class PropertyOptionsRepository extends CrudRepository<PropertyOption> {
 
     async findByDefinitionIds(propertyDefinitionIds: number[]): Promise<PropertyOption[]> {
         const rows = await this.qb()
-            .where({ propertyDefinitionIds })
+            .whereIn("property_definition_id", propertyDefinitionIds)
             .select('*');
 
         if (!rows) throw new NotFoundError(`No existing rows found with ids: ${propertyDefinitionIds}`);

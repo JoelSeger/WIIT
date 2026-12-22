@@ -53,7 +53,6 @@ const registry = {
   archiveCreatorTabs: ArchiveCreatorTabRepository,
   nodeTypeProperties: NodeTypePropertiesRepository,
   structureTypeProperties: StructureTypePropertiesRepository,
-  archiveCreatorProperties: ArchiveCreatorPropertiesRepository
 } satisfies Record<string, new (db: Knex) => unknown>;   // compile error if a repo has another constructor
 
 export type Repositories = {
