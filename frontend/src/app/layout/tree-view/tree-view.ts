@@ -1,9 +1,10 @@
 import { Component, inject, input, signal, computed, output, effect, OnDestroy, DestroyRef } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { ActivatedRoute } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { LoadingSpinner } from '../../components/loading-spinner/loading-spinner';
+import { TreeRefreshService } from '../../core/services/tree-refresh.service';
 
 // Same shape as the backend TreeNode (backend/src/models/node/treeNode.ts)
 export interface NodeValue {
@@ -41,8 +42,9 @@ export interface FlatTreeNode extends TreeNode {
 })
 export class TreeView implements OnDestroy {
   private http = inject(HttpClient);
-  private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  private refreshService = inject(TreeRefreshService);
   private request?: Subscription;
 
   structureId = input.required<number>();
@@ -60,15 +62,43 @@ export class TreeView implements OnDestroy {
     // Reload when another structure is chosen
     effect(() => {
       const id = this.structureId();
+      this.refreshService.version();
       if (id) this.fetchTree(id);
     });
 
-    this.route.paramMap
+    this.router.events
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(params => {
-        const id = Number(params.get('nodeId'));
-        this.selectedId.set(Number.isInteger(id) && id > 0 ? id : null);
+      .subscribe(event => {
+        if (event instanceof NavigationEnd) {
+        const match = event.urlAfterRedirects.match(/\/nodes\/(\d+)/);
+        const id = (match ? Number(match[1]) : null);
+        this.selectedId.set(id);
+        if (id) this.expandPathTo(id);
+        }
       });
+  }
+
+  private expandPathTo(targetId: number): void {
+    const path = this.findPath(this.nodes(), targetId);
+    if (!path || path.length <2) return;
+
+    const next = new Set(this.expandedIds());
+    for (const node of path.slice(0, -1)) {
+      next.add(node.id);
+    }
+    this.expandedIds.set(next);
+  }
+
+  private findPath(nodes: TreeNode[], targetId: number, current: TreeNode[] = []): TreeNode[] | null {
+    for (const node of nodes) {
+      const nextPath = [...current, node];
+      if (node.id === targetId) return nextPath;
+      if (node.children && node.children.length > 0) {
+        const found = this.findPath(node.children, targetId, nextPath);
+        if (found) return found;
+      }
+    }
+    return null;
   }
 
   ngOnDestroy() {
@@ -79,13 +109,17 @@ export class TreeView implements OnDestroy {
     this.request?.unsubscribe(); // ignore the answer for a structure that is no longer chosen
     this.isLoading.set(true);
     this.hasError.set(false);
-    this.selectedId.set(null);
 
     // The backend returns the tree array directly (no { success, data } wrapper)
     this.request = this.http.get<TreeNode[]>(`/api/tree/structures/${id}`).subscribe({
       next: (tree) => {
+        const prevExpanded = this.expandedIds();
         this.nodes.set(tree);
-        this.expandedIds.set(new Set(tree.map((n) => n.id))); // roots open from start
+        if (prevExpanded.size === 0) {
+          this.expandedIds.set(new Set(tree.map((n) => n.id))); // roots open from start
+        }
+        const selected = this.selectedId();
+        if (selected) this.expandPathTo(selected);
         this.isLoading.set(false);
       },
       error: (err) => {

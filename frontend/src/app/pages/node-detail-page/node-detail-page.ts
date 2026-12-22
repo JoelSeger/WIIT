@@ -8,6 +8,7 @@ import { NodeCreateForm } from '../node-create-form/node-create-form';
 import { TreeNode } from '../../models/tree-node.model';
 import { LoadingSpinner } from '../../components/loading-spinner/loading-spinner';
 import { NotificationPopup } from '../../components/notification-popup/notification-popup';
+import { TreeRefreshService } from '../../core/services/tree-refresh.service';
 
 @Component({
   standalone: true,
@@ -133,6 +134,7 @@ export class NodeDetailPage implements OnDestroy {
   private router = inject(Router);
   private http = inject(HttpClient);
   private destroyRef = inject(DestroyRef);
+  private treeRefresh = inject(TreeRefreshService);
 
   selectedNode = signal<TreeNode | null>(null);
   isLoading = signal<boolean>(true);
@@ -161,8 +163,6 @@ export class NodeDetailPage implements OnDestroy {
       this.createParentId.set(null);
       this.actionError.set(null);
       this.deleteCandidate.set(null);
-      this.notificationMessage.set(null);
-      clearTimeout(this.notifyTimer);
 
       if (structureId && nodeId) {
         this.fetchTreeAndFindNode(structureId, nodeId);
@@ -243,6 +243,7 @@ export class NodeDetailPage implements OnDestroy {
   onSaved() {
     this.isEditing.set(false);
     this.notifySuccess('Ändringarna sparades.');
+    this.treeRefresh.refresh();
     const id = this.selectedNode()?.id;
     if (id) this.fetchTreeAndFindNode(this.structureId(), id);
   }
@@ -257,6 +258,7 @@ export class NodeDetailPage implements OnDestroy {
     this.isCreating.set(false);
     this.createParentId.set(null);
     this.notifySuccess('Noden skapades.');
+    this.treeRefresh.refresh();
     this.router.navigate(['/structures', this.structureId(), 'nodes', newId]);
   }
 
@@ -267,6 +269,7 @@ export class NodeDetailPage implements OnDestroy {
     this.http.patch(`/api/nodes/${node.id}/publish`, { isPublished: newStatus }).subscribe({
       next: () => {
         this.notifySuccess(newStatus ? 'Noden publicerades.' : 'Noden avpublicerades.');
+        this.treeRefresh.refresh();
         this.fetchTreeAndFindNode(this.structureId(), node.id);
       },
       error: (err) => {
@@ -294,6 +297,7 @@ export class NodeDetailPage implements OnDestroy {
     this.http.delete(`/api/nodes/${node.id}`).subscribe({
       next: () => {
         this.notifySuccess('Noden har raderats.');
+        this.treeRefresh.refresh();
         const parentId = this.ancestors().at(-1)?.id;
         if (parentId) {
           this.router.navigate(['/structures', this.structureId(), 'nodes', parentId]);
