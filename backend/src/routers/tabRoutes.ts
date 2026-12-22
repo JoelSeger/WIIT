@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { Knex } from "knex";
+import type { Knex } from "knex";
 import { UnitOfWork } from "../config/db";
 import { TabController } from "../controllers/tabController";
 import { TabService } from "../services/tabService";

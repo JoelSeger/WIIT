@@ -2,7 +2,7 @@ import { Router } from "express";
 import { PropertyController } from "../controllers/propertyController";
 import { PropertyService } from "../services/propertyService";
 import { UnitOfWork } from "../config/db";
-import { Knex } from "knex";
+import type { Knex } from "knex";
 import { requireRole } from "../middleware/auth";
 
 export function createPropertyRoutes(db: Knex): Router {
