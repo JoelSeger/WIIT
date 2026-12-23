@@ -17,6 +17,16 @@ export interface IPropertyRepo<T> {
     deleteProperty(owner: PropertyOwner, propertyDefinitionId: number): Promise<number>;
 }
 
+export interface OwnerProperty {
+    tabKey: string;
+    groupKey: string | null;
+    sortOrder: number;
+    isRequired: boolean;
+    labelOverride: string | null;
+    propertyDefinition: FieldDefinition;
+    propertyOptions: PropertyOption[];
+}
+
 // Uses FieldDefinition instead of PropertyDefinition because my colleages AI
 // probably had some grand hallucination or something.
 export class PropertyService {
@@ -61,38 +71,37 @@ export class PropertyService {
         return sortOrder;
     }
 
-    async listForOwner(owner: PropertyOwner): Promise<{
-        property: {
-            propertyDefinition: FieldDefinition,
-            propertyOption?: PropertyOption[]
-        }
-    }[]> {
+    async listForOwner(owner: PropertyOwner): Promise<OwnerProperty[]> {
         const repo = this.getOwnerPropertyRepo(owner);
         const ownerProperties = await repo.list(owner);
+
+        if (ownerProperties.length === 0) return [];
+
         const ids = ownerProperties.map((p) => p.propertyDefinitionId);
         const properties = await this.uow.repos.propertyDefinitions.findByIds(ids);
         const options = await this.uow.repos.propertyOptions.findByDefinitionIds(ids);
         options.sort((a, b) => a.sortOrder - b.sortOrder);
 
-        const returnValues: {
-            property: {
-                propertyDefinition: FieldDefinition,
-                propertyOption?: PropertyOption[]
-            }
-        }[] = [];
+        const defById = new Map(properties.map((p) => [p.id, p]));
 
-        for (const p of properties) {
-            const option = options.filter((o) => o.propertyDefinitionId === p.id);
-            if(!option) throw new NotFoundError(``)
-            returnValues.push({
-                property: {
-                    propertyDefinition: p,
-                    propertyOption: option
-                }
-            });
-        }
-
-        return returnValues;
+        return ownerProperties
+            .map((op) => {
+                const propertyDefinition = defById.get(op.propertyDefinitionId);
+                if (!propertyDefinition) return null; // definition borttagen, hoppa över
+                return {
+                    tabKey: op.tabKey,
+                    groupKey: op.groupKey,
+                    sortOrder: op.sortOrder,
+                    isRequired: op.isRequired,
+                    labelOverride: op.labelOverride,
+                    propertyDefinition,
+                    propertyOptions: options.filter(
+                        (o) => o.propertyDefinitionId === op.propertyDefinitionId
+                    ),
+                };
+            })
+            .filter((x): x is OwnerProperty => x !== null)
+            .sort((a, b) => a.sortOrder - b.sortOrder);
     }
 
     // if data_type === 'enum' insert a propertyOption to descirbe it!
