@@ -13,7 +13,7 @@ export function createTabRoute(db: Knex): Router {
 
     router.get("/all", requireRole("editor"), controller.getAllTabs);
 
-    router.get("/", requireRole("editor"), controller.getOwnerTabs);
+    router.post("/owner", requireRole("editor"), controller.getOwnerTabs);
 
     router.post("/", requireRole("editor"), controller.createTab);
 

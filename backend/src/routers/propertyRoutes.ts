@@ -10,7 +10,7 @@ export function createPropertyRoutes(db: Knex): Router {
 
     const controller = new PropertyController(new PropertyService(new UnitOfWork(db)));
 
-    router.get("/", requireRole("editor"), controller.getOwnerProperties);
+    router.post("/owner", requireRole("editor"), controller.getOwnerProperties);
 
     router.post("/", requireRole("editor"), controller.createProperty);
 
