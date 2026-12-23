@@ -49,6 +49,25 @@ export class ArchiveCreatorRepository
         .select("id", "name", "parentId", "creatorType", "startYear", "endYear", "isPublished")
         .orderBy("name");
   }
+  /** The arkivbildare itself and every arkivbildare below it, at any depth. One query per level. */
+  async findBranchIds(rootId: number): Promise<number[]> {
+    const branch = new Set<number>([rootId]);
+    let level = [rootId];
+    while (level.length > 0) {
+      const children: number[] = await this.qb().whereIn("parent_id", level).pluck("id");
+      level = children.filter((id) => !branch.has(id));   // stops a loop in broken data
+      for (const id of level) branch.add(id);
+    }
+    return [...branch];
+  }
+
+  /** Sets these arkivbildare to the given state. Returns the ids of only those that were changed. */
+  async setPublished(ids: number[], isPublished: boolean): Promise<number[]> {
+    const changed: number[] = await this.qb().whereIn("id", ids).where({ isPublished: !isPublished }).pluck("id");
+    if (changed.length > 0) await this.qb().whereIn("id", changed).update({ isPublished });
+    return changed;
+  }
+
   /**
    * Klassificeringsstrukturer: ALL structures of this creator, of every type (also arkivscheman), one
    * below the other, by name. They are found through the creator's archives

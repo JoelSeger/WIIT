@@ -25,6 +25,11 @@ export class StructureRepository extends CrudRepository<Structure> {
     return q;
   }
 
+  /** Every structure of these arkivbildare, of every type and version. */
+  async findByCreators(creatorIds: number[]): Promise<Structure[]> {
+    return this.qb().whereIn("archive_creator_id", creatorIds);
+  }
+
   async setPublished(id: number, isPublished: boolean): Promise<void> {
     await this.qb().where({ id }).update({ isPublished });
   }
