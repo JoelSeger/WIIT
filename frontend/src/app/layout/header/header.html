@@ -1,25 +1,18 @@
 <header class="header">
-  <a class="header-logo" routerLink="/" aria-label="Gå till startsidan">
-    <img
-      [src]="logoUrl"
-      [alt]="logoAlt"
-      class="logo"
-/>
+  <a class="header-logo" routerLink="/" aria-label="Gå till startsidan" title="Gå till startsidan">
+    <img [src]="logoUrl" [alt]="logoAlt" class="logo" />
   </a>
 
-    <div class="header-user">
-      @if (loginService.isLoggedIn()) {
-      <span class="user-label">
-        {{ loginService.currentUser()?.displayName || loginService.currentUser()?.email || 'Användare' }}
+  <div class="header-user">
+    @if (loginService.isLoggedIn()) {
+      <span class="user-label"
+            [attr.title]="loginService.currentUser()?.email || loginService.currentUser()?.username">
+        {{ loginService.currentUser()?.displayName
+           || loginService.currentUser()?.email
+           || loginService.currentUser()?.username }}
       </span>
-
-      <button class="user-button" type="button" (click)="loginService.logout().subscribe()" aria-label="Logga ut">
-        <img [src]="profileIconUrl" alt="Profil" class="profile-icon" />
-      </button>
     } @else {
-      <a routerLink="/login" class="user-button" aria-label="Logga in">
-        <img [src]="loginIconUrl" alt="Logga in" class="profile-icon" />
-      </a>
+      <span class="user-label">Besökare</span>
     }
-    </div>
+  </div>
 </header>

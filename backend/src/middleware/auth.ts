@@ -20,7 +20,7 @@ export function authenticate(req: Request, res: Response, next: NextFunction): v
  * The roles were looked up in ad_group_roles at login (AuthService.login) and stored in the session.
  */
 export function hasRole(req: Request, ...roles: string[]): boolean {
-  if (process.env.NODE_ENV !== 'production' && process.env.AUTH_DISABLED === 'true') return true;
+  if (process.env.NODE_ENV !== 'production' && process.env.AUTH_DISABLED === 'true' && req.user ) return true;
   const mine = req.user?.roles ?? [];
   // admin may do everything an editor may
   return mine.includes('admin') || roles.some((r) => mine.includes(r));

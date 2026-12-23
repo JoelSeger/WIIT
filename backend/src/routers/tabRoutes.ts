@@ -11,19 +11,19 @@ export function createTabRoute(db: Knex): Router {
 
     const controller = new TabController(new TabService(new UnitOfWork(db)));
 
-    router.get("tab/all", requireRole("editor"), controller.getAllTabs);
+    router.get("/all", requireRole("editor"), controller.getAllTabs);
 
-    router.get("tab", requireRole("editor"), controller.getOwnerTabs);
+    router.get("/", requireRole("editor"), controller.getOwnerTabs);
 
-    router.post("tab", requireRole("editor"), controller.createTab);
+    router.post("/", requireRole("editor"), controller.createTab);
 
-    router.patch("tab/rename/:id", requireRole("editor"), controller.renameTab);
+    router.patch("/rename/:id", requireRole("editor"), controller.renameTab);
 
-    router.patch("tab/active/:id", requireRole("editor"), controller.setActiveTab);
+    router.patch("/active/:id", requireRole("editor"), controller.setActiveTab);
 
-    router.post("tab/attach", requireRole("editor"), controller.attachTab);
+    router.post("/attach", requireRole("editor"), controller.attachTab);
 
-    router.delete("tab/dettach", requireRole("editor"), controller.dettachTab);
+    router.delete("/dettach", requireRole("editor"), controller.dettachTab);
 
     return router;
 }

@@ -1,6 +1,8 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
+import { Router } from '@angular/router';
+import { TreeRefreshService } from './tree-refresh.service';
 
 export interface UserProfile {
   id: number;
@@ -13,7 +15,9 @@ export interface UserProfile {
 @Injectable({ providedIn: 'root' })
 export class LoginService {
   private http = inject(HttpClient);
+  private router = inject(Router);
   private apiUrl = '/api/auth';
+  private treeRefresh = inject(TreeRefreshService);
 
   currentUser = signal<UserProfile | null>(null);
   isLoggedIn = computed(() => this.currentUser() !== null);
@@ -50,6 +54,7 @@ export class LoginService {
       tap((res) => {
         if (res.success && res.data) {
           this.currentUser.set(res.data);
+          this.treeRefresh.refresh();
         }
       })
     );
@@ -62,4 +67,17 @@ export class LoginService {
         })
     );
   }
+
+  logoutAndRedirect(): void {
+  this.logout().subscribe({
+    next: () => {
+      this.treeRefresh.refresh();
+      this.router.navigate(['/']);
+    },
+    error: () => {
+      this.treeRefresh.refresh();
+      this.router.navigate(['/']);
+    }
+  });
+}
 }

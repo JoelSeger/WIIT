@@ -105,8 +105,12 @@ export class NodePropertyController extends BaseController {
       if (typeof nodeTypeCode !== "string" || nodeTypeCode.trim() === "") {
         throw new ValidationError("nodeTypeCode is required");
       }
-      this.success(res, await this.properties.getNewForm(structureId, nodeTypeCode.trim()));
-    } catch (err: unknown) {
+      // parentId decides which code is suggested. No parentId = the top of the tree, as in allowed-types.
+      const parentId = req.query.parentId === undefined ? null : Number(req.query.parentId);
+      if (parentId !== null && !isPositiveInt(parentId)) {
+        throw new ValidationError("parentId must be a positive integer");
+      }
+      this.success(res, await this.properties.getNewForm(structureId, nodeTypeCode.trim(), parentId));    } catch (err: unknown) {
       this.handleError(res, err);
     }
   };

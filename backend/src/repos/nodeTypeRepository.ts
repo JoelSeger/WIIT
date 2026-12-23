@@ -32,6 +32,8 @@ export class NodeTypeRepository extends CrudRepository<NodeType> {
       isActive: row.isActive,
       canBeRoot: row.canBeRoot,
       hasActivities: row.hasActivities,
+      referenceCodeUniqueInStructure: row.referenceCodeUniqueInStructure,
+      referenceCodePrefix: row.referenceCodePrefix,
     };
   }
 

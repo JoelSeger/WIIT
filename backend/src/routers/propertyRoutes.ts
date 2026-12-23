@@ -10,19 +10,19 @@ export function createPropertyRoutes(db: Knex): Router {
 
     const controller = new PropertyController(new PropertyService(new UnitOfWork(db)));
 
-    router.get("properties", requireRole("editor"), controller.getOwnerProperties);
+    router.get("/", requireRole("editor"), controller.getOwnerProperties);
 
-    router.post("properties", requireRole("editor"), controller.createProperty);
+    router.post("/", requireRole("editor"), controller.createProperty);
 
-    router.delete("properties/:id", requireRole("editor"), controller.deleteProperty);
+    router.delete("/:id", requireRole("editor"), controller.deleteProperty);
 
-    router.patch("properties/rename/:id", requireRole("editor"), controller.editProperty);
+    router.patch("/rename/:id", requireRole("editor"), controller.editProperty);
 
-    router.patch("properties/active/:id", requireRole("editor"), controller.setActive);
+    router.patch("/active/:id", requireRole("editor"), controller.setActive);
 
-    router.post("properties/attach", requireRole("editor"), controller.attachProperty);
+    router.post("/attach", requireRole("editor"), controller.attachProperty);
 
-    router.delete("properties/dettach", requireRole("editor"), controller.dettachProperty);
+    router.delete("/dettach", requireRole("editor"), controller.dettachProperty);
 
     return router;
 }

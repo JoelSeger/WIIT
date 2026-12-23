@@ -13,6 +13,9 @@ import type {
 import { NotFoundError, ValidationError } from "../helper/errors";
 import { UnitOfWork } from "../config/db";
 import { EMPTY, checkOwnPublished, coerce, isEmpty, toDateString, toFormValue } from "./propertyValueHelper";
+import { suggestReferenceCode } from "./referenceCodeRules";
+
+
 
 export class NodePropertyService {
   constructor(private readonly uow: UnitOfWork) {}
@@ -39,7 +42,7 @@ export class NodePropertyService {
    * The empty form for a node that does not exist yet. The same shape, tabs and fields as getForm
    * gives for a node of that type, but nodeId is null and nothing is filled in.
    */
-  async getNewForm(structureId: number, nodeTypeCode: string): Promise<NodeForm> {
+  async getNewForm(structureId: number, nodeTypeCode: string, parentId: number | null = null): Promise<NodeForm> {
     const repos = this.uow.repos;
 
     const structure = await repos.structures.findById(structureId);
@@ -53,7 +56,22 @@ export class NodePropertyService {
       );
     }
 
-    return this.assembleForm(repos, null, { title: "", nodeTypeId: nodeType.id }, nodeType, structure, []);
+    let parentCode: string | null = null;
+    if (parentId !== null) {
+      const parent = await repos.nodes.findById(parentId);
+      if (!parent) throw new NotFoundError(`Parent node ${parentId} was not found`);
+      if (parent.structureId !== structureId) {
+        throw new ValidationError("Parent node must belong to the same structure");
+      }
+      parentCode = parent.referenceCode ?? null;
+    }
+
+    const form = await this.assembleForm(repos, null, { title: "", nodeTypeId: nodeType.id }, nodeType, structure, []);
+    // Without a parent only a type that may lie at the top has a place to suggest a code for
+    const suggestedReferenceCode = parentId === null && !nodeType.canBeRoot
+        ? null
+        : await suggestReferenceCode(repos.nodes, nodeType, { structureId, parentId, nodeId: null }, parentCode);
+    return { ...form, suggestedReferenceCode };
   }
 
   /** Puts a form together, for an existing node and for a new one, so the two always look the same. */

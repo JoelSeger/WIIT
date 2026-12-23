@@ -15,6 +15,8 @@ import { createArchiveCreatorRoutes } from './routers/archiveCreatorRoutes';
 import { createChangeLogRoutes } from './routers/changeLogRoutes';
 import { createStructureRouter } from './routers/structureRoutes';
 import logger from './config/logger';
+import { createTabRoute } from './routers/tabRoutes';
+import { createPropertyRoutes } from './routers/propertyRoutes';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -48,6 +50,8 @@ app.use('/api/structures', createStructureRouter(db));
 app.use('/api/archive-creators', createArchiveCreatorRoutes(db));
 app.use('/api/changelog', createChangeLogRoutes(db));
 app.use('/api/nodes', createNodeCreationRouter(db));         // POST create
+app.use('/api/tab', createTabRoute(db));
+app.use('/api/property', createPropertyRoutes(db));
 // Routes call next(err) (multer, import errors), so something has to answer
 app.use((err: Error & { status?: number }, req: Request, res: Response, _next: NextFunction) => {
   logger.error({ err, method: req.method, url: req.originalUrl, userId: req.user?.id }, 'Unhandled error');

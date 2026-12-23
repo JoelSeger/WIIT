@@ -96,6 +96,13 @@
             &:hover { background: #333333; }
             &:disabled { background: #ccc; cursor: not-allowed; }
         }
+
+        &.btn-secondary {
+            background: #333333;
+            color: #fff;
+            &:hover { background: #505050; }
+            &:disabled { background: #ccc; color: #fff; cursor: not-allowed; }
+        }
     }
 }
 
