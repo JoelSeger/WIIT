@@ -1,0 +1,43 @@
+<div class="view-changelogs-page">
+
+  <h1>Ändrings loggar</h1>
+
+  <div class="results-list">
+    @for (log of logs; track log.id) {
+      <div class="result-item">
+        <p>{{ log.id }}</p>
+        <p>{{ log.entityType }}</p>
+        <p>{{ log.entityId }}</p>
+        <p>{{ log.structureId }}</p>
+        <p>{{ log.action }}</p>
+        <p>{{ log.oldValue }}</p>
+        <p>{{ log.newValue }}</p>
+        <p>{{ log.comment }}</p>
+        <p>{{ log.changedBy }}</p>
+        <p>{{ log.changedAt }}</p>
+      </div>
+    } @empty {
+      <p>Inga loggar hittades.</p>
+    }
+
+  </div>
+
+  <div>
+    <button
+      type="button"
+      [disabled]="currentPage === 1"
+      (click)="changePage(currentPage - 1)"
+    >
+      Föregående
+    </button>
+
+    <button
+      type="button"
+      [disabled]="currentPage === totalPages"
+      (click)="changePage(currentPage + 1)"
+    >
+      Nästa
+    </button>
+  </div>
+
+</div>
