@@ -64,7 +64,7 @@ export class PropertyService {
     async listForOwner(owner: PropertyOwner): Promise<{
         property: {
             propertyDefinition: FieldDefinition,
-            propertyOption?: PropertyOption
+            propertyOption?: PropertyOption[]
         }
     }[]> {
         const repo = this.getOwnerPropertyRepo(owner);
@@ -77,12 +77,13 @@ export class PropertyService {
         const returnValues: {
             property: {
                 propertyDefinition: FieldDefinition,
-                propertyOption?: PropertyOption
+                propertyOption?: PropertyOption[]
             }
         }[] = [];
 
         for (const p of properties) {
-            const option = options.find((o) => o.propertyDefinitionId === p.id);
+            const option = options.filter((o) => o.propertyDefinitionId === p.id);
+            if(!option) throw new NotFoundError(``)
             returnValues.push({
                 property: {
                     propertyDefinition: p,
@@ -95,7 +96,7 @@ export class PropertyService {
     }
 
     // if data_type === 'enum' insert a propertyOption to descirbe it!
-    async createProperty(property: Omit<FieldDefinition, "id">, owner?: PropertyOwner, tabKey?: string, propertyOption?: Omit<PropertyOption, "id" | "propertyDefinitionId" | "isActive" | "sortOrder">[]): Promise<FieldDefinition> {
+    async createProperty(userId: number, property: Omit<FieldDefinition, "id">, owner?: PropertyOwner, tabKey?: string, propertyOption?: Omit<PropertyOption, "id" | "propertyDefinitionId" | "isActive" | "sortOrder">[]): Promise<FieldDefinition> {
         if (property.dataType === "enum" && !propertyOption) throw new ConflictError(`To create a property with an enum type you need to provide the porpertyOption object!`);
 
         return this.uow.run(async (repos) => {
@@ -112,15 +113,38 @@ export class PropertyService {
                 hasOwnPublished: property.hasOwnPublished
             })
 
+            await repos.changeLog.record({
+                entityType: "property_definition",
+                entityId: created.id,
+                structureId: null,
+                action: "created",
+                oldValue: null,
+                newValue: JSON.stringify(created),
+                comment: null,
+                changedBy: userId
+            })
+
             if (property.dataType === "enum" && propertyOption) {
                 var sortOrder = await this.getOptionsSortOrder(created.id, repos);
                 for (let option of propertyOption) {
-                    await repos.propertyOptions.createOption({
+                    let createdOption = await repos.propertyOptions.createOption({
                         propertyDefinitionId: created.id,
                         value: option.value,
                         sortOrder: sortOrder,
                         isActive: property.isActive,
                     })
+
+                    await repos.changeLog.record({
+                        entityType: "property_option",
+                        entityId: createdOption.id,
+                        structureId: null,
+                        action: "created",
+                        oldValue: null,
+                        newValue: JSON.stringify(createdOption),
+                        comment: null,
+                        changedBy: userId
+                    })
+
                     sortOrder++;
                 }
             }
@@ -133,12 +157,26 @@ export class PropertyService {
         })
     }
 
-    async deleteProperty(propertyId: number): Promise<FieldDefinition> {
+    async deleteProperty(userId: number, propertyId: number): Promise<FieldDefinition> {
         try {
             return await this.uow.run(async (repos) => {
                 const property = await repos.propertyDefinitions.findOne(propertyId);
                 if (!property) throw new NotFoundError(`Property with id: ${propertyId} could not be found!`);
-                return repos.propertyDefinitions.deleteProperty(property.id);
+
+                const deleted = await repos.propertyDefinitions.deleteProperty(property.id);
+
+                await repos.changeLog.record({
+                    entityType: "property_definition",
+                    entityId: deleted.id,
+                    structureId: null,
+                    action: "deleted",
+                    oldValue: JSON.stringify(deleted),
+                    newValue: null,
+                    comment: null,
+                    changedBy: userId
+                })
+
+                return property;
             })
         } catch (err) {
             if (isForeignKeyViolation(err)) {
@@ -148,14 +186,36 @@ export class PropertyService {
         }
     }
 
-    async editProperty(id: number, property: Partial<Omit<FieldDefinition, "id">>): Promise<FieldDefinition> {
+    async editProperty(userId: number, id: number, property: Partial<Omit<FieldDefinition, "id">>): Promise<FieldDefinition> {
+        const original = await this.uow.repos.propertyDefinitions.findOne(id);
         const edited = await this.uow.repos.propertyDefinitions.editProperty(id, property);
+        await this.uow.repos.changeLog.record({
+            entityType: "property_definition",
+            entityId: edited.id,
+            structureId: null,
+            action: "update",
+            oldValue: JSON.stringify(original),
+            newValue: JSON.stringify(edited),
+            comment: null,
+            changedBy: userId
+        })
         return edited;
     }
 
-    async setPropertyActive(id: number, isActive: boolean): Promise<FieldDefinition> {
-        const updatedTab = await this.uow.repos.propertyDefinitions.editProperty(id, { isActive: isActive });
-        return updatedTab;
+    async setPropertyActive(userId: number, id: number, isActive: boolean): Promise<FieldDefinition> {
+        const original = await this.uow.repos.propertyDefinitions.findOne(id);
+        const edited = await this.uow.repos.propertyDefinitions.editProperty(id, { isActive: isActive });
+        await this.uow.repos.changeLog.record({
+            entityType: "property_definition",
+            entityId: edited.id,
+            structureId: null,
+            action: "update",
+            oldValue: JSON.stringify(original),
+            newValue: JSON.stringify(edited),
+            comment: null,
+            changedBy: userId
+        })
+        return edited;
     }
 
     async attachPropertyToOwner(owner: PropertyOwner, defId: number, tabKey = "allmant", repos?: Repositories) {

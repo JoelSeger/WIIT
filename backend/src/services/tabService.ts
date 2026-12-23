@@ -1,3 +1,4 @@
+import { serialize } from "v8";
 import { UnitOfWork } from "../config/db";
 import { ConflictError, isForeignKeyViolation, NotFoundError, NotImplemented, ValidationError } from "../helper/errors";
 import { PropertyTab } from "../models/property/propertyTab";
@@ -105,7 +106,7 @@ export class TabService {
         return tabs;
     }
 
-    async createTab(input: { label: string, isActive?: boolean, owner?: TabOwner }): Promise<PropertyTab> {
+    async createTab(userId: number, input: { label: string, isActive?: boolean, owner?: TabOwner }): Promise<PropertyTab> {
         const label = input.label.trim();
         if (!label) {
             throw new ValidationError("Tab label is required!");
@@ -122,6 +123,18 @@ export class TabService {
                 isActive: input.isActive ?? true
             });
 
+            await repos.changeLog.record({
+                entityType: "property_tabs",
+                //This is super stupid I know
+                entityId: Number.parseInt(created.key),
+                structureId: null,
+                action: "created",
+                oldValue: null,
+                newValue: JSON.stringify(created),
+                comment: null,
+                changedBy: userId
+            })
+
             if (input.owner) {
                 await this.attachTabToOwner(repos, input.owner, key, sortOrder);
             }
@@ -130,17 +143,40 @@ export class TabService {
         })
     }
 
-    async renameTab(key: string, label: string): Promise<PropertyTab> {
+    async renameTab(userId: number, key: string, label: string): Promise<PropertyTab> {
         const trimmed = label.trim();
         if (!trimmed) {
             throw new ValidationError("Tab label is required!")
         }
-        return this.uow.repos.tabs.editTab(key, { label: trimmed })
+        const original = await this.uow.repos.tabs.findTabByKey(key);
+        const edited = await this.uow.repos.tabs.editTab(key, { label: trimmed })
+        await this.uow.repos.changeLog.record({
+            entityType: "property_tabs",
+            entityId: Number.parseInt(edited.key),
+            structureId: null,
+            action: "edit",
+            oldValue: JSON.stringify(original),
+            newValue: JSON.stringify(edited),
+            comment: null,
+            changedBy: userId
+        })
+        return edited
     }
 
-    async setTabActive(tabKey: string, isActive: boolean): Promise<PropertyTab> {
-        const updatedTab = await this.uow.repos.tabs.editTab(tabKey, { isActive: isActive });
-        return updatedTab;
+    async setTabActive(userId: number, key: string, isActive: boolean): Promise<PropertyTab> {
+        const original = await this.uow.repos.tabs.findTabByKey(key);
+        const edited = await this.uow.repos.tabs.editTab(key, { isActive: isActive });
+        await this.uow.repos.changeLog.record({
+            entityType: "property_tab",
+            entityId: Number.parseInt(edited.key),
+            structureId: null,
+            action: "edit",
+            oldValue: JSON.stringify(original),
+            newValue: JSON.stringify(edited),
+            comment: null,
+            changedBy: userId
+        })
+        return edited;
     }
 
     async attachTab(owner: TabOwner, key: string): Promise<void> {
@@ -149,10 +185,21 @@ export class TabService {
         })
     }
 
-    async detachTab(owner: TabOwner, key: string): Promise<void> {
+    async detachTab(userId: number, owner: TabOwner, key: string): Promise<void> {
         return await this.uow.run(async (repos) => {
             const repo = this.getOwnerTabRepo(owner, repos);
-            await repo.deleteTab(owner, key);
+            const original = await repos.tabs.findTabByKey(key);
+            const effectedRows = await repo.deleteTab(owner, key);
+            await repos.changeLog.record({
+                entityType: "property_tab",
+                entityId: Number.parseInt(original.key),
+                structureId: null,
+                action: "delete",
+                oldValue: JSON.stringify(original),
+                newValue: null,
+                comment: null,
+                changedBy: userId
+            })
         })
     }
 

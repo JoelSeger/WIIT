@@ -3,6 +3,7 @@ import { PropertyOwner, PropertyService } from "../services/propertyService";
 import { BaseController } from "./baseController";
 import { FieldDefinition } from "../models/property/propertyDefinition";
 import { PropertyOption } from "../models/property/propertyOption";
+import session from "express-session";
 
 export class PropertyController extends BaseController {
     constructor(private readonly service: PropertyService) { super() };
@@ -38,12 +39,14 @@ export class PropertyController extends BaseController {
         try {
             const { property, owner, tabKey, propertyOptions } = req.body;
 
+            const user = this.getUser(req, res);
+
             if (owner !== undefined && !this.isPropertyOwner(owner)) {
                 this.error(res, "Invalid owner", 400);
                 return;
             }
 
-            const created = await this.service.createProperty(property, owner, tabKey, propertyOptions);
+            const created = await this.service.createProperty(user.id, property, owner, tabKey, propertyOptions);
             this.success(res, created);
         } catch (err) {
             this.handleError(res, err);
@@ -52,8 +55,9 @@ export class PropertyController extends BaseController {
 
     deleteProperty = async (req: Request, res: Response): Promise<void> => {
         try {
+            const user = this.getUser(req, res);
             const propertyId = this.nodeId(req);
-            const deleted = await this.service.deleteProperty(propertyId);
+            const deleted = await this.service.deleteProperty(user.id, propertyId);
             this.success(res, deleted);
         } catch (err) {
             this.handleError(res, err);
@@ -62,9 +66,10 @@ export class PropertyController extends BaseController {
 
     editProperty = async (req: Request<{}, {}, { property: Partial<Omit<FieldDefinition, "id">>; }>, res: Response): Promise<void> => {
         try {
+            const user = this.getUser(req, res);
             const id = this.nodeId(req);
             const { property } = req.body;
-            const edited = await this.service.editProperty(id, property);
+            const edited = await this.service.editProperty(user.id, id, property);
             this.success(res, edited);
         } catch (err) {
             this.handleError(res, err);
@@ -73,9 +78,10 @@ export class PropertyController extends BaseController {
 
     setActive = async (req: Request<{}, {}, { isActive: boolean; }>, res: Response): Promise<void> => {
         try {
+            const user = this.getUser(req, res);
             const id = this.nodeId(req);
             const { isActive } = req.body;
-            const edited = await this.service.setPropertyActive(id, isActive);
+            const edited = await this.service.setPropertyActive(user.id, id, isActive);
             this.success(res, edited);
         } catch (err) {
             this.handleError(res, err);
@@ -94,7 +100,7 @@ export class PropertyController extends BaseController {
                 return;
             }
             await this.service.attachPropertyToOwner(owner, propertyDefinitionId, tabKey);
-            res.status(201);
+            this.success(res, null);
         } catch (err) {
             this.handleError(res, err);
         }
@@ -107,8 +113,8 @@ export class PropertyController extends BaseController {
                 this.error(res, "Invalid owner", 400);
                 return;
             }
-            this.service.detachProperty(owner, propertyDefinitionId);
-            res.status(201);
+            await this.service.detachProperty(owner, propertyDefinitionId);
+            this.success(res, null);
         } catch (err) {
             this.handleError(res, err);
         }

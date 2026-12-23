@@ -40,15 +40,17 @@ export class TabController extends BaseController {
       req: Request<{}, {}, { label: string; isActive?: boolean; owner?: TabOwner }>,
       res: Response
     ): Promise<void> => {
-      try {
+    try {
         const { label, isActive, owner } = req.body;
+
+        const user = this.getUser(req, res);
 
         if (owner !== undefined && !this.isTabOwner(owner)) {
             this.error(res, "Invalid owner", 400);
           return;
         }
 
-        const tab = await this.service.createTab({ label, isActive, owner });
+        const tab = await this.service.createTab(user.id, { label, isActive, owner });
         this.success(res, tab);
       } catch (err) {
         this.handleError(res, err);
@@ -61,7 +63,8 @@ export class TabController extends BaseController {
     ): Promise<void> => {
         try {
             const { key, label } = req.body;
-            const updatedTab = await this.service.renameTab(key, label);
+            const user = this.getUser(req, res);
+            const updatedTab = await this.service.renameTab(user.id, key, label);
             this.success(res, updatedTab);
         } catch (err) {
             this.handleError(res, err);
@@ -74,7 +77,8 @@ export class TabController extends BaseController {
     ): Promise<void> => {
         try {
             const { key, isActive } = req.body;
-            const updatedTab = await this.service.setTabActive(key, isActive);
+            const user = this.getUser(req, res);
+            const updatedTab = await this.service.setTabActive(user.id, key, isActive);
             this.success(res, updatedTab);
         } catch (err) {
             this.handleError(res, err);
@@ -94,7 +98,7 @@ export class TabController extends BaseController {
             }
 
             await this.service.attachTab(owner, key);
-            res.status(201);
+            this.success(res, null);
         } catch (err) {
             this.handleError(res, err);
         }
@@ -107,13 +111,15 @@ export class TabController extends BaseController {
         try {
             const { key, owner } = req.body;
 
+            const user = this.getUser(req, res);
+
             if (owner !== undefined && !this.isTabOwner(owner)) {
                 this.error(res, "Invalid owner", 400);
               return;
             }
 
-            await this.service.detachTab(owner, key);
-            res.status(201);
+            await this.service.detachTab(user.id, owner, key);
+            this.success(res, null);
         } catch (err) {
             this.handleError(res, err);
         }

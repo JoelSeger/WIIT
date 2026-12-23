@@ -61,7 +61,7 @@ export class PropertyOptionsRepository extends CrudRepository<PropertyOption> {
         return deleted as PropertyOption;
     }
 
-    async editOption(optionId: number, edit: Partial<PropertyOption>): Promise<PropertyOption> {
+    async editOption(optionId: number, edit: Partial<Omit<PropertyOption, "id" | "propertyDefinitionId">>): Promise<PropertyOption> {
         const [edited] = await this.qb()
             .where({ id: optionId })
             .update({ ...edit })
