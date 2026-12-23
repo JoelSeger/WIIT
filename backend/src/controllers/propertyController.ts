@@ -22,6 +22,10 @@ export class PropertyController extends BaseController {
     getOwnerProperties = async (req: Request, res: Response): Promise<void> => {
         try {
             const owner: PropertyOwner = req.body;
+            if (owner !== undefined && !this.isPropertyOwner(owner)) {
+                this.error(res, "Invalid owner", 400);
+              return;
+            }
             const properties = await this.service.listForOwner(owner);
             this.success(res, properties);
         } catch (err) {

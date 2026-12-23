@@ -29,6 +29,10 @@ export class TabController extends BaseController {
     getOwnerTabs = async (req: Request, res: Response): Promise<void> => {
         try {
             const owner: TabOwner = req.body;
+            if (owner !== undefined && !this.isTabOwner(owner)) {
+                this.error(res, "Invalid owner", 400);
+              return;
+            }
             const tabs = await this.service.listForOwner(owner);
             this.success(res, tabs);
         } catch (err) {
