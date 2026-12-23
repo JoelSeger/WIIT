@@ -146,38 +146,30 @@ export class NodeRepository extends CrudRepository<Node> {
     return rows.map((row: any) => this.mapNode(row));
   }
 
-  async existsByStructureParentAndReferenceCode(
+  /**
+   * true if another node already has this reference code.
+   * parentId: undefined = look in the whole structure, null = among the top nodes, a number =
+   * under that parent. excludeNodeId is the node being edited, so it does not collide with itself.
+   */
+  async existsReferenceCode(
       structureId: number,
-      parentId: number | null,
       referenceCode: string,
+      parentId: number | null | undefined,
+      excludeNodeId: number | null,
   ): Promise<boolean> {
     const query = this.qb().where({ structureId, referenceCode });
-
-    if (parentId === null) {
-      query.whereNull("parentId");
-    } else {
-      query.where({ parentId });
-    }
-
-    const row = await query.first();
-    return row !== undefined;
+    if (parentId === null) query.whereNull("parentId");
+    else if (parentId !== undefined) query.where({ parentId });
+    if (excludeNodeId !== null) query.whereNot({ id: excludeNodeId });
+    return (await query.first()) !== undefined;
   }
 
-  /**
-   * Reference codes are unique per structure (uq_nodes_structure_reference_code), so an edit is
-   * checked against the whole structure – not only against the siblings – and the node itself
-   * is left out of the check.
-   */
-  async existsReferenceCodeInStructure(
-      structureId: number,
-      referenceCode: string,
-      excludeNodeId: number,
-  ): Promise<boolean> {
-    const row = await this.qb()
-        .where({ structureId, referenceCode })
-        .whereNot({ id: excludeNodeId })
-        .first();
-    return row !== undefined
+  /** The reference codes directly under a parent (null = the top of the structure). */
+  async findSiblingCodes(structureId: number, parentId: number | null): Promise<string[]> {
+    const query = this.qb().where({ structureId }).whereNotNull("referenceCode");
+    if (parentId === null) query.whereNull("parentId");
+    else query.where({ parentId });
+    return query.pluck("reference_code");
   }
 
   /**

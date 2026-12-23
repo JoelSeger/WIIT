@@ -12,4 +12,8 @@ export interface NodeType {
   canBeRoot: boolean | number;
   /** Nodes of this type have the Aktiviteter tab (migration 012). */
   hasActivities: boolean | number;
+  /** The reference code may exist only once in the whole structure (migration 020). */
+  referenceCodeUniqueInStructure: boolean | number;
+  /** What the reference codes of this type start with, e.g. HT (migration 020). */
+  referenceCodePrefix: string | null;
 }

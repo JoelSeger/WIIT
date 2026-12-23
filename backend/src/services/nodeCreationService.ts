@@ -1,7 +1,8 @@
 import type { Node } from "../models/node/node";
 import type { PropertyValueInput } from "../types/node.properties.types";
 import { NodePropertyService } from "./nodePropertyService";
-import { ConflictError, NotFoundError, ValidationError } from "./errorService";
+import { NotFoundError, ValidationError } from "./errorService";
+import { assertReferenceCodeFree } from "./referenceCodeRules";
 import { UnitOfWork } from "../config/db";
 import { NodeEditProperties } from "./nodeEditService";
 
@@ -108,16 +109,12 @@ export class NodeCreationService {
       }
 
       if (data.referenceCode) {
-        const exists = await repos.nodes.existsByStructureParentAndReferenceCode(
-          data.structureId,
-          data.parentId,
-          data.referenceCode,
+        await assertReferenceCodeFree(
+            repos.nodes,
+            childType,
+            { structureId: data.structureId, parentId: data.parentId, nodeId: null },
+            data.referenceCode,
         );
-        if (exists) {
-          throw new ConflictError(
-            `A node with reference code '${data.referenceCode}' already exists under this parent`,
-          );
-        }
       }
 
       const node = await repos.nodes.createNode({
