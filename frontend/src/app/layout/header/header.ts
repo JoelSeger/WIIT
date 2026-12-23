@@ -16,5 +16,4 @@ export class Header {
   logoUrl: string = '/MAU-HeaderLogo.png';
   logoAlt: string = 'Logga för Malmö Universitet';
   profileIconUrl: string = '/user-profile.png';
-  loginIconUrl: string = '/login.png';
 }

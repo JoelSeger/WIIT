@@ -1,32 +1,26 @@
 <nav class="nav" aria-label="Huvudnavigation">
   <div class="nav-left">
-    <button class="nav-button" type="button"
-      (click)="openMenu()" aria-label="Öppna menyn">
+    <button class="nav-button" type="button" (click)="openMenu()"
+            aria-label="Öppna menyn" title="Öppna menyn">
       <img [src]="menuIconUrl" alt="" />
     </button>
 
-    <button class="nav-button" routerLink="/"  aria-label="Startsida">
-      <img [src]="homeIconUrl" alt="Startsida" />
-    </button>
+    <a class="nav-button" routerLink="/" aria-label="Startsida" title="Startsida">
+      <img [src]="homeIconUrl" alt="" />
+    </a>
 
-      <button class="nav-button" routerLink="/import-archive" aria-label="Lägg till">
-      <img [src]="addIconUrl" alt="Lägg till" />
-    </button>
-
-    <button class="nav-button" routerLink="/export-archive" aria-label="Ladda ner">
-      <img [src]="downloadIconUrl" alt="Ladda ner" />
-    </button>
   </div>
 
   @if (layoutService.showNavSearch()) {
     <div class="nav-search">
-      <input 
-      type="search"
-      placeholder="sök..."
-      aria-label="Sök i arkivet"
-      [value]="searchText"
-      (input)="onSearch($event)"
-      (keydown.enter)="onSearchEnter()"
+      <input
+        type="search"
+        placeholder="Sök i arkivet..."
+        aria-label="Sök i arkivet"
+        title="Sök i arkivet..."
+        [value]="searchText"
+        (input)="onSearch($event)"
+        (keydown.enter)="onSearchEnter()"
       />
 
       @if (searchSuggestions.length > 0) {
@@ -43,15 +37,16 @@
       }
     </div>
   }
-    
+
   <div class="nav-right">
     @if (loginService.currentUser()) {
-      <button class="nav-button" type="button" (click)="loginService.logout().subscribe()" aria-label="Logga ut">
-        <img [src]="logoutIconUrl" alt="Logga ut" />
+      <button class="nav-button" type="button" (click)="loginService.logoutAndRedirect()"
+              aria-label="Logga ut" title="Logga ut">
+        <img [src]="logoutIconUrl" alt="" />
       </button>
     } @else {
-      <a routerLink="/login" class="nav-button" aria-label="Logga in">
-        <img [src]="loginIconUrl" alt="Logga in" />
+      <a routerLink="/login" class="nav-button" aria-label="Logga in" title="Logga in">
+        <img [src]="loginIconUrl" alt="" />
       </a>
     }
   </div>

@@ -1,60 +1,74 @@
 <aside #menuContainer class="menu" [class.closed]="!isOpen" [style.width.px]="isOpen ? menuWidth : 40">
 
   <div class="menu-top">
+    @if (isOpen) {
+    <div class="menu-top-links">
+      @if (loginService.isLoggedIn()) {
+        <a routerLink="/import-archive" class="menu-link" title="Importera arkiv" aria-label="Importera arkiv">
+          <img src="/add.png" alt="" />
+          <span>Importera arkiv</span>
+        </a>
+        <a routerLink="/export-archive" class="menu-link" title="Exportera arkiv" aria-label="Exportera arkiv">
+          <img src="/download.png" alt="" />
+          <span>Exportera arkiv</span>
+        </a>
+      }
+    </div> 
+    }
+
     <button class="menu-toggle" type="button" (click)="toggleMenu()"
-      [attr.aria-label]="isOpen ? 'Stäng menyn' : 'Öppna menyn'">
+      [attr.aria-label]="isOpen ? 'Stäng menyn' : 'Öppna menyn'"
+      [attr.title]="isOpen ? 'Stäng menyn' : 'Öppna menyn'">
       <img src="/chevron-left.png" alt="" [class.rotated]="!isOpen" />
     </button>
   </div>
 
   @if (isOpen) {
-  <div class="menu-inner">
+    <div class="menu-inner">
 
-    <div class="menu-content">
-      @if (isLoadingStructures()) {
-        <div class="loading-text">Laddar strukturer...</div>
-      } @else if (structureError()) {
-        <div class="error-text">Kunde inte ladda strukturer.</div>
-      } @else if (structures().length > 0) {
+      <div class="menu-content">
+        @if (isLoadingStructures()) {
+          <div class="loading-text">Laddar strukturer...</div>
+        } @else if (structureError()) {
+          <div class="error-text">Kunde inte ladda strukturer.</div>
+        } @else if (structures().length > 0) {
 
-        @for (structure of structures(); track structure.id) {
-          <div class="structure-group">
+          @for (structure of structures(); track structure.id) {
+            <div class="structure-group">
 
-            <!-- Huvudmappen (klickbar för att fälla ihop/ut) -->
-            <div class="structure-header" (click)="toggleStructure(structure.id, $event)">
-              <div class="toggle-container">
-                <span class="chevron" [class.expanded]="expandedStructures().has(structure.id)">▶</span>
+              <div class="structure-header" (click)="toggleStructure(structure.id, $event)">
+                <div class="toggle-container">
+                  <span class="chevron" [class.expanded]="expandedStructures().has(structure.id)">▶</span>
+                </div>
+                <img src="/folder.png" class="node-icon" alt="" />
+                <span class="node-label">{{ getStructureLabel(structure.structureType) }}</span>
               </div>
-              <img src="/folder.png" class="node-icon" alt="" />
-              <span class="node-label">{{ getStructureLabel(structure.structureType) }}</span>
+
+              @if (expandedStructures().has(structure.id)) {
+                <div class="tree-wrapper">
+                  <app-tree-view
+                    [structureId]="structure.id"
+                    (nodeSelected)="onNodeSelected($event, structure.id)">
+                  </app-tree-view>
+                </div>
+              }
             </div>
+          }
 
-            <!-- Delmapparna (visas bara om huvudmappen är öppen) -->
-            @if (expandedStructures().has(structure.id)) {
-              <div class="tree-wrapper">
-                <app-tree-view
-                  [structureId]="structure.id"
-                  (nodeSelected)="onNodeSelected($event, structure.id)">
-                </app-tree-view>
-              </div>
-            }
-          </div>
+        } @else {
+          <div class="loading-text">Inga strukturer hittades.</div>
         }
+      </div>
 
-      } @else {
-        <div class="loading-text">Inga strukturer hittades.</div>
-      }
+      <div class="menu-bottom">
+        <a routerLink="/settings" class="menu-link" title="Inställningar" aria-label="Inställningar">
+          <img src="/settings.png" alt="" />
+          <span>Inställningar</span>
+        </a>
+      </div>
+
     </div>
 
-    <div class="menu-bottom">
-      <a routerLink="/settings" class="menu-link">
-        <img src="/settings.png" alt="" />
-        <span>Inställningar</span>
-      </a>
-    </div>
-
-  </div>
-
-  <div class="resize-handle" (mousedown)="startResize($event)"></div>
+    <div class="resize-handle" (mousedown)="startResize($event)"></div>
   }
 </aside>

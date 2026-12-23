@@ -2,6 +2,7 @@ import { Component, HostListener, ElementRef, ViewChild, inject, signal, OnInit 
 import { RouterLink, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { TreeView, FlatTreeNode } from '../tree-view/tree-view';
+import { LoginService } from '../../core/services/login.service';
 
 export interface StructureSummary {
   id: number;
@@ -22,8 +23,10 @@ export class Menu implements OnInit {
   @ViewChild('menuContainer') menuContainer!: ElementRef<HTMLElement>;
   private http = inject(HttpClient);
   private router = inject(Router);
+  loginService = inject(LoginService)
 
-  isOpen = false;
+  isOpen = true; // Trädvyn är öppen som standard
+
   menuWidth = 350;
   private isResizing = false;
   private startX = 0;
@@ -39,7 +42,7 @@ export class Menu implements OnInit {
     this.http.get<{ success: boolean; data: StructureSummary[] }>('/api/structures/summaries').subscribe({
       next: (res) => {
         const published = res.data ?? [];
-        // Struktur först, sedan Förvaring
+
         const sorted = [...published].sort((a, b) => {
           const order: Record<string, number> = { klassificering: 1, forvaring: 2, arkivforteckning: 3 };
           return (order[a.structureType] ?? 99) - (order[b.structureType] ?? 99);
@@ -48,7 +51,6 @@ export class Menu implements OnInit {
         this.structures.set(sorted);
 
         this.expandedStructures.set(new Set(sorted.map((s) => s.id)));
-        this.expandedStructures.set(new Set());
 
         this.isLoadingStructures.set(false);
       },
@@ -105,7 +107,6 @@ export class Menu implements OnInit {
 
   onNodeSelected(node: FlatTreeNode, structureId: number) {
     this.selectedNode.set(node);
-
-    this.router.navigate(['/structures', structureId, 'nodes', node.id])
+    this.router.navigate(['/structures', structureId, 'nodes', node.id]);
   }
 }

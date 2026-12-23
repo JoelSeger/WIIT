@@ -61,12 +61,16 @@
             }
         </div>
 
-        <div class="archive-login-prompt">
-            <p><a href="/login">Logga in</a> för att se dina bokmärken och internt publicerade objekt.</p>
-        </div>
+        @if (!loginService.isLoggedIn()) {
+            <div class="archive-login-prompt">
+                <a routerLink="/login">Logga in</a> för att se dina bokmärken och internt publicerade objekt.
+            </div>
+        }
 
-        <div class="archive-saved-last-page">
-            <h3>Senast besökta</h3>
-        </div>
+        @if (loginService.isLoggedIn()) {
+            <div class="archive-saved-last-page">
+                <h3>Senast besökta</h3>
+            </div>
+        }
     </div>
 </div>
