@@ -76,6 +76,8 @@ export class TreeView implements OnDestroy {
         if (id) this.expandPathTo(id);
         }
       });
+    const start = this.router.url.match(/\/nodes\/(\d+)/);
+    if (start) this.selectedId.set(Number(start[1]));
   }
 
   private expandPathTo(targetId: number): void {

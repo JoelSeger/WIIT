@@ -54,6 +54,7 @@ export class LoginService {
       tap((res) => {
         if (res.success && res.data) {
           this.currentUser.set(res.data);
+          this.treeRefresh.refresh();
         }
       })
     );
@@ -78,5 +79,5 @@ export class LoginService {
       this.router.navigate(['/']);
     }
   });
-} 
+}
 }
