@@ -243,8 +243,33 @@ export class NodeRepository extends CrudRepository<Node> {
     };
   }
 
-  async setPublished(nodeId: number, isPublished: boolean): Promise<void> {
-    await this.qb().where("id", nodeId).update({ isPublished });
+  /**
+   * F1.4.3: sets the node and everything below it to the given state.
+   * Returns the ids of only the nodes that were changed. Call inside a transaction.
+   */
+  async setPublishedForBranch(rootId: number, isPublished: boolean): Promise<number[]> {
+    const branch = [rootId];
+    let level = [rootId];
+    for (let depth = 0; depth < 100 && level.length > 0; depth++) {
+      const children: number[] = [];
+      for (let i = 0; i < level.length; i += 500) {   // MSSQL allows at most 2100 parameters
+        children.push(...await this.qb().whereIn("parent_id", level.slice(i, i + 500)).pluck("id"));
+      }
+      branch.push(...children);
+      level = children;
+    }
+
+    const changed: number[] = [];
+    for (let i = 0; i < branch.length; i += 500) {
+      const ids: number[] = await this.qb()
+          .whereIn("id", branch.slice(i, i + 500))
+          .where({ isPublished: !isPublished })
+          .pluck("id");
+      if (ids.length === 0) continue;
+      await this.qb().whereIn("id", ids).update({ isPublished });
+      changed.push(...ids);
+    }
+    return changed;
   }
 
   /** Sets every node of the structure to the given state. Returns only the nodes that were changed. */

@@ -16,4 +16,14 @@ export class ArchiveRepository extends CrudRepository<Archive> {
   async findByCreator(archiveCreatorId: number): Promise<Archive[]> {
     return this.qb().where({ archiveCreatorId }).orderBy("name");
   }
+
+  /** Sets every arkiv of these arkivbildare to the given state. Returns the ids of only those that were changed. */
+  async setPublishedByCreators(creatorIds: number[], isPublished: boolean): Promise<number[]> {
+    const changed: number[] = await this.qb()
+        .whereIn("archive_creator_id", creatorIds)
+        .where({ isPublished: !isPublished })
+        .pluck("id");
+    if (changed.length > 0) await this.qb().whereIn("id", changed).update({ isPublished });
+    return changed;
+  }
 }

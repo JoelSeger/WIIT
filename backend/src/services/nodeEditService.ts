@@ -80,19 +80,21 @@ export class NodeEditService {
   }
 
   /**
-   * Sets the published state of one node. If the node already has that state nothing is saved
-   * and nothing is logged.
+   * F1.4.3: sets the published state of a node and of everything below it.
+   * Only the nodes that really change are saved and logged. changedCount is how many that was,
+   * the node itself included.
    */
-  async publishUnpublishNode(nodeId: number, isPublished: boolean, userId: number | null): Promise<Node> {
+  async publishUnpublishNode(
+      nodeId: number, isPublished: boolean, userId: number | null,
+  ): Promise<Node & { changedCount: number }> {
     return this.uow.run(async (repos) => {
       const node = await repos.nodes.findById(nodeId);
       if (!node) throw new NotFoundError(`Node ${nodeId} was not found`);
-      if (Boolean(node.isPublished) === isPublished) return node;
 
-      await repos.nodes.setPublished(nodeId, isPublished);
-      await repos.changeLog.record({
+      const changedIds = await repos.nodes.setPublishedForBranch(nodeId, isPublished);
+      await repos.changeLog.recordMany(changedIds.map((id) => ({
         entityType: "node",
-        entityId: node.id,
+        entityId: id,
         structureId: node.structureId,
         action: isPublished ? "publish" : "unpublish",
         // Must be a JSON object: the CHECK on change_log does not accept a plain true or false
@@ -100,8 +102,9 @@ export class NodeEditService {
         newValue: JSON.stringify({ isPublished }),
         comment: "Changed the published status",
         changedBy: userId,
-      });
-      return { ...node, isPublished };
+      })));
+
+      return { ...node, isPublished, changedCount: changedIds.length };
     });
   }
 
