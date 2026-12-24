@@ -5,17 +5,21 @@ import { Subject, debounceTime, distinctUntilChanged, switchMap, of, catchError 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LayoutService } from '../../services/layout.service';
 import { Router } from '@angular/router';
+import { LoginService } from '../../core/services/login.service';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-public-archival-system',
   standalone: true,
-  imports: [],
+  imports: [RouterLink],
   templateUrl: './public-archival-system.html',
   styleUrl: './public-archival-system.scss'
 })
+
 export class PublicArchivalSystem implements OnInit, OnDestroy {
 
   layoutService = inject(LayoutService);
+  loginService = inject(LoginService);
 
   searchText: string = '';
   searchResults: SearchResult[] = [];

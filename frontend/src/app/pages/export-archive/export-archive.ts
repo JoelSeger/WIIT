@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { NotificationPopup }from '../../components/notification-popup/notification-popup';
@@ -10,7 +10,7 @@ import { NotificationPopup }from '../../components/notification-popup/notificati
   templateUrl: './export-archive.html',
   styleUrl: './export-archive.scss'
 })
-export class ExportArchive {
+export class ExportArchive implements OnInit {
 
   selectedStructureId = signal<number | null>(null);
   structures = signal<any[]>([]);
@@ -19,12 +19,15 @@ export class ExportArchive {
   showNotification = signal<boolean>(false);
   private http = inject(HttpClient);
 
+  selectedStructure = computed(() =>
+    this.structures().find(s => s.id === this.selectedStructureId()) ?? null
+  );
+
   ngOnInit(): void {
   this.http.get<any>('/api/structures/summaries').subscribe({
     next: (response) => {
-  this.structures.set(response.data);
-  this.selectedStructureId.set(this.structures()[0]?.id ?? null);
-},
+      this.structures.set(response.data ?? []);
+    },
     error: () => {
       this.showPopup('Kunde inte hämta arkivförteckningarna.', 'error');
     }
@@ -37,11 +40,12 @@ export class ExportArchive {
   this.showNotification.set(true);
 }
 
+
   exportArchive(): void {
   const id = this.selectedStructureId();
-if (id === null) {
-  this.showPopup('Välj en struktur att exportera.', 'error');
-  return;
+  if (id === null) {
+    this.showPopup('Välj en struktur att exportera.', 'error');
+    return;
 }
 
   this.http.get(`/api/structures/${encodeURIComponent(id)}/export/ead3`, {
@@ -50,13 +54,13 @@ if (id === null) {
     observe: 'response'
   }).subscribe({
     next:(response) => {
-  const file = response.body;
-  if (!file) {
-    this.showPopup('Ingen fil kunde hämtas.', 'error');
-    return;
-  }
+      const file = response.body;
+      if (!file) {
+        this.showPopup('Ingen fil kunde hämtas.', 'error');
+        return;
+      }   
 
-  const url = URL.createObjectURL(file);
+      const url = URL.createObjectURL(file);
       const link = document.createElement('a');
       link.href = url;
       const header = response.headers.get('Content-Disposition');
@@ -64,7 +68,7 @@ if (id === null) {
 
       if (header && header.includes('filename=')) {
       filename = header.split('filename=')[1].split(';')[0].replaceAll('"', '');
-}
+      }
 
       link.download = filename;
       link.click();
@@ -76,5 +80,4 @@ if (id === null) {
     }
   });
 }
-
 }

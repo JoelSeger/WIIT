@@ -168,11 +168,14 @@ $shadow-md: 0 4px 15px rgba(0, 0, 0, 0.1);
 
     a {
         color: $text-dark;
-        text-decoration: none;
-        font-weight: 500;
+        text-decoration: underline;
+        text-decoration-thickness: 2px;
+        text-underline-offset: 3px;
+        transition: color 0.15s ease;
 
         &:hover {
-            text-decoration: underline;
+            color: #1a5090;
+            text-decoration-color: #1a5090;
         }
     }
 }

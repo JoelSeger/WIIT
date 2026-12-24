@@ -51,6 +51,8 @@ export interface NodeForm {
   nodeId: number | null;
   nodeTypeCode: string;
   node: NodeHeader;
+  /** Only in the empty form: the next free reference code in this place, or null if none can be worked out. */
+  suggestedReferenceCode?: string | null;
   tabs: FormTab[];
 }
 

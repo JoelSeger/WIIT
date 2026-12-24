@@ -1,14 +1,12 @@
 <main class="login-page">
     <section class="login-container">
+        <a routerLink="/" class="mau-logo-link" title="Till startsidan" aria-label="Till startsidan">
+        <img class="mau-logo" src="images/mau-logo.svg" alt="Malmö Universitets logotyp" />
+        </a>
 
-        <img
-            class="mau-logo"
-            src="images/mau-logo.svg"
-            alt="Malmö Universitets logotyp"
-        />
         <div class="login-form">
 
-          <button type="button" (click)="loginWithMau()" [disabled]="isSubmitting">
+          <button type="button" class="btn-mau" (click)="loginWithMau()" [disabled]="isSubmitting">
             {{ isSubmitting ? 'Skickar till inloggning...' : 'Logga in med MAU-konto' }}
           </button>
 
@@ -76,6 +74,10 @@
                 {{ loginError }}
             </p>
            }
+
+           <p class="login-home-fallback">
+                <a routerLink="/" title="Till startsidan">Till startsidan</a>
+           </p>
         </form>
         </div>
     </section>

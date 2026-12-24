@@ -1,0 +1,116 @@
+@if (isLoading()) {
+<div class="state-message">Laddar…</div>
+} @else {
+<div class="edit-form">
+    <h2>Skapa undernod</h2>
+
+    @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+    }
+
+    @if (allowedTypes().length > 0) {
+    <form (ngSubmit)="onSave()" novalidate>
+        <div class="form-group">
+            <label for="nodeType">Nodtyp *</label>
+            <select id="nodeType" name="nodeType" [ngModel]="selectedTypeCode()" (ngModelChange)="selectType($event)">
+                <option [ngValue]="null">-- Välj typ --</option>
+                @for (t of allowedTypes(); track t.code) {
+                <option [ngValue]="t.code">{{ t.name }}</option>
+                }
+            </select>
+            @if (selectedTypeCode()) {
+            @for (t of allowedTypes(); track t.code) {
+            @if (t.code === selectedTypeCode() && t.description) {
+            <p class="help-text">{{ t.description }}</p>
+            }
+            }
+            }
+        </div>
+
+        <div class="form-group">
+            <label for="title">Titel *</label>
+            <input id="title" name="title" type="text" [(ngModel)]="title" required />
+        </div>
+
+        <div class="form-group">
+            <label for="referenceCode">Referenskod</label>
+            <input id="referenceCode" name="referenceCode" type="text" [(ngModel)]="referenceCode" />
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="validFrom">Giltig från</label>
+                <input id="validFrom" name="validFrom" type="date" [(ngModel)]="validFrom" />
+            </div>
+            <div class="form-group">
+                <label for="validTo">Giltig till</label>
+                <input id="validTo" name="validTo" type="date" [(ngModel)]="validTo" />
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="description">Beskrivning</label>
+            <textarea id="description" name="description" rows="4" [(ngModel)]="description"></textarea>
+        </div>
+
+        @if (isLoadingForm()) {
+        <p class="state-message">Laddar fält…</p>
+        } @else if (formData(); as data) {
+        @for (tab of data.tabs; track tab.tabKey) {
+        @if (tab.kind === 'fields' && tab.fields && tab.fields.length > 0) {
+        <section class="dynamic-tab">
+            <h3>{{ tab.label }}</h3>
+
+            @for (field of tab.fields; track field.key) {
+            <div class="form-group">
+                <label [for]="'field-' + field.key">{{ field.label }}</label>
+
+                @switch (field.dataType) {
+                @case ('boolean') {
+                <input [id]="'field-' + field.key" [name]="field.key" type="checkbox"
+                    [(ngModel)]="field.values[0].value" />
+                }
+                @case ('enum') {
+                <select [id]="'field-' + field.key" [name]="field.key" [(ngModel)]="field.values[0].value">
+                    <option [ngValue]="null">Välj</option>
+                    @for (opt of field.options ?? []; track opt) {
+                    <option [ngValue]="opt">{{ opt }}</option>
+                    }
+                </select>
+                }
+                @case ('date') {
+                <input [id]="'field-' + field.key" [name]="field.key" type="date" [(ngModel)]="field.values[0].value" />
+                }
+                @case ('url') {
+                <input [id]="'field-' + field.key" [name]="field.key" type="url" [(ngModel)]="field.values[0].value" />
+                }
+                @case ('longtext') {
+                <textarea [id]="'field-' + field.key" [name]="field.key" rows="3"
+                    [(ngModel)]="field.values[0].value"></textarea>
+                }
+                @default {
+                <input [id]="'field-' + field.key" [name]="field.key" type="text" [(ngModel)]="field.values[0].value" />
+                }
+                }
+            </div>
+            }
+        </section>
+        }
+        }
+        }
+
+        <div class="form-actions">
+            <button type="button" class="btn btn-outline" (click)="cancel.emit()"
+                [disabled]="isSaving()">Avbryt</button>
+            <button type="submit" class="btn btn-primary" [disabled]="isSaving() || !selectedTypeCode()">
+                {{ isSaving() ? 'Skapar…' : 'Skapa' }}
+            </button>
+        </div>
+    </form>
+    } @else {
+    <div class="form-actions">
+        <button type="button" class="btn btn-outline" (click)="cancel.emit()">Tillbaka</button>
+    </div>
+    }
+</div>
+}

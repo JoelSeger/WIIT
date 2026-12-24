@@ -1,12 +1,12 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { ImportArchiveService, ImportResponse, PreviewResult } from '../../core/services/import-archive';
-
+import { NotificationPopup } from '../../components/notification-popup/notification-popup';
 
 @Component({
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, NotificationPopup],
   standalone: true,
   selector: 'app-import-archive',
   styleUrl: './import-archive.scss',
@@ -20,13 +20,33 @@ export class ImportArchiveComponent {
   isUploading = signal<boolean>(false);
   errorMessage = signal<string | null>(null);
 
-  // Data for previewing the import result
   previewResult = signal<PreviewResult | null>(null);
   selectedArchive = signal<string>('2');
   showWarnings = signal<boolean>(false);
 
-  // Final import-results after user clicks "Import"
   importResult = signal<ImportResponse | null>(null);
+
+  notificationType = signal<'success' | 'error'>('success');
+  notificationMessage = signal<string | null>(null);
+  private notifyTimer?: ReturnType<typeof setTimeout>;
+
+  private notifySuccess(message: string): void {
+    this.notificationType.set('success');
+    this.notificationMessage.set(message);
+    this.scheduleDismiss();
+  }
+
+  private notifyError(message: string): void {
+    this.notificationType.set('error');
+    this.notificationMessage.set(message);
+    this.errorMessage.set(message);
+    this.scheduleDismiss();
+  }
+
+  private scheduleDismiss(): void {
+    clearTimeout(this.notifyTimer);
+    this.notifyTimer = setTimeout(() => this.notificationMessage.set(null), 4000);
+  }
 
   onDragOver(event: DragEvent) {
     event.preventDefault();
@@ -45,13 +65,17 @@ export class ImportArchiveComponent {
     event.stopPropagation();
     this.isDragging = false;
 
-    if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) this.handleFile(event.dataTransfer.files[0]);
+    if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
+      this.handleFile(event.dataTransfer.files[0]);
     }
+  }
 
-    onFileSelected(event: Event) {
+  onFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
-    if (input.files && input.files.length > 0) this.handleFile(input.files[0]);
+    if (input.files && input.files.length > 0) {
+      this.handleFile(input.files[0]);
     }
+  }
 
   onPreview() {
     if (this.selectedFile) {
@@ -61,7 +85,7 @@ export class ImportArchiveComponent {
 
   handleFile(file: File) {
     if (!/\.(xml|ead|ead3)$/i.test(file.name)) {
-      this.errorMessage.set('Endast .xml, .ead eller .ead3-filer är tillåtna.');
+      this.notifyError('Endast .xml, .ead eller .ead3-filer är tillåtna.');
       return;
     }
 
@@ -70,14 +94,13 @@ export class ImportArchiveComponent {
     this.importResult.set(null);
     this.previewResult.set(null);
 
-    // Backend-call
     this.isUploading.set(true);
     this.importService.previewEadFile(file).subscribe({
       next: (preview) => {
         this.isUploading.set(false);
         if (!preview.valid) {
           const reasons = preview.errors.map((e) => e.message).join(' ');
-          this.errorMessage.set(reasons || 'Förhandsgranskning misslyckades. Kontrollera filen och försök igen.');
+          this.notifyError(reasons || 'Förhandsgranskning misslyckades. Kontrollera filen och försök igen.');
           this.previewResult.set(null);
         } else {
           this.previewResult.set(preview);
@@ -85,36 +108,36 @@ export class ImportArchiveComponent {
       },
       error: (err) => {
         this.isUploading.set(false);
-        this.errorMessage.set(err.error?.error || 'Kunde inte läsa filen.');
-      } 
+        this.notifyError(err.error?.error || 'Kunde inte läsa filen.');
+      }
     });
   }
 
-  // The actual import of the EAD-file after the user has clicked "Import"
   onConfirmImport() {
     if (!this.selectedFile) return;
 
     this.isUploading.set(true);
     this.errorMessage.set(null);
     this.importResult.set(null);
-    
+
     this.importService.uploadEadFile(this.selectedFile, this.selectedArchive()).subscribe({
       next: (response) => {
         this.isUploading.set(false);
         this.importResult.set(response);
         this.selectedFile = null;
         this.previewResult.set(null);
+        this.notifySuccess('Importen lyckades.');
       },
       error: (err) => {
         this.isUploading.set(false);
         if (err.status === 409) {
-          this.errorMessage.set(err.error?.error || 'Filen har redan importerats.');
+          this.notifyError(err.error?.error || 'Filen har redan importerats.');
         } else if (err.status === 400) {
-          this.errorMessage.set(err.error?.error || 'Ogiltig fil.');
+          this.notifyError(err.error?.error || 'Ogiltig fil.');
         } else if (err.status === 403) {
-          this.errorMessage.set('Du har inte behörighet att importera filen.');
+          this.notifyError('Du har inte behörighet att importera filen.');
         } else {
-          this.errorMessage.set('Ett oväntat fel inträffade. Försök igen senare.');
+          this.notifyError('Ett oväntat fel inträffade. Försök igen senare.');
         }
       },
     });

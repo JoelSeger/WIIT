@@ -18,6 +18,7 @@ $text-color: #333333;
   position: relative;
   box-sizing: border-box;
   min-height: 100%;
+  border-right: 1px solid #cccccc;
 
   &.closed {
     width: $menu-closed-width;
@@ -26,42 +27,50 @@ $text-color: #333333;
     overflow: hidden;
   }
 
-  .menu-top {
-    display: flex;
-    justify-content: flex-end;
-    padding: 10px;
+.menu-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 6px 8px 6px 0;
+  border-bottom: 1px solid #cccccc;
+}
+
+.menu-top-links {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.menu-toggle {
+  border: none;
+  background-color: transparent;
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+  flex-shrink: 0;
+
+  img {
+    width: 10px;
+    height: 10px;
+    display: block;
+    &.rotated { transform: rotate(180deg); }
   }
 
-  .menu-toggle {
-    border: none;
-    background-color: transparent;
-    cursor: pointer;
-    padding: 5px;
-    display: flex;
-
-    img {
-      width: 10px;
-      height: 10px;
-      display: block;
-
-      &.rotated {
-        transform: rotate(180deg);
-      }
-    }
-
-    &:hover {
-      background-color: rgba(0, 0, 0, 0.05);
-      border-radius: 4px;
-    }
+  &:hover {
+    background-color: rgba(0, 0, 0, 0.05);
+    border-radius: 4px;
   }
+}
 
   .menu-inner {
     display: flex;
     flex-direction: column;
     flex: 1;
     height: 100%;
+    overflow: hidden;
   }
 
+  /* Trädet är scrollbart */
   .menu-content {
     flex: 1;
     overflow-y: auto;
@@ -69,10 +78,11 @@ $text-color: #333333;
   }
 
   .menu-bottom {
-    padding: 1rem;
+    flex-shrink: 0;
+    padding: 0.3rem 0 0.8rem;
+    border-top: 1px solid #cccccc;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
 
     img {
       width: 20px;
@@ -100,8 +110,14 @@ $text-color: #333333;
       font-weight: 600;
     }
 
+    img {
+      width: 20px;
+      height: 20px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
     span {
-      margin-left: 10px;
       white-space: nowrap;
     }
   }
@@ -129,7 +145,6 @@ $text-color: #333333;
     font-size: 14px;
   }
 
-  /* --- HUVUDMAPPAR (Struktur & Förvaring) --- */
   .structure-group {
     margin-bottom: 8px;
   }
@@ -137,10 +152,7 @@ $text-color: #333333;
   .structure-header {
     display: flex;
     align-items: center;
-    padding-top: 6px;
-    padding-bottom: 2px;
-    padding-right: 10px;
-    padding-left: 12px;
+    padding: 6px 10px 2px 12px;
     cursor: pointer;
     border-radius: 4px;
     color: #1a5090;
@@ -187,7 +199,6 @@ $text-color: #333333;
     }
   }
 
-  /* --- INDIRAGNING AV TRÄDET --- */
   .tree-wrapper {
     padding-left: 24px;
     display: block;
