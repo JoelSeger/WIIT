@@ -20,9 +20,11 @@ import { el, escapeAttr, escapeText, isNcName, render } from '../ead/xml';
 import type { XmlElement } from '../ead/xml';
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('xml', () => {
 

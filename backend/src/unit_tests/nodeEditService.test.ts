@@ -3,7 +3,7 @@
  The service gets a UnitOfWork and a NodePropertyService through the constructor, and the
  tests give it fakes for both: plain objects full of jest.fn(). The service does its work
  inside uow.run, which normally opens a transaction. Here run just calls the work right
- away with the fake repositories (nodes and changeLog). Nothing here touches any db.
+ away with the fake repositories (nodes, nodeTypes and changeLog). Nothing here touches any db.
  The property fields are saved by NodePropertyService, which has its own tests. The service
  asks it for the values before and after the save (snapshotValues) to see what changed, so
  the tests decide what those two answers are.
@@ -30,7 +30,7 @@ import { ConflictError, NotFoundError, ValidationError } from '../services/error
 import { NodeEditService, type NodeEditProperties } from '../services/nodeEditService';
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeNode = (overrides: Partial<Node> = {}): Node => ({
     id: 5,
@@ -55,20 +55,23 @@ const makeNode = (overrides: Partial<Node> = {}): Node => ({
 const FORM = { nodeId: 5, nodeTypeCode: 'process' };
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('NodeEditService', () => {
     let nodes: {
         findById: jest.Mock;
         updateAttributes: jest.Mock;
-        existsReferenceCodeInStructure: jest.Mock;
+        existsReferenceCode: jest.Mock;
         setPublished: jest.Mock;
     };
+    let nodeTypes: { findOne: jest.Mock };
     let changeLog: { record: jest.Mock };
     let properties: { snapshotValues: jest.Mock; saveValuesInTransaction: jest.Mock; getForm: jest.Mock };
-    let repos: { nodes: unknown; changeLog: unknown };
+    let repos: { nodes: unknown; nodeTypes: unknown; changeLog: unknown };
     let uow: { run: jest.Mock };
     let service: NodeEditService;
 
@@ -76,20 +79,22 @@ describe('NodeEditService', () => {
         nodes = {
             findById: jest.fn(),
             updateAttributes: jest.fn(),
-            existsReferenceCodeInStructure: jest.fn(),
+            existsReferenceCode: jest.fn(),
             setPublished: jest.fn(),
         };
+        nodeTypes = { findOne: jest.fn() };
         changeLog = { record: jest.fn() };
         properties = { snapshotValues: jest.fn(), saveValuesInTransaction: jest.fn(), getForm: jest.fn() };
 
         nodes.findById.mockResolvedValue(makeNode());
         nodes.updateAttributes.mockResolvedValue(true);
-        nodes.existsReferenceCodeInStructure.mockResolvedValue(false);
+        nodes.existsReferenceCode.mockResolvedValue(false);
+        nodeTypes.findOne.mockResolvedValue({ id: 100, referenceCodeUniqueInStructure: true });
         properties.snapshotValues.mockResolvedValue({});
         properties.saveValuesInTransaction.mockResolvedValue(undefined);
         properties.getForm.mockResolvedValue(FORM);
 
-        repos = { nodes, changeLog };
+        repos = { nodes, nodeTypes, changeLog };
         uow = { run: jest.fn(async (work: (r: typeof repos) => Promise<unknown>) => work(repos)) };
 
         service = new NodeEditService(uow as unknown as UnitOfWork, properties as unknown as NodeEditProperties);
@@ -142,7 +147,7 @@ describe('NodeEditService', () => {
                 validFrom: '2026-01-01', validTo: null, updatedBy: 7,
             });
 
-            // a stored date can also be text with a time after it
+            /* a stored date can also be text with a time after it */
             nodes.findById.mockResolvedValue(makeNode({ validFrom: '2026-01-01 00:00:00' as unknown as Date }));
             await service.editNode({ nodeId: 5, validFrom: '2026-01-01', updatedBy: 7 });
 
@@ -207,16 +212,18 @@ describe('NodeEditService', () => {
 
         /*
          Verifies that a reference code that another node in the same structure already has
-         gives a ConflictError. The node itself is left out of that check.
+         gives a ConflictError. The node type here needs a code that is unique in the whole
+         structure, so no parent is sent to the search (undefined). The node itself (5) is left
+         out of that check.
          */
         test('_TC434_editNode_rejectsReferenceCodeThatIsTaken', async () => {
-            nodes.existsReferenceCodeInStructure.mockResolvedValue(true);
+            nodes.existsReferenceCode.mockResolvedValue(true);
 
             await expect(service.editNode({ nodeId: 5, referenceCode: '1.3', updatedBy: 7 })).rejects.toThrow(ConflictError);
             await expect(service.editNode({ nodeId: 5, referenceCode: '1.3', updatedBy: 7 })).rejects.toThrow(
                 "A node with reference code '1.3' already exists in this structure",
             );
-            expect(nodes.existsReferenceCodeInStructure).toHaveBeenCalledWith(10, '1.3', 5);
+            expect(nodes.existsReferenceCode).toHaveBeenCalledWith(10, '1.3', undefined, 5);
             expect(nodes.updateAttributes).not.toHaveBeenCalled();
         });
 
@@ -229,7 +236,7 @@ describe('NodeEditService', () => {
             await service.editNode({ nodeId: 5, title: 'Nytt namn', referenceCode: '1.2', updatedBy: 7 });
             await service.editNode({ nodeId: 5, referenceCode: null, updatedBy: 7 });
 
-            expect(nodes.existsReferenceCodeInStructure).not.toHaveBeenCalled();
+            expect(nodes.existsReferenceCode).not.toHaveBeenCalled();
             expect(nodes.updateAttributes).toHaveBeenCalledTimes(2);
         });
 

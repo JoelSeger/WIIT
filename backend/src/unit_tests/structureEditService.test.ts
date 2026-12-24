@@ -28,7 +28,7 @@ import { ConflictError, NotFoundError, ValidationError } from '../services/error
 import { StructureEditService } from '../services/structureEditService';
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeStructure = (overrides: Partial<Structure> = {}): Structure => ({
     id: 10,
@@ -68,9 +68,11 @@ const DEFINITIONS: StructureFieldDefinition[] = [
 ];
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('StructureEditService', () =>{
     let stored: Map<number, Structure>;
@@ -448,7 +450,7 @@ describe('StructureEditService', () =>{
             expect(structures.update).toHaveBeenCalledWith(10, {
                 name: 'Ny plan', version: '2', validTo: '2027-12-31', updatedAt: expect.any(Date), updatedBy: 7,
             });
-            // the code did not change, so there is no need to check it
+            /* the code did not change, so there is no need to check it */
             expect(structures.findByCode).not.toHaveBeenCalled();
             expect(dbStructureTabData.save).not.toHaveBeenCalled();
 
@@ -500,7 +502,7 @@ describe('StructureEditService', () =>{
 
             expectNothingSaved();
 
-            // the same day for both is fine
+            /* the same day for both is fine */
             await service.edit({ structureId: 10, updatedBy: 7, validFrom: '2026-06-30' });
             expect(structures.update).toHaveBeenCalledTimes(1);
         });
@@ -554,7 +556,7 @@ describe('StructureEditService', () =>{
             structures.findById.mockClear();
             await editPrevious(null);
             expect(structures.update).toHaveBeenLastCalledWith(10, expect.objectContaining({ previousStructureId: null }));
-            // the structure is read in the edit and again for the answer, the old previous version only for the answer
+            /* the structure is read in the edit and again for the answer, the old previous version only for the answer */
             expect(structures.findById.mock.calls.map((c) => c[0])).toEqual([10, 10, 20]);
         });
 

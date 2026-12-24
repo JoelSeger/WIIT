@@ -35,7 +35,7 @@ jest.mock('../config/logger', () => ({
 }));
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeApp = (db: Knex) => {
     const app = express();
@@ -51,7 +51,7 @@ const makeApp = (db: Knex) => {
 interface TreeItem { id: number; title: string; children: TreeItem[] }
 interface Found { node: TreeItem; parent: TreeItem | null }
 
-// Looks for a title anywhere in the tree and gives back the node and the one above it
+/* Looks for a title anywhere in the tree and gives back the node and the one above it */
 const findInTree = (nodes: TreeItem[], title: string, parent: TreeItem | null = null): Found | undefined => {
     for (const node of nodes) {
         const found = node.title === title ? { node, parent } : findInTree(node.children, title, node);
@@ -61,9 +61,11 @@ const findInTree = (nodes: TreeItem[], title: string, parent: TreeItem | null = 
 };
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('POST /api/nodes', () => {
     let db: Knex;
@@ -102,7 +104,7 @@ describe('POST /api/nodes', () => {
         return { agent, user: login.body.data as { id: number; roles: string[] } };
     };
 
-    // How many rows there are in the two tables that creating a node writes to
+    /* How many rows there are in the two tables that creating a node writes to */
     const countRows = async () => ({
         nodes: (await db('nodes').select('id')).length,
         logs: (await db('change_log').select('id')).length,

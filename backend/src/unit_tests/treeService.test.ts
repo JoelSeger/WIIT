@@ -38,7 +38,7 @@ import type { StructureRepository } from '../repos/structureRepository';
 import { TreeService } from '../services/treeService';
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeStructure =(overrides: Partial<Structure> = {}): Structure => ({
     id: 10,
@@ -93,6 +93,8 @@ const makeNodeType = (overrides: Partial<NodeType> = {}): NodeType => ({
     isActive: true,
     canBeRoot: false,
     hasActivities: false,
+    referenceCodeUniqueInStructure: false,
+    referenceCodePrefix: null,
     ...overrides,
 
 });
@@ -125,9 +127,11 @@ const makeValue = (overrides: Partial<NodePropertyValues> = {}): NodePropertyVal
     ...overrides,
 });
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('TreeService', () => {
     let nodes: jest.Mocked<NodeRepository>;

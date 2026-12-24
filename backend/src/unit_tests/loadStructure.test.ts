@@ -22,7 +22,7 @@ import { buildTree, toIsoDate } from '../ead/loadStructure';
 import type { NodeQueryRow, PropertyQueryRow, RelationQueryRow } from '../ead/loadStructure';
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeNodeRow = (overrides: Partial<NodeQueryRow> = {}): NodeQueryRow => ({
     id: 1,
@@ -74,9 +74,11 @@ const makeRelRow = (overrides: Partial<RelationQueryRow> = {}): RelationQueryRow
 });
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('loadStructure', () => {
 

@@ -34,9 +34,9 @@ import { NodeRelationService } from '../services/nodeRelationService';
 import type { CreateRelationRequest, RelationRow } from '../types/nodeRelation.types';
 
 
-// setup for the tests
+/* setup for the tests */
 
-// Node 5 is the handlingstyp (structure 10), node 70 is the place where it is kept (structure 20)
+/* Node 5 is the handlingstyp (structure 10), node 70 is the place where it is kept (structure 20) */
 const makeNode = (overrides: Partial<Node> = {}): Node => ({
     id: 5,
     structureId: 10,
@@ -78,7 +78,7 @@ const makeRelation = (overrides: Partial<NodeRelation> = {}): NodeRelation => ({
     ...overrides,
 });
 
-// One row as the repository gives it back: the relation plus the node at the other end
+/* One row as the repository gives it back: the relation plus the node at the other end */
 const makeRow = (overrides: Partial<RelationRow> = {}): RelationRow => ({
     relationId: 40,
     relationType: 'forvaras_i',
@@ -110,9 +110,11 @@ const makeRequest = (overrides: Partial<CreateRelationRequest> = {}): CreateRela
 });
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('NodeRelationService', () => {
     let nodes: { findById: jest.Mock; filterPubliclyVisible: jest.Mock };
@@ -129,7 +131,7 @@ describe('NodeRelationService', () => {
     let uow: { repos: unknown; run: jest.Mock };
     let service: NodeRelationService;
 
-    // Sets what findByNode gives back for each direction
+    /* Sets what findByNode gives back for each direction */
     const giveRows = (outgoing: RelationRow[], incoming: RelationRow[]) => {
         relations.findByNode.mockImplementation(async (_nodeId: number, direction: string) =>
             direction === 'outgoing' ? outgoing : incoming);
@@ -148,7 +150,7 @@ describe('NodeRelationService', () => {
         };
         changeLog = { record: jest.fn() };
 
-        // by default both nodes exist and the relation is allowed and new
+        /* by default both nodes exist and the relation is allowed and new */
         nodes.findById.mockImplementation(async (id: number) => {
             if (id === 5) return makeNode();
             if (id === 70) return makeNode({ id: 70, structureId: 20, nodeTypeId: 300, title: 'Hylla 1' });

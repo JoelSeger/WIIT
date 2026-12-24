@@ -33,7 +33,7 @@ jest.mock('../config/logger', () =>({
 }));
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeUser = (overrides: Partial<SessionUser> = {}): SessionUser =>({
     id: 7,
@@ -60,9 +60,11 @@ const makeRes =() =>{
 };
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('auth', () =>{
     let next: jest.Mock;
@@ -183,22 +185,25 @@ describe('auth', () =>{
 
 
         /*
-         Verifies the development switch: with AUTH_DISABLED=true everyone passes, but only
-         when NODE_ENV is not production. In production the switch is ignored, and any other
-         value than 'true' does not turn it on.
+         Verifies the development switch: with AUTH_DISABLED=true every logged-in user passes,
+         also without the role(but only when no NODE_ENV). Someone who is not
+         logged in never passes. In production the switch is ignored, and any other value than
+         'true' does not turn it on.
          */
         test('_TC395_hasRole_authDisabledOnlyOutsideProduction', () =>{
-            const anonymous = makeReq();
+            const withoutRole = makeReq(makeUser({ roles: [] }));
+            const notLoggedIn = makeReq();
 
             process.env.AUTH_DISABLED = 'true';
-            expect(hasRole(anonymous, 'editor')).toBe(true);
+            expect(hasRole(withoutRole, 'editor')).toBe(true);
+            expect(hasRole(notLoggedIn, 'editor')).toBe(false);
 
             process.env.NODE_ENV = 'production';
-            expect(hasRole(anonymous, 'editor')).toBe(false);
+            expect(hasRole(withoutRole, 'editor')).toBe(false);
 
             process.env.NODE_ENV = 'development';
             process.env.AUTH_DISABLED = 'yes';
-            expect(hasRole(anonymous, 'editor')).toBe(false);
+            expect(hasRole(withoutRole, 'editor')).toBe(false);
         });
 
 
