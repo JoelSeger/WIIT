@@ -133,6 +133,54 @@ export class ArchiveCreatorService {
             userId);
     }
 
+    // --- publish ----------------------------------------------------------------------------
+
+    /**
+     * F1.4.3: publishes or unpublishes an arkivbildare and everything below it: the arkivbildare
+     * under it, and the arkiv, structures and nodes of them all, also old versions and drafts.
+     * Only what really changes is saved and logged. changedCount is how many that was in total.
+     */
+    async setPublished(
+        id: number, isPublished: boolean, userId: number | null,
+    ): Promise<{ id: number; isPublished: boolean; changedCount: number }> {
+        return this.uow.run(async (repos) => {
+            const creator = await repos.archiveCreators.findById(id);
+            if (!creator) throw new NotFoundError(`Archive creator ${id} was not found`);
+
+            const changed: { entityType: string; entityId: number; structureId: number | null }[] = [];
+
+            const creatorIds = await repos.archiveCreators.findBranchIds(id);
+            for (const entityId of await repos.archiveCreators.setPublished(creatorIds, isPublished)) {
+                changed.push({ entityType: "archive_creator", entityId, structureId: null });
+            }
+            for (const entityId of await repos.archives.setPublishedByCreators(creatorIds, isPublished)) {
+                changed.push({ entityType: "archive", entityId, structureId: null });
+            }
+            for (const structure of await repos.structures.findByCreators(creatorIds)) {
+                if (Boolean(structure.isPublished) !== isPublished) {
+                    await repos.structures.setPublished(structure.id, isPublished);
+                    changed.push({ entityType: "structure", entityId: structure.id, structureId: structure.id });
+                }
+                // Also when the structure already has that state: its nodes may still have the other one.
+                for (const node of await repos.nodes.setPublishedByStructure(structure.id, isPublished)) {
+                    changed.push({ entityType: "node", entityId: node.id, structureId: structure.id });
+                }
+            }
+
+            await repos.changeLog.recordMany(changed.map((row) => ({
+                ...row,
+                action: isPublished ? "publish" : "unpublish",
+                // Must be a JSON object: the CHECK on change_log does not accept a plain true or false
+                oldValue: JSON.stringify({ isPublished: !isPublished }),
+                newValue: JSON.stringify({ isPublished }),
+                comment: "Changed the published status",
+                changedBy: userId,
+            })));
+
+            return { id, isPublished, changedCount: changed.length };
+        });
+    }
+
     // --- helpers ------------------------------------------------------------------------------
 
     private async assertExternalIdFree(repos: Repositories, externalId: string, selfId: number | null): Promise<void> {

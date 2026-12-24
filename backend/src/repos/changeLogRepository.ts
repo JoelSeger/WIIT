@@ -25,6 +25,18 @@ export class ChangeLogRepository extends CrudRepository<ChangeLog> {
             });
     }
 
+    /**
+     * Several rows at once, for a change that touches many nodes. Call inside the transaction
+     * of the change itself. 200 rows x 9 columns = 1800 parameters (SQL Server allows 2100).
+     */
+    async recordMany(entries: Omit<ChangeLog, "id" | "changedAt">[]): Promise<void> {
+        const changedAt = new Date();
+        for (let i = 0; i < entries.length; i += 200) {
+            const rows = entries.slice(i, i + 200).map((entry) => ({ ...entry, changedAt }));
+            await this.qb().insert(rows);
+        }
+    }
+
     async viewChangeLog(page:number = 1): Promise<requestChangeLog> {
         // number of items on each page
         const safePageSize = 20;

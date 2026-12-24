@@ -12,8 +12,8 @@ import { parseBoolean } from "./structureFieldParsers";
  * What the page may send (document "Flikar på ArkivBildare"):
  *   create  only the necessary: name (required), parentId, startYear, endYear, organisationskod.
  *           The backend sets the rest itself: not published, not under work, type corporate.
- *   edit    the columns and the fields shown on the tabs: name, isPublished, isUnderWork, parentId,
- *           startYear, endYear, description, fields.
+ *   edit    the columns and the fields shown on the tabs: name, isUnderWork, parentId,
+ *           startYear, endYear, description, fields. Not isPublished: that is PATCH /:id/publish.
  *   Never sent by the page: creatorType (always corporate) and externalId (only the import uses it).
  *   They are not read here, so a body that contains them does not change them.
  */
@@ -74,7 +74,9 @@ export function parseArchiveCreatorInput(body: unknown): ArchiveCreatorInput {
         if (b.name.trim().length > 500) throw new ValidationError("name must be at most 500 characters");
         input.name = b.name;
     }
-    if (has(b, "isPublished")) input.isPublished = parseBoolean(b.isPublished, "isPublished");
+    if (has(b, "isPublished")) {
+        throw new ValidationError("isPublished: Use PATCH /api/archive-creators/:id/publish to change Publicerad");
+    }
     if (has(b, "isUnderWork")) input.isUnderWork = parseBoolean(b.isUnderWork, "isUnderWork");
     if (has(b, "parentId")) {
         if (b.parentId !== null && !isPositiveInt(b.parentId)) {
