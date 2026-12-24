@@ -5,10 +5,10 @@ import { ArchiveCreatorQueryService } from "../services/archiveCreatorQueryServi
 import {
     parseArchiveCreatorId,
     parseCreateArchiveCreatorBody,
+    parseDeleteArchiveCreatorRequest,
     parseEditArchiveCreatorBody,
 } from "./archiveCreatorParsers";
 
-/** The Klara "Arkivbildare" page: create, read and edit. */
 export class ArchiveCreatorController extends BaseController {
     constructor(
         private readonly commands: ArchiveCreatorService,
@@ -57,6 +57,32 @@ export class ArchiveCreatorController extends BaseController {
                 await this.commands.edit({ archiveCreatorId, changes, updatedBy: req.user?.id ?? null }),
                 "Archive creator updated",
             );
+        } catch (err: unknown) {
+            this.handleError(res, err);
+        }
+    };
+
+    /**
+     * GET /api/archive-creators/:id/delete-check – what is left under the arkivbildare. The page calls
+     * this before it asks the user to confirm a delete.
+     */
+    getDeleteCheck = async (req: Request, res: Response): Promise<void> => {
+        try {
+            this.success(res, await this.queries.getDeleteCheck(parseArchiveCreatorId(req.params.id)));
+        } catch (err: unknown) {
+            this.handleError(res, err);
+        }
+    };
+
+    /**
+     * DELETE /api/archive-creators/:id/delete?confirm=true (F1.5.3) – only an arkivbildare with nothing
+     * under it, and only when the user has confirmed. 409 when a structure, an arkiv or an arkivbildare
+     * is left under it; 400 when the confirmation is missing.
+     */
+    delete = async (req: Request, res: Response): Promise<void> => {
+        try {
+            const request = parseDeleteArchiveCreatorRequest(req.params.id, req.query.confirm, req.user?.id ?? null);
+            this.success(res, await this.commands.delete(request), "Archive creator deleted");
         } catch (err: unknown) {
             this.handleError(res, err);
         }

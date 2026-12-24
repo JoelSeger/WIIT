@@ -1,5 +1,5 @@
 import type { ArchiveCreator } from "../models/archive/archiveCreator";
-import type { ArchiveCreatorInput } from "../types/archiveCreator.types";
+import type { ArchiveCreatorDeleteBlockers, ArchiveCreatorInput } from "../types/archiveCreator.types";
 import { ConflictError, NotFoundError, ValidationError } from "./errorService";
 
 /**
@@ -159,4 +159,76 @@ export function yearsAfter(creator: ArchiveCreator, changes: Partial<Record<Colu
     const start = "startYear" in changes ? changes.startYear : creator.startYear ?? null;
     const end = "endYear" in changes ? changes.endYear : creator.endYear ?? null;
     return [start as number | null, end as number | null];
+}
+
+// --- F1.5.3 delete: only an arkivbildare with nothing under it -------------------------------
+
+/** What the delete rule needs to know about an arkivbildare, so it can be tested without a database. */
+export interface DeleteBlockerLookup {
+    findClassificationStructures(archiveCreatorId: number): Promise<ArchiveCreatorDeleteBlockers["structures"]>;
+    findChildren(parentId: number): Promise<Array<{ id: number; name: string }>>;
+}
+
+export interface ArchiveLookup {
+    findByCreator(archiveCreatorId: number): Promise<Array<{ id: number; name: string }>>;
+}
+
+/**
+ * Everything under the arkivbildare: its structures, its arkiv and the arkivbildare below it. All
+ * three have a NO ACTION foreign key to the arkivbildare (migrations 007 and 017), so the database
+ * would refuse the delete too; this is read first so that the user gets a clear answer.
+ */
+export async function loadDeleteBlockers(
+    creators: DeleteBlockerLookup,
+    archives: ArchiveLookup,
+    archiveCreatorId: number,
+): Promise<ArchiveCreatorDeleteBlockers> {
+    const [structures, archiveRows, children] = await Promise.all([
+        creators.findClassificationStructures(archiveCreatorId),
+        archives.findByCreator(archiveCreatorId),
+        creators.findChildren(archiveCreatorId),
+    ]);
+    return {
+        structures: structures.map((s) => ({ id: s.id, name: s.name, structureType: s.structureType })),
+        archives: archiveRows.map((a) => ({ id: a.id, name: a.name })),
+        children: children.map((c) => ({ id: c.id, name: c.name })),
+    };
+}
+
+export function hasDeleteBlockers(blockers: ArchiveCreatorDeleteBlockers): boolean {
+    return blockers.structures.length > 0 || blockers.archives.length > 0 || blockers.children.length > 0;
+}
+
+const MAX_NAMES_IN_MESSAGE = 5;
+
+/** "2 structures ('A', 'B')": the count, and the first names so the user knows where to look. */
+function describe(count: number, singular: string, plural: string, names: string[]): string {
+    const shown = names.slice(0, MAX_NAMES_IN_MESSAGE).map((n) => `'${n}'`).join(", ");
+    const more = names.length > MAX_NAMES_IN_MESSAGE ? ", …" : "";
+    return `${count} ${count === 1 ? singular : plural} (${shown}${more})`;
+}
+
+/**
+ * Refuses the delete (409) when anything is left under the arkivbildare. The message says what is
+ * left, with the structures first: that is the case the user meets most.
+ */
+export function assertNothingUnder(creatorName: string, blockers: ArchiveCreatorDeleteBlockers): void {
+    if (!hasDeleteBlockers(blockers)) return;
+
+    const parts: string[] = [];
+    if (blockers.structures.length > 0) {
+        parts.push(describe(blockers.structures.length, "existing structure", "existing structures",
+            blockers.structures.map((s) => s.name)));
+    }
+    if (blockers.archives.length > 0) {
+        parts.push(describe(blockers.archives.length, "archive", "archives", blockers.archives.map((a) => a.name)));
+    }
+    if (blockers.children.length > 0) {
+        parts.push(describe(blockers.children.length, "child archive creator", "child archive creators",
+            blockers.children.map((c) => c.name)));
+    }
+    throw new ConflictError(
+        `Archive creator '${creatorName}' cannot be deleted because it still has content under it: ${parts.join("; ")}. ` +
+        `Delete everything under the archive creator first.`,
+    );
 }

@@ -1,5 +1,9 @@
 import { ValidationError } from "../services/errorService";
-import type { ArchiveCreatorInput, CreateArchiveCreatorInput } from "../types/archiveCreator.types";
+import type {
+    ArchiveCreatorInput,
+    CreateArchiveCreatorInput,
+    DeleteArchiveCreatorRequest,
+} from "../types/archiveCreator.types";
 import type { PropertyValueInput } from "../types/node.properties.types";
 import { isPositiveInt, optionalString } from "./requestParsers";
 import { parseBoolean } from "./structureFieldParsers";
@@ -127,4 +131,21 @@ export function parseArchiveCreatorId(raw: unknown): number {
     const id = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : NaN;
     if (!isPositiveInt(id)) throw new ValidationError("A valid archive creator id is required");
     return id;
+}
+
+/**
+ * DELETE /api/archive-creators/:id/delete?confirm=true – the id, and the user's confirmation. Only
+ * the exact text "true" counts as a confirmation: a missing or any other value is "not confirmed",
+ * and the service then refuses to delete. The user id comes from the login, never from the request.
+ */
+export function parseDeleteArchiveCreatorRequest(
+    rawId: unknown,
+    rawConfirm: unknown,
+    userId: number | null,
+): DeleteArchiveCreatorRequest {
+    return {
+        archiveCreatorId: parseArchiveCreatorId(rawId),
+        confirmed: rawConfirm === "true",
+        deletedBy: userId,
+    };
 }

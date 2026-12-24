@@ -3,11 +3,16 @@ import type { Repositories } from "../repos/repositories";
 import type {
     ArchiveCreatorDetails,
     CreateArchiveCreatorRequest,
+    DeleteArchiveCreatorRequest,
+    DeletedArchiveCreator,
     EditArchiveCreatorRequest,
 } from "../types/archiveCreator.types";
 import { UnitOfWork } from "../config/db";
-import { ConflictError, NotFoundError, ValidationError } from "./errorService";
-import { assertNameFree, assertValidParent, assertYearRange, cleanText, planColumnChanges, yearsAfter } from "./archiveCreatorRules";
+import { ConflictError, NotFoundError, ValidationError, isForeignKeyViolation } from "./errorService";
+import {
+    assertNameFree, assertNothingUnder, assertValidParent, assertYearRange, cleanText,
+    loadDeleteBlockers, planColumnChanges, storedColumns, yearsAfter,
+} from "./archiveCreatorRules";
 import { ArchiveCreatorFieldService } from "./archiveCreatorFieldService";
 import { ArchiveCreatorQueryService } from "./archiveCreatorQueryService";
 
@@ -21,6 +26,9 @@ import { ArchiveCreatorQueryService } from "./archiveCreatorQueryService";
  *
  * An arkivbildare cannot have the same name as another one under the same parent (the top level counts
  * as one parent): checked when creating, renaming and moving. The same name under another parent is fine.
+ *
+ * F1.5.3 – an arkivbildare can be deleted, but only when nothing is left under it (no structures, no
+ * arkiv, no arkivbildare below it) and only after the user has confirmed.
  *
  * Every command is one transaction: everything is checked first, then written, then one row is added
  * to change_log.
@@ -131,6 +139,74 @@ export class ArchiveCreatorService {
             { ...columns.oldValues, ...(hasFields ? { fields: fieldChanges.before } : {}) },
             { ...columns.newValues, ...(hasFields ? { fields: fieldChanges.after } : {}) },
             userId);
+    }
+
+    // --- delete (F1.5.3) --------------------------------------------------------------------------
+
+    /**
+     * One delete = one transaction:
+     *   1. the archive creator must exist (404)
+     *   2. nothing may be left under it: structures, arkiv, arkivbildare below it (409, the message
+     *      says what is left, so the user is told that a structure exists under the arkivbildare)
+     *   3. the user must have confirmed (400): the page asks, the request carries the answer
+     *   4. its field values are removed (ON DELETE CASCADE) together with the arkivbildare
+     *   5. one change_log row (action 'delete') keeps what was removed
+     * If any step fails, nothing is deleted.
+     */
+    async delete(request: DeleteArchiveCreatorRequest): Promise<DeletedArchiveCreator> {
+        try {
+            return await this.uow.run((repos) => this.deleteIn(repos, request));
+        } catch (err) {
+            // Someone added a structure or an arkiv between our check and the delete: the database
+            // refuses, and that is the same answer as the check above.
+            if (isForeignKeyViolation(err)) {
+                throw new ConflictError("The archive creator still has content under it and cannot be deleted");
+            }
+            throw err;
+        }
+    }
+
+    private async deleteIn(repos: Repositories, request: DeleteArchiveCreatorRequest): Promise<DeletedArchiveCreator> {
+        const creator = await repos.archiveCreators.findById(request.archiveCreatorId);
+        if (!creator) throw new NotFoundError(`Archive creator ${request.archiveCreatorId} was not found`);
+
+        const blockers = await loadDeleteBlockers(repos.archiveCreators, repos.archives, creator.id);
+        assertNothingUnder(creator.name, blockers);
+
+        if (!request.confirmed) {
+            throw new ValidationError("Deleting an archive creator must be confirmed by the user");
+        }
+
+        // Kept in the log: the values of the fields vanish with the row.
+        const values = await repos.archiveCreatorProperties.findValues(creator.id);
+
+        const deleted = await repos.archiveCreators.delete(creator.id);
+        if (!deleted) throw new NotFoundError(`Archive creator ${request.archiveCreatorId} was not found`);
+
+        await repos.changeLog.record({
+            entityType: "archive_creator",
+            entityId: creator.id,
+            structureId: null,
+            action: "delete",
+            oldValue: JSON.stringify({
+                ...storedColumns(creator),
+                fieldValues: values.map((v) => ({
+                    propertyDefinitionId: v.propertyDefinitionId,
+                    valueOrder: v.valueOrder,
+                    valueText: v.valueText ?? null,
+                    valueNumber: v.valueNumber ?? null,
+                    valueDate: v.valueDate ?? null,
+                    valueBoolean: v.valueBoolean ?? null,
+                    isOwn: v.isOwn ?? null,
+                    publishedText: v.publishedText ?? null,
+                })),
+            }),
+            newValue: null,
+            comment: null,
+            changedBy: request.deletedBy,
+        });
+
+        return { id: creator.id, name: creator.name, parentId: creator.parentId ?? null };
     }
 
     // --- helpers ------------------------------------------------------------------------------

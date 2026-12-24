@@ -14,6 +14,13 @@ export interface ArchiveCreatorStructureRow {
   structureType: string;
 }
 
+/** A structure of a creator, as much of it as the delete rule needs. */
+export interface ArchiveCreatorOwnedStructure {
+  id: number;
+  name: string;
+  structureType: string;
+}
+
 export class ArchiveCreatorRepository
     extends CrudRepository<ArchiveCreator> {
 
@@ -51,9 +58,10 @@ export class ArchiveCreatorRepository
   }
   /**
    * Klassificeringsstrukturer: ALL structures of this creator, of every type (also arkivscheman), one
-   * below the other, by name. They are found through the creator's archives
-   * (archives -> archive_structures -> structures).
-   * Only the creator's own structures: those of the creators below it (parent_id) are not included.
+   * below the other, by name.
+   * Used by the delete rule (F1.5.3): a creator
+   * with a structure cannot be deleted. Only the creator's own structures, not those of the creators
+   * below it.
    */
   async findClassificationStructures(archiveCreatorId: number): Promise<ArchiveCreatorStructureRow[]> {
     return this.qb("structures")

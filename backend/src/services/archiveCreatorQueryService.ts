@@ -1,9 +1,10 @@
 import type { Repositories } from "../repos/repositories";
 import type { ArchiveCreatorSummary } from "../repos/archiveCreatorRepository";
-import type { ArchiveCreatorDetails, ArchiveCreatorTab } from "../types/archiveCreator.types";
+import type { ArchiveCreatorDeleteCheck, ArchiveCreatorDetails, ArchiveCreatorTab } from "../types/archiveCreator.types";
 import { UnitOfWork } from "../config/db";
 import { NotFoundError } from "./errorService";
 import { ArchiveCreatorFieldService, type ArchiveCreatorLayout } from "./archiveCreatorFieldService";
+import { hasDeleteBlockers, loadDeleteBlockers } from "./archiveCreatorRules";
 
 /**
  * Reading the arkivbildare page: the list for menus, and one arkivbildare with its columns and every
@@ -31,6 +32,20 @@ export class ArchiveCreatorQueryService {
 
     async getDetails(id: number): Promise<ArchiveCreatorDetails> {
         return this.buildDetails(this.uow.repos, id);
+    }
+
+    /**
+     * F1.5.3 – can this arkivbildare be deleted, and if not, what is left under it? Read before the
+     * confirmation dialog: when canDelete is false the page tells the user what exists under the
+     * arkivbildare instead of asking for a confirmation. Writes nothing.
+     */
+    async getDeleteCheck(id: number): Promise<ArchiveCreatorDeleteCheck> {
+        const repos = this.uow.repos;
+        const creator = await repos.archiveCreators.findById(id);
+        if (!creator) throw new NotFoundError(`Archive creator ${id} was not found`);
+
+        const blockers = await loadDeleteBlockers(repos.archiveCreators, repos.archives, creator.id);
+        return { id: creator.id, name: creator.name, canDelete: !hasDeleteBlockers(blockers), ...blockers };
     }
 
     private async buildDetails(repos: Repositories, id: number): Promise<ArchiveCreatorDetails> {
