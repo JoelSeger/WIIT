@@ -39,9 +39,9 @@ jest.mock('../config/logger', () => ({
 }));
 
 
-// setup for the tests
+/* setup for the tests */
 
-// fake express request.
+/* fake express request. */
 const makeReq = (overrides: Record<string, unknown> = {}): Request => ({
     params: { id: '10' },
     body: {},
@@ -50,7 +50,7 @@ const makeReq = (overrides: Record<string, unknown> = {}): Request => ({
     ...overrides,
 }) as unknown as Request;
 
-// fake express response
+/* fake express response */
 const makeRes = () => {
     const res = { status: jest.fn(), json: jest.fn() };
     res.status.mockReturnValue(res);
@@ -80,9 +80,11 @@ const errorOf = (body: unknown): string | undefined => {
 };
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('StructureEditController', () =>{
     let details: { getDetails: jest.Mock; edit: jest.Mock };
@@ -106,7 +108,7 @@ describe('StructureEditController', () =>{
 
     });
 
-    ///// Sends the request to one of the endpoints and gives back the answer
+    /* /// Sends the request to one of the endpoints and gives back the answer */
     const call = async (endpoint: 'getDetails' | 'edit' | 'getUnits', req: Request) => {
         res = makeRes();
         await controller[endpoint](req, res as unknown as Response);
@@ -176,7 +178,7 @@ describe('StructureEditController', () =>{
             expect(errorOf({ isPublished: true }))
                 .toBe('isPublished: Use PUT /api/structures/:id/publish to change Publicerad');
             expect(errorOf({ archives: [] })).toBe('archives: Arkivbildare cannot be changed here');
-            // false and null are still sent, only undefined means left out
+            /* false and null are still sent, only undefined means left out */
             expect(errorOf({ isPublished: false })).toContain('isPublished');
             expect(errorOf({ archives: null })).toContain('archives');
         });
@@ -358,7 +360,7 @@ describe('StructureEditController', () =>{
             expect(answer.status).not.toHaveBeenCalled();
             expect(answer.json).toHaveBeenCalledWith({ success: true, data: DETAILS, message: 'Structure updated' });
 
-            // without a logged in user updatedBy is null
+            /* without a logged in user updatedBy is null */
             await call('edit', makeReq({ user: undefined, body: { name: 'Ny plan' } }));
             expect(details.edit).toHaveBeenLastCalledWith({ structureId: 10, updatedBy: null, name: 'Ny plan' });
         });

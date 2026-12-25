@@ -23,7 +23,7 @@ import type { UserRepository } from '../repos/userRepository';
 import { UserService } from '../services/userService';
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeUser = (overrides: Partial<User> = {}): User =>({
     id:1,
@@ -39,9 +39,11 @@ const makeUser = (overrides: Partial<User> = {}): User =>({
 });
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('UserService', () => {
     let users: jest.Mocked<UserRepository>;

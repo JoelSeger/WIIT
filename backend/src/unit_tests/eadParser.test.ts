@@ -25,14 +25,16 @@ import { XMLParser } from 'fast-xml-parser';
 import { EadParser } from '../ead/eadParser';
 
 
-// setup for the tests
+/* setup for the tests */
 
 const VALID_EAD = '<ead><control><recordid>REC-1</recordid></control><archdesc level="fonds"/></ead>';
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('EadParser', () => {
     let parser: EadParser;

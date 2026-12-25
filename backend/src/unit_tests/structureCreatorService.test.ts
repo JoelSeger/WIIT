@@ -36,7 +36,7 @@ import { ConflictError, NotFoundError, ValidationError } from '../services/error
 import { StructureCreationService } from '../services/structureCreatorService';
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeStructure = (overrides: Partial<Structure> = {}): Structure => ({
     id: 10,
@@ -71,7 +71,7 @@ const BESLUT = {
     key: 'beslut', label: 'Beslut', dataType: 'text', tab: 'beskrivning', hasOwnPublished: true, sortOrder: 1,
 } as StructureFieldDefinition;
 
-// Smallest valid request!
+/* Smallest valid request! */
 const makeRequest = (overrides: Partial<CreateStructureRequest> = {}): CreateStructureRequest => ({
     createdBy: 7,
     archiveCreatorId: 30,
@@ -84,14 +84,16 @@ const makeRequest = (overrides: Partial<CreateStructureRequest> = {}): CreateStr
     ...overrides,
 });
 
-// Same request, with extra fields inside "structure"
+/* Same request, with extra fields inside "structure" */
 const withStructure = (extra: Partial<CreateStructureRequest['structure']>) =>
     makeRequest({ structure: { code: 'KLA-1', name: 'Klassificering', structureType: 'klassificering', ...extra } });
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('StructureCreationService', () =>{
     let creators: { findById: jest.Mock; create: jest.Mock };
