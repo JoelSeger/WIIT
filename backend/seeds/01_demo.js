@@ -9,10 +9,12 @@
  *         1 Leda verksamhet                              verksamhetsområde   ← real level names
  *           1.1 Okategoriserade ärenden inom leda verksamhet        processgrupp
  *             1.1.1 Hantera okategoriserade ärenden inom leda verksamhet  process
- *               HS → HT1, HT2                            handlingsslag → handlingstyp (EXAMPLES)
+ *               HT1, HT2                                 handlingstyp (EXAMPLES)
  *         2 Stödja verksamhet, 3 Bedriva utbildning
- *         4 Bedriva forskning → 4.1 → 4.1.1, 4.2 → 4.2.1 → HS → HT1–HT3 (EXAMPLES)
+ *         4 Bedriva forskning → 4.1 → 4.1.1, 4.2 → 4.2.1 → HT1–HT3 (EXAMPLES)
  *     Malmö högskola 1998–2015                           second arkivbildare (GV/LS import later)
+ *
+ * The handlingsslag of a process is two fields on the process (migration 021), not a node.
  *
  *   Förvaring  (as in Klara's KS_IHP.ead3, tree "recordkeepingentity")
  *     Verksamhetssystem → Ladok, Primula, Canvas
@@ -28,6 +30,8 @@
  * A klassificeringsstruktur belongs to its arkivbildare directly (structures.archive_creator_id,
  * migration 017). Only an arkivschema also has an arkiv (archives + archive_structures).
  */
+
+const { _recordGroupFields } = require('../migrations/20261225000021_record_group_fields');
 
 exports.seed = async function (knex) {
   //  Clear in dependency order (children before parents)
@@ -101,13 +105,14 @@ exports.seed = async function (knex) {
   const t = (code, name, structure_type, ead_level, ead_otherlevel, ead_unit_description, flags = {}) =>
     insert('node_types', { code, name, structure_type, ead_level, ead_otherlevel, ead_unit_description, ...flags });
 
-  // Struktur (RA-FS 2008:4 / FGS): verksamhetsområde → processgrupp → process → HS → HT
+  // Struktur (RA-FS 2008:4 / FGS): verksamhetsområde → processgrupp → process → HT
   // Klara exports all three as otherlevel="structuralunit" and tells them apart with
   // <didnote localtype="structuralunitdescription">, so the import can only find them this way.
   const su = 'structuralunit';
   const omrade  = await t('verksamhetsomrade', 'Verksamhetsområde', 'klassificering', 'otherlevel', su, 'Verksamhetsområde', { can_be_root: true });
   const pgrupp  = await t('processgrupp',      'Processgrupp',      'klassificering', 'otherlevel', su, 'Processgrupp');
   const process = await t('process',           'Process',           'klassificering', 'otherlevel', su, 'Process', { has_activities: true });
+  // Only for the EAD import, which still makes handlingsslag nodes. It cannot be added by hand (021)
   const hslag   = await t('handlingsslag',     'Handlingsslag',     'klassificering', 'otherlevel', 'recordgroup');
   const htyp    = await t('handlingstyp',      'Handlingstyp',      'klassificering', 'otherlevel', 'recordtype');
   // Förvaring – @otherlevel values as in Klara's export
@@ -119,7 +124,7 @@ exports.seed = async function (knex) {
   await knex('node_type_rules').insert([
     { parent_type_id: omrade,  child_type_id: pgrupp },
     { parent_type_id: pgrupp,  child_type_id: process },
-    { parent_type_id: process, child_type_id: hslag },
+    { parent_type_id: process, child_type_id: htyp },
     { parent_type_id: hslag,   child_type_id: htyp },
     { parent_type_id: enhet,   child_type_id: enhet },
     { parent_type_id: enhet,   child_type_id: system },
@@ -135,6 +140,11 @@ exports.seed = async function (knex) {
     await knex('node_type_properties').insert({ node_type_id, property_definition_id: id, sort_order, is_required, tab_key: 'allmant' });
     return id;
   };
+  // Handlingsslag: name and description on process and processgrupp (021)
+  await _recordGroupFields.addRecordGroupFields(knex);
+  const { id: pHsNamn } = await knex('property_definitions').where({ key: 'handlingsslag_namn' }).first('id');
+  const { id: pHsBeskr } = await knex('property_definitions').where({ key: 'handlingsslag_beskrivning' }).first('id');
+
   const pAnsv = await pd({ node_type_id: process, key: 'ansvarig', label: 'Ansvarig roll', data_type: 'text', ead_element: null, sort_order: 1 });
 
   // Handlingstyp – fields from the client's Excel. Name and Beskrivning are nodes.title / description.
@@ -179,10 +189,16 @@ exports.seed = async function (knex) {
   const p421 = await under(g42, process, '4.2.1', 'Förbereda forskning och söka extern finansiering');
   await vals([{ node_id: p421, property_definition_id: pAnsv, value_text: 'Projektledare' }]);
 
-  // EXAMPLE handlingstyper (HS / HT1 … repeat under every process – allowed since migration 008)
-  const hs111 = await under(p111, hslag, 'HS', 'Handlingsslag');
-  const ht111a = await under(hs111, htyp, 'HT1', 'Inkommande handling', { description: 'Skrivelser som kommer in och inte hör till någon annan process.' });
-  const ht111b = await under(hs111, htyp, 'HT2', 'Utgående handling', { sort_order: 1 });
+  // EXAMPLE handlingsslag
+  await vals([
+    { node_id: p111, property_definition_id: pHsNamn,  value_text: 'Okategoriserat ärende' },
+    { node_id: p421, property_definition_id: pHsNamn,  value_text: 'Ansökan om forskningsmedel' },
+    { node_id: p421, property_definition_id: pHsBeskr, value_text: 'Alla handlingar som hör till en ansökan om extern finansiering.' },
+  ]);
+
+  // EXAMPLE handlingstyper (HT1 … repeat under every process – allowed since migration 008)
+  const ht111a = await under(p111, htyp, 'HT1', 'Inkommande handling', { description: 'Skrivelser som kommer in och inte hör till någon annan process.' });
+  const ht111b = await under(p111, htyp, 'HT2', 'Utgående handling', { sort_order: 1 });
   await vals([
     { node_id: ht111a, property_definition_id: hBev,  value_text: 'Bevaras' },
     { node_id: ht111a, property_definition_id: hDiar, value_boolean: true },
@@ -190,10 +206,9 @@ exports.seed = async function (knex) {
     { node_id: ht111b, property_definition_id: hDiar, value_boolean: true },
   ]);
 
-  const hs421 = await under(p421, hslag, 'HS', 'Handlingsslag');
-  const ansokan = await under(hs421, htyp, 'HT1', 'Ansökan om extern finansiering', { description: 'Ansökan till forskningsfinansiär med bilagor.' });
-  const beslut  = await under(hs421, htyp, 'HT2', 'Beslut om beviljade medel', { sort_order: 1 });
-  const budget  = await under(hs421, htyp, 'HT3', 'Budgetunderlag', { sort_order: 2 });
+  const ansokan = await under(p421, htyp, 'HT1', 'Ansökan om extern finansiering', { description: 'Ansökan till forskningsfinansiär med bilagor.' });
+  const beslut  = await under(p421, htyp, 'HT2', 'Beslut om beviljade medel', { sort_order: 1 });
+  const budget  = await under(p421, htyp, 'HT3', 'Budgetunderlag', { sort_order: 2 });
   await vals([
     { node_id: ansokan, property_definition_id: hSekr,  value_text: 'OSL 24 kap. 8 §' },
     { node_id: ansokan, property_definition_id: hBev,   value_text: 'Bevaras' },
