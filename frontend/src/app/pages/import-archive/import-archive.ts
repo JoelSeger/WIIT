@@ -1,8 +1,8 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ImportArchiveService, ImportResponse, PreviewResult } from '../../core/services/import-archive';
+import { ArchiveCreatorOption, ImportArchiveService, ImportResponse, PreviewResult } from '../../core/services/import-archive';
 import { NotificationPopup } from '../../components/notification-popup/notification-popup';
 
 @Component({
@@ -12,7 +12,7 @@ import { NotificationPopup } from '../../components/notification-popup/notificat
   styleUrl: './import-archive.scss',
   templateUrl: './import-archive.html',
 })
-export class ImportArchiveComponent {
+export class ImportArchiveComponent implements OnInit {
   private importService = inject(ImportArchiveService);
 
   selectedFile: File | null = null;
@@ -21,7 +21,21 @@ export class ImportArchiveComponent {
   errorMessage = signal<string | null>(null);
 
   previewResult = signal<PreviewResult | null>(null);
-  selectedArchive = signal<string>('2');
+
+  archiveCreators = signal<ArchiveCreatorOption[]>([]);
+  archiveCreatorsFailed = signal<boolean>(false);
+  /** null = nothing chosen yet. */
+  selectedArchiveCreator = signal<number | null>(null);
+
+  /** An RA-EAD file names its own arkivbildare, and a Förvaring never has one. */
+  canChooseArchiveCreator = computed(() => {
+    const preview = this.previewResult();
+    return !!preview && !preview.archive && preview.trees.some((t) => t.structureType !== 'forvaring');
+  });
+  /** The user must choose, so that a structure is never left without arkivbildare. */
+  missingArchiveCreator = computed(() =>
+    this.canChooseArchiveCreator() && this.selectedArchiveCreator() === null);
+
   showWarnings = signal<boolean>(false);
 
   importResult = signal<ImportResponse | null>(null);
@@ -29,6 +43,24 @@ export class ImportArchiveComponent {
   notificationType = signal<'success' | 'error'>('success');
   notificationMessage = signal<string | null>(null);
   private notifyTimer?: ReturnType<typeof setTimeout>;
+
+  ngOnInit(): void {
+    this.loadArchiveCreators();
+  }
+
+  loadArchiveCreators(): void {
+    this.archiveCreatorsFailed.set(false);
+    this.importService.getArchiveCreators().subscribe({
+      next: (creators) => this.archiveCreators.set(creators),
+      error: () => this.archiveCreatorsFailed.set(true),
+    });
+  }
+
+  /** Two arkivbildare may share a name under different parents, so the parent is shown too. */
+  archiveCreatorLabel(creator: ArchiveCreatorOption): string {
+    const parent = this.archiveCreators().find((c) => c.id === creator.parentId);
+    return parent ? `${creator.name} (${parent.name})` : creator.name;
+  }
 
   private notifySuccess(message: string): void {
     this.notificationType.set('success');
@@ -93,6 +125,7 @@ export class ImportArchiveComponent {
     this.errorMessage.set(null);
     this.importResult.set(null);
     this.previewResult.set(null);
+    this.selectedArchiveCreator.set(null);
 
     this.isUploading.set(true);
     this.importService.previewEadFile(file).subscribe({
@@ -114,13 +147,15 @@ export class ImportArchiveComponent {
   }
 
   onConfirmImport() {
-    if (!this.selectedFile) return;
+    if (!this.selectedFile || this.missingArchiveCreator()) return;
+
+    const archiveCreatorId = this.canChooseArchiveCreator() ? this.selectedArchiveCreator() : null;
 
     this.isUploading.set(true);
     this.errorMessage.set(null);
     this.importResult.set(null);
 
-    this.importService.uploadEadFile(this.selectedFile, this.selectedArchive()).subscribe({
+    this.importService.uploadEadFile(this.selectedFile, archiveCreatorId).subscribe({
       next: (response) => {
         this.isUploading.set(false);
         this.importResult.set(response);
