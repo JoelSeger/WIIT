@@ -231,6 +231,7 @@ describe('Access to the API', () =>{
 
             {method: 'post', url: '/api/archive-creators/create', body: {name: 'Ny arkivbildare' }},
             {method: 'patch', url: `/api/archive-creators/${creatorId}/edit`, body: {name: 'Nytt namn'}},
+            {method: 'patch', url: `/api/archive-creators/${creatorId}/publish`, body: {isPublished: false}},
 
             {method: 'post', url: '/api/import/ead/preview' },
             {method: 'post', url: '/api/import/ead' },

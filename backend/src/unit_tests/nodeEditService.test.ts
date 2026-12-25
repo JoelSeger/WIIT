@@ -66,10 +66,10 @@ describe('NodeEditService', () => {
         findById: jest.Mock;
         updateAttributes: jest.Mock;
         existsReferenceCode: jest.Mock;
-        setPublished: jest.Mock;
+        setPublishedForBranch: jest.Mock;
     };
     let nodeTypes: { findOne: jest.Mock };
-    let changeLog: { record: jest.Mock };
+    let changeLog: { record: jest.Mock; recordMany: jest.Mock };
     let properties: { snapshotValues: jest.Mock; saveValuesInTransaction: jest.Mock; getForm: jest.Mock };
     let repos: { nodes: unknown; nodeTypes: unknown; changeLog: unknown };
     let uow: { run: jest.Mock };
@@ -80,10 +80,10 @@ describe('NodeEditService', () => {
             findById: jest.fn(),
             updateAttributes: jest.fn(),
             existsReferenceCode: jest.fn(),
-            setPublished: jest.fn(),
+            setPublishedForBranch: jest.fn(),
         };
         nodeTypes = { findOne: jest.fn() };
-        changeLog = { record: jest.fn() };
+        changeLog = { record: jest.fn(), recordMany: jest.fn() };
         properties = { snapshotValues: jest.fn(), saveValuesInTransaction: jest.fn(), getForm: jest.fn() };
 
         nodes.findById.mockResolvedValue(makeNode());
@@ -372,28 +372,32 @@ describe('NodeEditService', () => {
     describe('publishUnpublishNode', () => {
 
         /*
-         Verifies publishing an unpublished node: the new state is saved and the node comes back
-         with it. The change log says 'publish', and the old and new value are JSON objects,
+         Verifies publishing a node: the node and everything below it get the new state (F1.4.3).
+         Here node 5 and node 6 below it are changed, so both get a row in the change log and
+         changedCount is 2. The log says 'publish', and the old and new value are JSON objects,
          since the CHECK on change_log does not accept a plain true or false.
          */
         test('_TC441_publishUnpublishNode_logsPublish', async () => {
+            nodes.setPublishedForBranch.mockResolvedValue([5, 6]);
+
             const result = await service.publishUnpublishNode(5, true, 7);
 
             expect(uow.run).toHaveBeenCalledTimes(1);
             expect(nodes.findById).toHaveBeenCalledWith(5);
-            expect(nodes.setPublished).toHaveBeenCalledWith(5, true);
-            expect(changeLog.record).toHaveBeenCalledTimes(1);
-            expect(changeLog.record).toHaveBeenCalledWith({
+            expect(nodes.setPublishedForBranch).toHaveBeenCalledWith(5, true);
+
+            const row = {
                 entityType: 'node',
-                entityId: 5,
                 structureId: 10,
                 action: 'publish',
                 oldValue: '{"isPublished":false}',
                 newValue: '{"isPublished":true}',
                 comment: 'Changed the published status',
                 changedBy: 7,
-            });
-            expect(result).toEqual(makeNode({ isPublished: true }));
+            };
+            expect(changeLog.recordMany).toHaveBeenCalledTimes(1);
+            expect(changeLog.recordMany).toHaveBeenCalledWith([{ ...row, entityId: 5 }, { ...row, entityId: 6 }]);
+            expect(result).toEqual({ ...makeNode({ isPublished: true }), changedCount: 2 });
         });
 
 
@@ -404,14 +408,16 @@ describe('NodeEditService', () => {
          */
         test('_TC442_publishUnpublishNode_logsUnpublish', async () => {
             nodes.findById.mockResolvedValue(makeNode({ isPublished: true }));
+            nodes.setPublishedForBranch.mockResolvedValue([5]);
 
             const result = await service.publishUnpublishNode(5, false, null);
 
-            expect(nodes.setPublished).toHaveBeenCalledWith(5, false);
-            expect(changeLog.record).toHaveBeenCalledWith(expect.objectContaining({
-                action: 'unpublish', oldValue: '{"isPublished":true}', newValue: '{"isPublished":false}', changedBy: null,
-            }));
+            expect(nodes.setPublishedForBranch).toHaveBeenCalledWith(5, false);
+            expect(changeLog.recordMany).toHaveBeenCalledWith([expect.objectContaining({
+                entityId: 5, action: 'unpublish', oldValue: '{"isPublished":true}', newValue: '{"isPublished":false}', changedBy: null,
+            })]);
             expect(result.isPublished).toBe(false);
+            expect(result.changedCount).toBe(1);
         });
 
 
@@ -423,8 +429,8 @@ describe('NodeEditService', () => {
             nodes.findById.mockResolvedValue(undefined);
 
             await expect(service.publishUnpublishNode(99, true, 7)).rejects.toThrow(NotFoundError);
-            expect(nodes.setPublished).not.toHaveBeenCalled();
-            expect(changeLog.record).not.toHaveBeenCalled();
+            expect(nodes.setPublishedForBranch).not.toHaveBeenCalled();
+            expect(changeLog.recordMany).not.toHaveBeenCalled();
         });
 
     });

@@ -88,7 +88,7 @@ describe('StructureEditService', () =>{
     let archiveStructures: { find: jest.Mock };
     let archives: { findById: jest.Mock };
     let archiveCreators: { findById: jest.Mock };
-    let changeLog: { record: jest.Mock };
+    let changeLog: { record: jest.Mock; recordMany: jest.Mock };
     let repos: Record<string, unknown>;
     let uow: { repos: Record<string, unknown>; run: jest.Mock };
     let service: StructureEditService;
@@ -112,7 +112,7 @@ describe('StructureEditService', () =>{
         archiveStructures = { find: jest.fn().mockResolvedValue([]) };
         archives = { findById: jest.fn() };
         archiveCreators = { findById: jest.fn() };
-        changeLog = { record: jest.fn() };
+        changeLog = { record: jest.fn(), recordMany: jest.fn() };
 
         repos = { structures, nodes, dbStructureTabData, archiveStructures, archives, archiveCreators, changeLog };
         uow = { repos, run: jest.fn(async (work: (r: typeof repos) => Promise<unknown>) => work(repos)) };
@@ -126,6 +126,7 @@ describe('StructureEditService', () =>{
         expect(nodes.setPublishedByStructure).not.toHaveBeenCalled();
         expect(dbStructureTabData.save).not.toHaveBeenCalled();
         expect(changeLog.record).not.toHaveBeenCalled();
+        expect(changeLog.recordMany).not.toHaveBeenCalled();
     };
 
 
@@ -155,10 +156,13 @@ describe('StructureEditService', () =>{
                 changedBy: 7,
                 structureId: 10,
             };
-            expect(changeLog.record).toHaveBeenCalledTimes(3);
-            expect(changeLog.record).toHaveBeenNthCalledWith(1, { ...row, entityType: 'structure', entityId: 10 });
-            expect(changeLog.record).toHaveBeenNthCalledWith(2, { ...row, entityType: 'node', entityId: 21 });
-            expect(changeLog.record).toHaveBeenNthCalledWith(3, { ...row, entityType: 'node', entityId: 22 });
+            expect(changeLog.record).toHaveBeenCalledTimes(1);
+            expect(changeLog.record).toHaveBeenCalledWith({ ...row, entityType: 'structure', entityId: 10 });
+            expect(changeLog.recordMany).toHaveBeenCalledTimes(1);
+            expect(changeLog.recordMany).toHaveBeenCalledWith([
+                { ...row, entityType: 'node', entityId: 21 },
+                { ...row, entityType: 'node', entityId: 22 },
+            ]);
 
             expect(result.parent).toEqual({...makeStructure(), isPublished: true});
             expect(result.children).toEqual([{ id: 21 }, { id: 22 }]);
@@ -186,26 +190,32 @@ describe('StructureEditService', () =>{
                 comment: 'Changed the published status',
                 changedBy: null,
             });
+            expect(changeLog.recordMany).toHaveBeenCalledWith([]);
             expect(result.parent.isPublished).toBe(false);
             expect(result.children).toEqual([]);
         });
 
 
         /*
-         Verifies that nothing is saved when the structure already has the state that is asked
-         for, so nodes that were unpublished by hand stay that way. The db can give back 1 or 0
-         instead of true or false, that counts as the same state too.
+         Verifies publishing a structure that is already published: the structure itself is not
+         saved or logged again, but its nodes are still published, since some of them may have
+         been unpublished by hand. Here that is node 21, which gets its own change log row. The
+         db can give back 1 instead of true, that counts as published too.
          */
-        test('_TC481_setPublished_doesNothingWhenStateIsTheSame', async () =>{
-            const result = await service.setPublished(10, false, 7);
-            expect(result).toEqual({ parent: makeStructure(), children: [] });
-
+        test('_TC481_setPublished_sameStateOnlyChangesTheNodes', async () =>{
             stored.set(10, makeStructure({ isPublished: 1 as unknown as boolean }));
-            const again = await service.setPublished(10, true, 7);
-            expect(again.children).toEqual([]);
+            nodes.setPublishedByStructure.mockResolvedValue([{ id: 21 }]);
 
-            expectNothingSaved();
+            const result = await service.setPublished(10, true, 7);
 
+            expect(structures.setPublished).not.toHaveBeenCalled();
+            expect(changeLog.record).not.toHaveBeenCalled();
+
+            expect(nodes.setPublishedByStructure).toHaveBeenCalledWith(10, true);
+            expect(changeLog.recordMany).toHaveBeenCalledWith([
+                expect.objectContaining({ entityType: 'node', entityId: 21, action: 'publish', changedBy: 7 }),
+            ]);
+            expect(result.children).toEqual([{ id: 21 }]);
         });
 
 
