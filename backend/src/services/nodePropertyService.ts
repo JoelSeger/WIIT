@@ -10,7 +10,7 @@ import type {
   NodeHeader,
   PropertyValueInput,
 } from "../types/node.properties.types";
-import { NotFoundError, ValidationError } from "../services/errorService";
+import { NotFoundError, ValidationError } from "../helper/errors";
 import { UnitOfWork } from "../config/db";
 import { EMPTY, checkOwnPublished, coerce, isEmpty, toDateString, toFormValue } from "./propertyValueHelper";
 import { suggestReferenceCode } from "./referenceCodeRules";

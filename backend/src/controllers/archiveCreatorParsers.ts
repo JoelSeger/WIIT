@@ -1,4 +1,4 @@
-import { ValidationError } from "../services/errorService";
+import { ValidationError } from "../helper/errors";
 import type { ArchiveCreatorInput, CreateArchiveCreatorInput } from "../types/archiveCreator.types";
 import type { PropertyValueInput } from "../types/node.properties.types";
 import { isPositiveInt, optionalString } from "./requestParsers";

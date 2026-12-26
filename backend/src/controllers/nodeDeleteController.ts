@@ -1,10 +1,9 @@
 import type { Request, Response } from "express";
 import { BaseController } from "./baseController";
 import { NodeDeleteService } from "../services/nodeDeleteService";
-import { ValidationError } from "../services/errorService";
 import { isPositiveInt } from "./requestParsers";
 import type { DeleteNodeRequest } from "../types/nodeDelete.types";
-import { UnitOfWork } from "../config/db";
+import { ValidationError } from "../helper/errors";
 
 /** Validates the route parameter of DELETE /api/nodes/:id. Throws ValidationError. */
 export function parseDeleteNodeRequest(rawId: unknown, userId: number | null): DeleteNodeRequest {

@@ -1,6 +1,6 @@
+import { ConflictError } from "../helper/errors";
 import type { NodeType } from "../models/node/nodeType";
 import type { NodeRepository } from "../repos/nodeRepository";
-import { ConflictError } from "./errorService";
 
 /** Rules for the reference code (beteckning), shared by creating and editing a node. */
 

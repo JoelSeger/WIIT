@@ -1,10 +1,10 @@
 import type { Node } from "../models/node/node";
 import type { PropertyValueInput } from "../types/node.properties.types";
 import { NodePropertyService } from "./nodePropertyService";
-import { NotFoundError, ValidationError } from "./errorService";
 import { assertReferenceCodeFree } from "./referenceCodeRules";
 import { UnitOfWork } from "../config/db";
 import { NodeEditProperties } from "./nodeEditService";
+import { NotFoundError, ValidationError } from "../helper/errors";
 
 export interface CreateNodeRequest {
   structureId: number;

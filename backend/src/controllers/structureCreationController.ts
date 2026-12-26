@@ -1,10 +1,9 @@
 import type { Request, Response } from "express";
 import { BaseController } from "./baseController";
 import { StructureCreationService } from "../services/structureCreatorService";
-import { ValidationError } from "../services/errorService";
 import type { CreateStructureRequest } from "../types/structureCreation.types";
-import { UnitOfWork } from "../config/db";
 import { parseBoolean, parsePreviousStructureId, parseStructureFields } from "./structureFieldParsers";
+import { ValidationError } from "../helper/errors";
 
 const isPositiveInt = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
 

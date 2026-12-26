@@ -3,10 +3,10 @@ import { BaseController } from "./baseController";
 import { NodePropertyService } from "../services/nodePropertyService";
 import { NodeActivityService } from "../services/nodeActivityService";
 import { NodeEditService } from "../services/nodeEditService";
-import { ValidationError } from "../services/errorService";
 import { isPositiveInt, optionalDate, optionalString, parsePublishBody } from "./requestParsers";
 import type { ActivityInput, PropertyValueInput } from "../types/node.properties.types";
 import type { EditNodeRequest } from "../types/nodeEdit.types";
+import { ValidationError } from "../helper/errors";
 
 const has = (b: Record<string, unknown>, key: string): boolean => b[key] !== undefined;
 

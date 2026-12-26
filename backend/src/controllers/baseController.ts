@@ -1,6 +1,7 @@
 import type { Response, Request } from 'express';
 import logger from '../config/logger';
-import { ServiceError, ValidationError, isUniqueViolation } from '../services/errorService';
+import { isUniqueViolation, ServiceError, ValidationError } from '../helper/errors';
+import { User } from '../models/user';
 
 /**
  * The base controller all other controllers extend. Every endpoint answers with the same shape:
@@ -55,4 +56,12 @@ export abstract class BaseController {
     if (!Number.isInteger(id) || id <= 0) throw new ValidationError("A valid node id is required");
     return id;
   }
+
+    protected getUser(req: Request, res: Response): User {
+        const user = req.session.user
+
+        if (!user) this.unauthorized(res);
+
+        return user as User;
+    }
 }
