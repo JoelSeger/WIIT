@@ -68,12 +68,12 @@ export class PropertyController extends BaseController {
         }
     }
 
-    editProperty = async (req: Request<{}, {}, { property: Partial<Omit<FieldDefinition, "id">>; }>, res: Response): Promise<void> => {
+    editProperty = async (req: Request<{}, {}, { label: string, helpText: string, isPublic: boolean }>, res: Response): Promise<void> => {
         try {
             const user = this.getUser(req, res);
             const id = this.nodeId(req);
-            const { property } = req.body;
-            const edited = await this.service.editProperty(user.id, id, property);
+            const { label, helpText, isPublic } = req.body ?? {};
+            const edited = await this.service.editProperty(user.id, id, { label, helpText, isPublic });
             this.success(res, edited);
         } catch (err) {
             this.handleError(res, err);
