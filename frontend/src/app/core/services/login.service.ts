@@ -69,15 +69,20 @@ export class LoginService {
   }
 
   logoutAndRedirect(): void {
-  this.logout().subscribe({
-    next: () => {
-      this.treeRefresh.refresh();
-      this.router.navigate(['/']);
-    },
-    error: () => {
-      this.treeRefresh.refresh();
-      this.router.navigate(['/']);
-    }
+    this.logout().subscribe({
+      next: () => {
+        this.treeRefresh.refresh();
+        this.router.navigate(['/']);
+      },
+      error: () => {
+        this.treeRefresh.refresh();
+        this.router.navigate(['/']);
+      }
+    });
+  }
+
+  isAdmin = computed(() => {
+    const roles = this.currentUser()?.roles ?? [];
+    return roles.includes('admin') || roles.includes('editor');
   });
-}
 }
