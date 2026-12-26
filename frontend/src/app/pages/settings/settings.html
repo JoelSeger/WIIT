@@ -30,14 +30,16 @@
       </p>
     </section>
 
-    <section class="settings-section" routerLink="/changelogs">
-      <h2><img src="/icons/clock.png" alt="" class="settings-icon"> Aktivitet och loggar</h2>
-      <p>
-        Visa vem som har skapat, ändrat, publicerat
-        eller exporterat arkivinformation och när
-        det skedde.
-       </p>
-    </section>
+    @if(isAdmin()) {
+      <section class="settings-section" routerLink="/changelogs">
+        <h2><img src="/icons/clock.png" alt="" class="settings-icon"> Aktivitet och loggar</h2>
+        <p>
+          Visa vem som har skapat, ändrat, publicerat
+          eller exporterat arkivinformation och när
+          det skedde.
+         </p>
+      </section>
+    }
 
   </div>
 </main>
