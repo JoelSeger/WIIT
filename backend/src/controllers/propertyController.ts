@@ -3,7 +3,6 @@ import { PropertyOwner, PropertyService } from "../services/propertyService";
 import { BaseController } from "./baseController";
 import { FieldDefinition } from "../models/property/propertyDefinition";
 import { PropertyOption } from "../models/property/propertyOption";
-import session from "express-session";
 
 export class PropertyController extends BaseController {
     constructor(private readonly service: PropertyService) { super() };
@@ -22,7 +21,7 @@ export class PropertyController extends BaseController {
     getOwnerProperties = async (req: Request, res: Response): Promise<void> => {
         try {
             const owner: PropertyOwner = req.body;
-            if (owner !== undefined && !this.isPropertyOwner(owner)) {
+            if (!this.isPropertyOwner(owner)) {
                 this.error(res, "Invalid owner", 400);
               return;
             }
@@ -99,7 +98,7 @@ export class PropertyController extends BaseController {
     }>, res: Response): Promise<void> => {
         try {
             const { owner, propertyDefinitionId, tabKey } = req.body;
-            if (owner !== undefined && !this.isPropertyOwner(owner)) {
+            if (!this.isPropertyOwner(owner)) {
                 this.error(res, "Invalid owner", 400);
                 return;
             }
@@ -113,7 +112,7 @@ export class PropertyController extends BaseController {
     dettachProperty = async (req: Request<{}, {}, { owner: PropertyOwner; propertyDefinitionId: number; }>, res: Response): Promise<void> => {
         try {
             const { owner, propertyDefinitionId } = req.body;
-            if (owner !== undefined && !this.isPropertyOwner(owner)) {
+            if (!this.isPropertyOwner(owner)) {
                 this.error(res, "Invalid owner", 400);
                 return;
             }

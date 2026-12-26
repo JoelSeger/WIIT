@@ -29,7 +29,7 @@ export class TabController extends BaseController {
     getOwnerTabs = async (req: Request, res: Response): Promise<void> => {
         try {
             const owner: TabOwner = req.body;
-            if (owner !== undefined && !this.isTabOwner(owner)) {
+            if (!this.isTabOwner(owner)) {
                 this.error(res, "Invalid owner", 400);
               return;
             }
@@ -96,7 +96,7 @@ export class TabController extends BaseController {
         try {
             const { key, owner } = req.body;
 
-            if (owner !== undefined && !this.isTabOwner(owner)) {
+            if (!this.isTabOwner(owner)) {
                 this.error(res, "Invalid owner", 400);
               return;
             }
@@ -117,7 +117,7 @@ export class TabController extends BaseController {
 
             const user = this.getUser(req, res);
 
-            if (owner !== undefined && !this.isTabOwner(owner)) {
+            if (!this.isTabOwner(owner)) {
                 this.error(res, "Invalid owner", 400);
               return;
             }
