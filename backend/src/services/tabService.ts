@@ -126,9 +126,9 @@ export class TabService {
             await repos.changeLog.record({
                 entityType: "property_tabs",
                 //This is super stupid I know
-                entityId: Number.parseInt(created.key),
+                entityId: 0,
                 structureId: null,
-                action: "created",
+                action: "create",
                 oldValue: null,
                 newValue: JSON.stringify(created),
                 comment: null,
@@ -143,41 +143,45 @@ export class TabService {
         })
     }
 
-    async renameTab(userId: number, key: string, label: string): Promise<PropertyTab> {
-        const trimmed = label.trim();
-        if (!trimmed) {
-            throw new ValidationError("Tab label is required!")
-        }
-        const original = await this.uow.repos.tabs.findTabByKey(key);
-        const edited = await this.uow.repos.tabs.editTab(key, { label: trimmed })
-        await this.uow.repos.changeLog.record({
-            entityType: "property_tabs",
-            entityId: Number.parseInt(edited.key),
-            structureId: null,
-            action: "edit",
-            oldValue: JSON.stringify(original),
-            newValue: JSON.stringify(edited),
-            comment: null,
-            changedBy: userId
-        })
-        return edited
-    }
+  async renameTab(userId: number, key: string, label: string): Promise<PropertyTab> {
+    return await this.uow.run(async (repos) => {
+      const trimmed = label.trim();
+      if (!trimmed) {
+          throw new ValidationError("Tab label is required!")
+      }
+      const original = await repos.tabs.findTabByKey(key);
+      const edited = await repos.tabs.editTab(key, { label: trimmed })
+      await repos.changeLog.record({
+          entityType: "property_tabs",
+          entityId: 0,
+          structureId: null,
+          action: "update",
+          oldValue: JSON.stringify(original),
+          newValue: JSON.stringify(edited),
+          comment: null,
+          changedBy: userId
+      })
+      return edited
+    })
+  }
 
-    async setTabActive(userId: number, key: string, isActive: boolean): Promise<PropertyTab> {
-        const original = await this.uow.repos.tabs.findTabByKey(key);
-        const edited = await this.uow.repos.tabs.editTab(key, { isActive: isActive });
-        await this.uow.repos.changeLog.record({
-            entityType: "property_tab",
-            entityId: Number.parseInt(edited.key),
-            structureId: null,
-            action: "edit",
-            oldValue: JSON.stringify(original),
-            newValue: JSON.stringify(edited),
-            comment: null,
-            changedBy: userId
-        })
-        return edited;
-    }
+  async setTabActive(userId: number, key: string, isActive: boolean): Promise<PropertyTab> {
+    return await this.uow.run(async (repos) => {
+      const original = await repos.tabs.findTabByKey(key);
+      const edited = await repos.tabs.editTab(key, { isActive: isActive });
+      await repos.changeLog.record({
+          entityType: "property_tab",
+          entityId: 0,
+          structureId: null,
+          action: "update",
+          oldValue: JSON.stringify(original),
+          newValue: JSON.stringify(edited),
+          comment: null,
+          changedBy: userId
+      })
+      return edited;
+    })
+  }
 
     async attachTab(owner: TabOwner, key: string): Promise<void> {
         return await this.uow.run(async (repos) => {
@@ -192,7 +196,7 @@ export class TabService {
             const effectedRows = await repo.deleteTab(owner, key);
             await repos.changeLog.record({
                 entityType: "property_tab",
-                entityId: Number.parseInt(original.key),
+                entityId: 0,
                 structureId: null,
                 action: "delete",
                 oldValue: JSON.stringify(original),

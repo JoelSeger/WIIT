@@ -126,7 +126,7 @@ export class PropertyService {
                 entityType: "property_definition",
                 entityId: created.id,
                 structureId: null,
-                action: "created",
+                action: "create",
                 oldValue: null,
                 newValue: JSON.stringify(created),
                 comment: null,
@@ -147,7 +147,7 @@ export class PropertyService {
                         entityType: "property_option",
                         entityId: createdOption.id,
                         structureId: null,
-                        action: "created",
+                        action: "create",
                         oldValue: null,
                         newValue: JSON.stringify(createdOption),
                         comment: null,
@@ -178,7 +178,7 @@ export class PropertyService {
                     entityType: "property_definition",
                     entityId: deleted.id,
                     structureId: null,
-                    action: "deleted",
+                    action: "delete",
                     oldValue: JSON.stringify(deleted),
                     newValue: null,
                     comment: null,
@@ -195,37 +195,41 @@ export class PropertyService {
         }
     }
 
-    async editProperty(userId: number, id: number, property: Partial<Omit<FieldDefinition, "id">>): Promise<FieldDefinition> {
-        const original = await this.uow.repos.propertyDefinitions.findOne(id);
-        const edited = await this.uow.repos.propertyDefinitions.editProperty(id, property);
-        await this.uow.repos.changeLog.record({
-            entityType: "property_definition",
-            entityId: edited.id,
-            structureId: null,
-            action: "update",
-            oldValue: JSON.stringify(original),
-            newValue: JSON.stringify(edited),
-            comment: null,
-            changedBy: userId
-        })
-        return edited;
-    }
+  async editProperty(userId: number, id: number, property: Partial<Omit<FieldDefinition, "id">>): Promise<FieldDefinition> {
+    return await this.uow.run(async (repos) => {
+      const original = await this.uow.repos.propertyDefinitions.findOne(id);
+      const edited = await this.uow.repos.propertyDefinitions.editProperty(id, property);
+      await this.uow.repos.changeLog.record({
+          entityType: "property_definition",
+          entityId: edited.id,
+          structureId: null,
+          action: "update",
+          oldValue: JSON.stringify(original),
+          newValue: JSON.stringify(edited),
+          comment: null,
+          changedBy: userId
+      })
+      return edited;
+    })
+  }
 
-    async setPropertyActive(userId: number, id: number, isActive: boolean): Promise<FieldDefinition> {
-        const original = await this.uow.repos.propertyDefinitions.findOne(id);
-        const edited = await this.uow.repos.propertyDefinitions.editProperty(id, { isActive: isActive });
-        await this.uow.repos.changeLog.record({
-            entityType: "property_definition",
-            entityId: edited.id,
-            structureId: null,
-            action: "update",
-            oldValue: JSON.stringify(original),
-            newValue: JSON.stringify(edited),
-            comment: null,
-            changedBy: userId
-        })
-        return edited;
-    }
+  async setPropertyActive(userId: number, id: number, isActive: boolean): Promise<FieldDefinition> {
+    return await this.uow.run(async (repos) => {
+      const original = await repos.propertyDefinitions.findOne(id);
+      const edited = await repos.propertyDefinitions.editProperty(id, { isActive: isActive });
+      await repos.changeLog.record({
+          entityType: "property_definition",
+          entityId: edited.id,
+          structureId: null,
+          action: "update",
+          oldValue: JSON.stringify(original),
+          newValue: JSON.stringify(edited),
+          comment: null,
+          changedBy: userId
+      })
+      return edited;
+    })
+  }
 
     async attachPropertyToOwner(owner: PropertyOwner, defId: number, tabKey = "allmant", repos?: Repositories) {
         const repo = this.getOwnerPropertyRepo(owner, repos);
