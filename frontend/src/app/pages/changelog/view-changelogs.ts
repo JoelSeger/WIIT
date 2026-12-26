@@ -2,9 +2,10 @@ import { ChangeDetectorRef, Component, inject, OnInit, signal } from "@angular/c
 import { ChangeLogService } from "../../services/changelog.service";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ChangeLog } from "../../models/changelog";
+import { DatePipe } from "@angular/common";
 
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, DatePipe],
   selector: 'app-view-changelogs',
   styleUrl: './view-changelogs.scss',
   templateUrl: './view-changelogs.html',
@@ -45,5 +46,24 @@ export class ViewChangeLog implements OnInit {
         page: page
       }
     });
+  }
+
+  changes(oldValue: string | null, newValue: string | null) {
+    const parse = (value: string | null): Record<string, unknown> => {
+      try {
+        const data = JSON.parse(value || '{}');
+        return data && typeof data === 'object' ? data : { value: data };
+      } catch {
+        return { value };
+      }
+    };
+    const before = parse(oldValue);
+    const after = parse(newValue);
+
+    return Object.keys({ ...before, ...after }).map(key => ({
+      key,
+      before: JSON.stringify(before[key]) ?? 'none',
+      after: JSON.stringify(after[key]) ?? 'none',
+    }));
   }
 }
