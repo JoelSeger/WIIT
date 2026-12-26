@@ -5,6 +5,7 @@ export class ChangeLogService {
     constructor(private readonly uow: UnitOfWork) { }
 
     async viewChangeLog(page: number): Promise<requestChangeLog> {
-        return this.uow.repos.changeLog.viewChangeLog(page);
+      const logs = await this.uow.repos.changeLog.viewChangeLog(page);
+      return logs;
     }
 }

@@ -1,37 +1,46 @@
-import { ChangeDetectorRef, inject } from "@angular/core";
+import { ChangeDetectorRef, Component, inject, OnInit, signal } from "@angular/core";
 import { ChangeLogService } from "../../services/changelog.service";
-import { ActivatedRoute, Router } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ChangeLog } from "../../models/changelog";
 
-export class ViewChangeLog {
+@Component({
+  imports: [RouterLink],
+  selector: 'app-view-changelogs',
+  styleUrl: './view-changelogs.scss',
+  templateUrl: './view-changelogs.html',
+  standalone: true,
+})
+export class ViewChangeLog implements OnInit {
   private route = inject(ActivatedRoute);
   private service = inject(ChangeLogService);
   private cdr = inject(ChangeDetectorRef);
   private router = inject(Router);
 
   pageSize: number = 20;
-  currentPage: number = 1;
+  currentPage: number = 0;
 
-  logs: ChangeLog[] = []
+  logs = signal<ChangeLog[]>([]);
 
   ngOnInit(): void {
     this.route.queryParamMap.subscribe(params => {
       this.currentPage = Math.max(1, Number(params.get('page')) || 1);
 
-      this.service.getChangelogs(this.currentPage).subscribe(response => {
-        this.pageSize = response.returnedCount;
-        this.logs = response.logs;
-        this.cdr.detectChanges();
+      this.service.getChangelogs(this.currentPage).subscribe({
+        next: (response: any) => {
+          this.logs.set(response.data.logs);
+          this.cdr.markForCheck();
+        },
+        error: (err) => console.error("Fetch Failed: ", err)
       });
     })
   }
 
   changePage(page: number): void {
-    if (page <= 1) {
+    if (page < 1) {
       return;
     }
 
-    this.router.navigate(['/'], {
+    this.router.navigate(['/changelogs'], {
       queryParams: {
         page: page
       }

@@ -3,8 +3,9 @@
   <h1>Ändrings loggar</h1>
 
   <div class="results-list">
-    @for (log of logs; track log.id) {
+    @for (log of logs(); track $index) {
       <div class="result-item">
+        <p>----------------------------------------------------</p>
         <p>{{ log.id }}</p>
         <p>{{ log.entityType }}</p>
         <p>{{ log.entityId }}</p>
@@ -15,11 +16,11 @@
         <p>{{ log.comment }}</p>
         <p>{{ log.changedBy }}</p>
         <p>{{ log.changedAt }}</p>
+        <p>----------------------------------------------------</p>
       </div>
     } @empty {
       <p>Inga loggar hittades.</p>
     }
-
   </div>
 
   <div>
@@ -33,7 +34,6 @@
 
     <button
       type="button"
-      [disabled]="currentPage === totalPages"
       (click)="changePage(currentPage + 1)"
     >
       Nästa

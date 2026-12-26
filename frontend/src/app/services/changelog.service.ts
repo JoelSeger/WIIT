@@ -8,7 +8,7 @@ import { requestChangeLog } from "../models/changelog";
 })
 export class ChangeLogService {
   private http = inject(HttpClient);
-  private readonly baseURL = "api/changelog/"
+  private readonly baseURL = "/api/changelog/"
 
   getChangelogs(page: number = 1): Observable<requestChangeLog> {
     let params = new HttpParams().set('page', page);
