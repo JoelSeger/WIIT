@@ -168,6 +168,7 @@ export class TabService {
   async setTabActive(userId: number, key: string, isActive: boolean): Promise<PropertyTab> {
     return await this.uow.run(async (repos) => {
       const original = await repos.tabs.findTabByKey(key);
+      if (original.kind === "fields") throw new ConflictError("Only tabs with kind: 'fields' are allowed to be turned off");
       const edited = await repos.tabs.editTab(key, { isActive: isActive });
       await repos.changeLog.record({
           entityType: "property_tab",
