@@ -14,8 +14,6 @@ export function createPropertyRoutes(db: Knex): Router {
 
     router.post("/", requireRole("editor"), controller.createProperty);
 
-    router.delete("/:id", requireRole("editor"), controller.deleteProperty);
-
     router.patch("/rename/:id", requireRole("editor"), controller.editProperty);
 
     router.patch("/active/:id", requireRole("editor"), controller.setActive);
@@ -23,6 +21,8 @@ export function createPropertyRoutes(db: Knex): Router {
     router.post("/attach", requireRole("editor"), controller.attachProperty);
 
     router.delete("/dettach", requireRole("editor"), controller.dettachProperty);
+
+    router.delete("/:id", requireRole("editor"), controller.deleteProperty);
 
     return router;
 }

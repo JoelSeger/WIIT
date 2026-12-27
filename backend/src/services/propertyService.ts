@@ -197,9 +197,9 @@ export class PropertyService {
 
   async editProperty(userId: number, id: number, property: Partial<Omit<FieldDefinition, "id">>): Promise<FieldDefinition> {
     return await this.uow.run(async (repos) => {
-      const original = await this.uow.repos.propertyDefinitions.findOne(id);
-      const edited = await this.uow.repos.propertyDefinitions.editProperty(id, property);
-      await this.uow.repos.changeLog.record({
+        const original = await repos.propertyDefinitions.findOne(id);
+        const edited = await repos.propertyDefinitions.editProperty(id, property);
+        await repos.changeLog.record({
           entityType: "property_definition",
           entityId: edited.id,
           structureId: null,
