@@ -71,7 +71,10 @@ exports.down = async function (knex) {
   const children = await recordGroupTypeIds(knex);
   for (const parent_type_id of await unitTypeIds(knex, ['Process'])) {
     for (const child_type_id of children) {
-      await knex('node_type_rules').insert({ parent_type_id, child_type_id });
+      // The import can have added the rule again
+      const rule = { parent_type_id, child_type_id };
+      const exists = await knex('node_type_rules').where(rule).first('parent_type_id');
+      if (!exists) await knex('node_type_rules').insert(rule);
     }
   }
 
