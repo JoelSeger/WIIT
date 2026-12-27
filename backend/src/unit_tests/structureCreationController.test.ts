@@ -39,9 +39,9 @@ jest.mock('../config/logger', () => ({
 }));
 
 
-// setup for the tests
+/* setup for the tests */
 
-///// fake express response, status() returns itself so res.status(…).json(…) works!
+/* /// fake express response, status() returns itself so res.status(…).json(…) works! */
 const makeRes = () => {
     const res = { status: jest.fn(), json: jest.fn() };
     res.status.mockReturnValue(res);
@@ -59,9 +59,11 @@ const makeBody = (overrides: Record<string, unknown> = {}) => ({
 const RESULT = { structure: { id: 10 }, tabData: { isUnderWork: false, isListedInNavigator: true, fields: [] } };
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('StructureCreationController', () => {
     let structureService: { create: jest.Mock };

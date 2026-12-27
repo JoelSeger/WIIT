@@ -12,8 +12,9 @@ import { UnitOfWork } from "../config/db";
  * POST  /api/archive-creators/create     create (name, parentId, years, organisationskod)
  * GET   /api/archive-creators/:id/form   the columns and every tab with its fields and values
  * PATCH /api/archive-creators/:id/edit   save the columns and the values of the tabs
+ * PATCH /api/archive-creators/:id/publish  publish or unpublish it and everything below it
  *
- * There is no DELETE: an arkivbildare is never removed, it is unpublished (isPublished: false).
+ * There is no DELETE: an arkivbildare is never removed, it is unpublished (/:id/publish).
  */
 export function createArchiveCreatorRoutes(db: Knex): Router {
     const router = Router();
@@ -29,6 +30,7 @@ export function createArchiveCreatorRoutes(db: Knex): Router {
     router.post("/create", requireRole("editor"), controller.create);
     router.get("/:id/form", requireRole("editor"), controller.getDetails);
     router.patch("/:id/edit", requireRole("editor"), controller.edit);
+    router.patch("/:id/publish", requireRole("editor"), controller.setPublished);
 
     return router;
 }

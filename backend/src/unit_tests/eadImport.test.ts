@@ -36,7 +36,7 @@ import {
 } from '../ead/eadImport';
 
 
-// setup for the tests
+/* setup for the tests */
 
 type Row = Record<string, any>;
 
@@ -125,7 +125,7 @@ const makeMetadata = (overrides: Partial<EadMetadata> = {}): EadMetadata => ({
     ...overrides,
 });
 
-// A plain <c> of level "file", the level of node type 1 in the default seed
+/* A plain <c> of level "file", the level of node type 1 in the default seed */
 const makeNode = (overrides: Partial<EadNode> = {}): EadNode => ({
     nodeType: 'ead_component',
     name: 'Nod',
@@ -166,8 +166,10 @@ const FILE_TYPE: Row = {
     ead_level: 'file', ead_otherlevel: null, ead_unit_description: null,
 };
 
-// Fields that already exist and are linked to one node type. Since migration 013 a field has no
-// node type of its own: node_type_properties says which node types use it.
+/*
+ Fields that already exist and are linked to one node type. Since migration 013 a field has no
+ node type of its own: node_type_properties says which node types use it.
+ */
 const linkedFields = (nodeTypeId: number, defs: Row[]) => ({
     property_definitions: defs,
     node_type_properties: defs.map((d, i) => ({
@@ -180,9 +182,11 @@ const valuesOf = (db: FakeDb, nodeId: number): Row[] =>
 const definitionByKey = (db: FakeDb, key: string): Row => db.tables.property_definitions!.find((d) => d.key === key)!;
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('eadImport', () => {
 

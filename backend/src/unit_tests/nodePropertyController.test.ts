@@ -36,9 +36,9 @@ jest.mock('../config/logger', () => ({
 }));
 
 
-// setup for the tests
+/* setup for the tests */
 
-// fake express request.
+/* fake express request. */
 const makeReq = (overrides: Record<string, unknown> = {}): Request => ({
     params: { id: '5' },
     body: {},
@@ -47,7 +47,7 @@ const makeReq = (overrides: Record<string, unknown> = {}): Request => ({
     ...overrides,
 }) as unknown as Request;
 
-// fake express response
+/* fake express response */
 const makeRes = () => {
     const res = { status: jest.fn(), json: jest.fn() };
     res.status.mockReturnValue(res);
@@ -65,9 +65,11 @@ const expectError = (res: ReturnType<typeof makeRes>, status: number, message: s
 const FORM = { nodeId: 5, nodeTypeCode: 'process' };
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('NodePropertyController', () => {
     let properties: { getForm: jest.Mock; saveValues: jest.Mock };
@@ -93,7 +95,7 @@ describe('NodePropertyController', () => {
         res = makeRes();
     });
 
-    ///// Sends the request to one of the endpoints and gives back the answer
+    /* /// Sends the request to one of the endpoints and gives back the answer */
     const call = async (endpoint: keyof NodePropertyController, req: Request) => {
         res = makeRes();
         await (controller[endpoint] as (q: Request, s: Response) => Promise<void>)(req, res as unknown as Response);

@@ -36,7 +36,7 @@ import {
 import type { NodeEditProperties } from '../services/nodeEditService';
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeStructure = (overrides: Partial<Structure> = {}): Structure => ({
     id: 10,
@@ -69,6 +69,8 @@ const makeNodeType = (overrides: Partial<NodeType> = {}): NodeType => ({
     isActive: true,
     canBeRoot: false,
     hasActivities: false,
+    referenceCodeUniqueInStructure: false,
+    referenceCodePrefix: null,
     ...overrides,
 });
 
@@ -109,14 +111,16 @@ const makeRequest = (overrides: Partial<CreateNodeRequest> = {}): CreateNodeRequ
 });
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('NodeCreationService', () => {
     let structures: { findById: jest.Mock };
     let nodeTypes: { findByCode: jest.Mock; isAllowedChild: jest.Mock };
-    let nodes: { findById: jest.Mock; existsByStructureParentAndReferenceCode: jest.Mock; createNode: jest.Mock };
+    let nodes: { findById: jest.Mock; existsReferenceCode: jest.Mock; createNode: jest.Mock };
     let properties: { saveValuesInTransaction: jest.Mock };
     let changeLog: { record: jest.Mock };
     let repos: { structures: unknown; nodeTypes: unknown; nodes: unknown; changeLog: unknown };
@@ -126,7 +130,7 @@ describe('NodeCreationService', () => {
     beforeEach(() => {
         structures = { findById: jest.fn() };
         nodeTypes = { findByCode: jest.fn(), isAllowedChild: jest.fn() };
-        nodes = { findById: jest.fn(), existsByStructureParentAndReferenceCode: jest.fn(), createNode: jest.fn() };
+        nodes = { findById: jest.fn(), existsReferenceCode: jest.fn(), createNode: jest.fn() };
         properties = { saveValuesInTransaction: jest.fn() };
         changeLog = { record: jest.fn() };
 
@@ -134,7 +138,7 @@ describe('NodeCreationService', () => {
         nodeTypes.findByCode.mockResolvedValue(makeNodeType());
         nodeTypes.isAllowedChild.mockResolvedValue(true);
         nodes.findById.mockResolvedValue(makeNode({ id: 5, nodeTypeId: 100 }));
-        nodes.existsByStructureParentAndReferenceCode.mockResolvedValue(false);
+        nodes.existsReferenceCode.mockResolvedValue(false);
         nodes.createNode.mockResolvedValue(makeNode({ id: 99 }));
         properties.saveValuesInTransaction.mockResolvedValue(undefined);
 
@@ -274,14 +278,15 @@ describe('NodeCreationService', () => {
 
         /*
          Verifies that a reference code that is already used under the same parent gives a
-         ConflictError and nothing is created.
+         ConflictError and nothing is created. The node type here only needs a code that is
+         unique under its parent, so only that parent (5) is searched.
          */
         test('_TC208_createNode_rejectsDuplicateReferenceCode', async () => {
-            nodes.existsByStructureParentAndReferenceCode.mockResolvedValue(true);
+            nodes.existsReferenceCode.mockResolvedValue(true);
             const request = makeRequest({ referenceCode: 'A.1' });
 
             await expect(service.createNode(request)).rejects.toThrow(ConflictError);
-            expect(nodes.existsByStructureParentAndReferenceCode).toHaveBeenCalledWith(10, 5, 'A.1');
+            expect(nodes.existsReferenceCode).toHaveBeenCalledWith(10, 'A.1', 5, null);
             expect(nodes.createNode).not.toHaveBeenCalled();
         });
 
@@ -292,7 +297,7 @@ describe('NodeCreationService', () => {
         test('_TC209_createNode_skipsDuplicateCheckWithoutReferenceCode', async () => {
             const result = await service.createNode(makeRequest({ referenceCode: null }));
 
-            expect(nodes.existsByStructureParentAndReferenceCode).not.toHaveBeenCalled();
+            expect(nodes.existsReferenceCode).not.toHaveBeenCalled();
             expect(result.id).toBe(99);
         });
 

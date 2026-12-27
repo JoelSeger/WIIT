@@ -37,7 +37,7 @@ jest.mock('../config/logger', () =>({
 }));
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeApp = (db: Knex) =>{
     const app = express();
@@ -64,9 +64,11 @@ const findInTree = (nodes: TreeItem[], id: number): TreeItem |undefined =>{
 };
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('DELETE /api/nodes/:id', () =>{
     let db: Knex;

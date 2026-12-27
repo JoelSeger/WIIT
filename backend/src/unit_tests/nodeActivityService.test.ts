@@ -35,7 +35,7 @@ import { NotFoundError, ValidationError } from '../services/errorService';
 import { NodeActivityService } from '../services/nodeActivityService';
 
 
-// Setup for the tests
+/* Setup for the tests */
 
 const makeNode = (overrides: Partial<Node> = {}): Node =>({
     id: 1,
@@ -73,6 +73,8 @@ const makeNodeType = (overrides: Partial<NodeType> = {}): NodeType =>({
     isActive:true,
     canBeRoot: false,
     hasActivities:true,
+    referenceCodeUniqueInStructure: false,
+    referenceCodePrefix: null,
     ...overrides,
 
 });
@@ -90,9 +92,11 @@ const makeActivity =(overrides: Partial<NodeActivity> = {}): NodeActivity =>({
 });
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('NodeActivityService', () =>{
 
@@ -127,7 +131,7 @@ describe('NodeActivityService', () =>{
 
         nodes.findById.mockResolvedValue(makeNode());
         nodes.findStructureUnitIds.mockImplementation(async (ids: number[]) => ids.map((id) => ({ id })));
-        //Bydefault every id we ask about is below the node!
+        /* Bydefault every id we ask about is below the node! */
         nodes.filterDescendantsOf.mockImplementation(async(_nodeId: number, ids: number[]) => new Set(ids));
         nodeTypes.findOne.mockResolvedValue(makeNodeType());
         activities.findByNodeId.mockResolvedValue([]);

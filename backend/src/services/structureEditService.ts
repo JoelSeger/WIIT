@@ -34,8 +34,8 @@ export class StructureEditService {
 
     /**
      * Sets the published state of a structure and of all its nodes.
-     * If the structure already has that state nothing is changed, so nodes that were unpublished
-     * by hand stay unpublished. `children` holds only the nodes that were changed.
+     * The nodes are set also when the structure already has that state, since some of them may
+     * have the other one. `children` holds only the nodes that were changed.
      */
     async setPublished(id: number, isPublished: boolean, userId: number | null): Promise<{
         parent: Structure,
@@ -44,27 +44,24 @@ export class StructureEditService {
         return await this.uow.run(async (repos) => {
             const structure = await repos.structures.findById(id);
             if (!structure) throw new NotFoundError(`Structure ${id} was not found`);
-            if (Boolean(structure.isPublished) === isPublished) return { parent: structure, children: [] };
-
-            await repos.structures.setPublished(id, isPublished);
-            const nodes = await repos.nodes.setPublishedByStructure(id, isPublished);
-
             const action = isPublished ? "publish" : "unpublish";
             // Must be a JSON object: the CHECK on change_log does not accept a plain true or false
             const oldValue = JSON.stringify({ isPublished: !isPublished });
             const newValue = JSON.stringify({ isPublished });
             const comment = "Changed the published status";
 
-            await repos.changeLog.record({
-                entityType: "structure", entityId: id, structureId: id,
-                action, oldValue, newValue, comment, changedBy: userId,
-            });
-            for (const node of nodes) {
+            if (Boolean(structure.isPublished) !== isPublished) {
+                await repos.structures.setPublished(id, isPublished);
                 await repos.changeLog.record({
-                    entityType: "node", entityId: node.id, structureId: id,
+                    entityType: "structure", entityId: id, structureId: id,
                     action, oldValue, newValue, comment, changedBy: userId,
                 });
             }
+            const nodes = await repos.nodes.setPublishedByStructure(id, isPublished);
+            await repos.changeLog.recordMany(nodes.map((node) => ({
+                entityType: "node", entityId: node.id, structureId: id,
+                action, oldValue, newValue, comment, changedBy: userId,
+            })));
 
             return { parent: { ...structure, isPublished }, children: nodes };
         })
