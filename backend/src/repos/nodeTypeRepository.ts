@@ -72,4 +72,13 @@ export class NodeTypeRepository extends CrudRepository<NodeType> {
 
     return rule !== undefined;
   }
+
+  async setHasActivities(nodeTypeId: number, hasActivities: boolean) {
+      await this.qb()
+          .where({ id: nodeTypeId })
+          .update({ hasActivities: hasActivities });
+  }
+
+  // TODO: Add function to couple newly made
+
 }

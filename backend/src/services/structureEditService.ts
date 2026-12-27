@@ -14,7 +14,7 @@ import type {
     StructureDetails,
     StructureFieldDto,
 } from "../types/structureDetails.types";
-import { ConflictError, NotFoundError, ValidationError } from "./errorService";
+import { ConflictError, NotFoundError, ValidationError } from "../helper/errors";
 import { assertValidPreviousVersion, validateFieldInputs } from "./structureTabDataRules";
 
 

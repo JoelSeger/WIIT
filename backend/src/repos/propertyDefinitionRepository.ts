@@ -3,6 +3,8 @@ import { CrudRepository } from "./crudRepository";
 import type { FieldDefinition, PropertyDefinition } from "../models/property/propertyDefinition";
 import type { PropertyOption } from "../models/property/propertyOption";
 import type { PropertyTab } from "../models/property/propertyTab";
+import { ConflictError, NotFoundError } from "../helper/errors";
+
 
 /**
  * The field setup: fields (property_definitions), where each node type has them
@@ -71,5 +73,36 @@ export class PropertyDefinitionRepository extends CrudRepository<FieldDefinition
         .where({ isActive: true })
         .orderBy("sortOrder", "asc")
         .orderBy("key", "asc");
+  }
+
+  async createProperty(prop: Omit<FieldDefinition, "id">): Promise<FieldDefinition> {
+      const [created] = await this.qb()
+          .insert({
+              ...prop
+              //Not sure what hasOwnPublished is suppose to be or do here...
+          }).returning('*');
+
+      if(!created) throw new ConflictError(`Could not create propertyDefinition`)
+
+      return created as FieldDefinition;
+  }
+
+  async deleteProperty(id: number): Promise<FieldDefinition> {
+    const [deleted] = await this.qb()
+      .where({ id })
+      .delete()
+      .returning("*");
+
+    if (!deleted) {
+      throw new NotFoundError(`PropertyDefinition with id: ${id} was not found.`);
+    }
+
+    return deleted as FieldDefinition;
+  }
+
+  async editProperty(id: number, edit: Partial<Omit<FieldDefinition, "id">>) {
+    const [edited] = await this.qb().where({ id }).update(edit).returning("*");
+    if (!edited) throw new NotFoundError(`PropertyDefinition ${id} was not found`);
+    return edited as FieldDefinition;
   }
 }

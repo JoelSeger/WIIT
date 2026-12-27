@@ -1,6 +1,5 @@
 import { UnitOfWork } from "../config/db";
 import { User } from "../models/user";
-import { UserRepository } from "../repos/userRepository";
 
 export class UserService {
 
