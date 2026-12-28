@@ -28,7 +28,7 @@ import {
     parseEditStructureBody,
     parseStructureId,
 } from '../controllers/structureEditController';
-import { ConflictError, NotFoundError, ValidationError } from '../services/errorService';
+import { ConflictError, NotFoundError, ValidationError } from '../helper/errors';
 import type { StructureEditService } from '../services/structureEditService';
 import type { StructureUnitsService } from '../services/structureUnitsService';
 

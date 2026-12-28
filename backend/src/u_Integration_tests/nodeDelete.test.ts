@@ -99,7 +99,6 @@ describe('DELETE /api/nodes/:id', () =>{
             ansokan: await idOf('Ansökan om extern finansiering'),
             beslut: await idOf('Beslut om beviljade medel'),
 
-            handlingsslag421: (await db('nodes').where({ referenceCode: 'HS', parentId: process421 }).first()).id,
             process411: await idOf('Hantera okategoriserade ärenden inom forskning'), process421,
             svit: await idOf('Ansökningar om extern finansiering'),
             box: await idOf('Arkivbox 1'),
@@ -175,7 +174,7 @@ describe('DELETE /api/nodes/:id', () =>{
         });
 
         const old =JSON.parse(logs[0].oldValue);
-        expect(old).toMatchObject({ title: 'Ansökan om extern finansiering', referenceCode: 'HT1', parentId: ids.handlingsslag421 });
+        expect(old).toMatchObject({ title: 'Ansökan om extern finansiering', referenceCode: 'HT1', parentId: ids.process421 });
         expect(old.removedRelations).toEqual([
             expect.objectContaining({ fromNodeId: ids.svit, toNodeId: ids.ansokan }),
 
@@ -204,7 +203,7 @@ describe('DELETE /api/nodes/:id', () =>{
         await addActivity(ids.process421, { structureUnitNodeId: ids.box }, [ids.ansokan]);
         const before = await countRows();
 
-        const hasChildren = await editor.delete(`/api/nodes/${ids.handlingsslag421}`);
+        const hasChildren = await editor.delete(`/api/nodes/${ids.process421}`);
         expect(hasChildren.status).toBe(409);
         expect(hasChildren.body).toEqual({
             success: false,
