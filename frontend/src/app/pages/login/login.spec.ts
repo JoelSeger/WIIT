@@ -1,4 +1,7 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { LoginComponent } from './login';
 
 describe('LoginComponent', () => {
@@ -8,6 +11,8 @@ describe('LoginComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [LoginComponent],
+      /* The page needs a router and a http client. This http client sends nothing for real. */
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(LoginComponent);
@@ -38,11 +43,15 @@ describe('LoginComponent', () => {
     expect(button.disabled).toBeTruthy();
   });
 
-  it('should show a placeholder message on submit', () => {
+  /* The backend answers that the login is wrong, and the page gets an error message. */
+  it('should set an error message when the login fails', () => {
+    component.email = 'anna@mau.se';
+    component.password = 'fel';
     component.onSubmit();
 
-    expect(component.loginError).toBe(
-      'Inloggning är inte tillgänglig ännu.'
-    );
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/auth/dev-login').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(component.loginError).toBe('Felaktig e-postadress eller lösenord.');
   });
 });

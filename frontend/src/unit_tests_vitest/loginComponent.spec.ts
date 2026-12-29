@@ -24,13 +24,17 @@ import { of, throwError } from 'rxjs';
 
 ////The Setup!!!///
 /* The fakes only remember that they were called. */
-const fakeLoginService = {login: vi.fn()};
+const fakeLoginService = {login: vi.fn(), ssoLogin: vi.fn()};
 const fakeRouter = {navigate: vi.fn()};
-const fakeRoute = {snapshot: {queryParamMap: {get: () => null}}};
 
-/* Builds a new login page that uses the fakes instead of the real login service and router. */
-function createLoginPage() {
+/*
+ Builds a new login page that uses the fakes instead of the real login service and router.
+ The status is the word after ?login= in the address. It is empty when the page is opened as usual.
+*/
+function createLoginPage(status = '') {
     vi.clearAllMocks();
+    const fakeRoute = {snapshot: {queryParamMap: new Map([['login', status]])}};
+
     TestBed.configureTestingModule({
         providers:[
             LoginComponent,
@@ -83,6 +87,44 @@ describe('LoginComponent', () =>{
 
         expect(page.loginError).toBe('Felaktig e-postadress eller lösenord.');
 
+    });
+
+
+
+    /* The button for the MAU account starts the real login. */
+    it('_FT004_loginWithMau_startsTheMauLogin', () =>{
+        const page = createLoginPage();
+        page.loginWithMau();
+
+        expect(fakeLoginService.ssoLogin).toHaveBeenCalledTimes(1);
+        expect(fakeLoginService.login).not.toHaveBeenCalled();
+    });
+
+
+
+    /* When the MAU login did not work, the page asks the user to try again. */
+    it('_FT005_constructor_showsMessageWhenMauLoginFailed', () =>{
+        const page = createLoginPage('failed');
+
+        expect(page.loginError).toBe('Inloggningen misslyckades. Försök igen.');
+    });
+
+
+
+    /* When the account is not active, the page tells the user to contact an administrator. */
+    it('_FT006_constructor_showsMessageWhenAccountIsInactive', () =>{
+        const page = createLoginPage('inactive');
+
+        expect(page.loginError).toBe('Ditt konto är avstängt i WIIT. Kontakta en administratör.');
+    });
+
+
+
+    /* When the page is opened as usual, there is no message. */
+    it('_FT007_constructor_showsNoMessageWhenOpenedAsUsual', () =>{
+        const page = createLoginPage();
+
+        expect(page.loginError).toBe('');
     });
 
 
