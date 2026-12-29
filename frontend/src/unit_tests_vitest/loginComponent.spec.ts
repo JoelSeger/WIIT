@@ -24,7 +24,7 @@ import { of, throwError } from 'rxjs';
 
 ////The Setup!!!///
 /* The fakes only remember that they were called. */
-const fakeLoginService = {login: vi.fn()};
+const fakeLoginService = {login: vi.fn(), ssoLogin: vi.fn()};
 const fakeRouter = {navigate: vi.fn()};
 const fakeRoute = {snapshot: {queryParamMap: {get: () => null}}};
 
@@ -83,6 +83,17 @@ describe('LoginComponent', () =>{
 
         expect(page.loginError).toBe('Felaktig e-postadress eller lösenord.');
 
+    });
+
+
+
+    /* The button for the MAU account starts the real login. */
+    it('_FT004_loginWithMau_startsTheMauLogin', () =>{
+        const page = createLoginPage();
+        page.loginWithMau();
+
+        expect(fakeLoginService.ssoLogin).toHaveBeenCalledTimes(1);
+        expect(fakeLoginService.login).not.toHaveBeenCalled();
     });
 
 
