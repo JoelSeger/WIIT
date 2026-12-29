@@ -86,6 +86,8 @@
     validTo: string | null;
     properties: EadProperty[];
     refs: EadRef[];
+    /** The @id of the handlingsslag that eadImport.ts turned into fields on this node. */
+    recordGroupEadId?: string | null;
     children: EadNode[];
   }
 

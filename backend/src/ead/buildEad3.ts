@@ -26,6 +26,8 @@
  *  property, ead_element '<block>'        <block localtype="key"><head>label</head><p>value</p></block>
  *  property, ead_element 'dao' (url)      <did><dao>
  *  property, no / unknown ead_element     <odd localtype="key"> – nothing is silently lost
+ *  handlingsslag_namn / _beskrivning      <c otherlevel="recordgroup"> with the unitid HS, around the
+ *    nodes.record_group_external_id         handlingstyper of the node. See recordGroupOf
  *  relation, ead_element 'physloc'        <did><physloc localtype="code">target</physloc>
  *  relation, other                        <relatedmaterial localtype="code"><p>target</p>
  *
@@ -52,6 +54,11 @@ const BLOCKS = new Set([
   'originalsloc', 'otherfindaid', 'relatedmaterial', 'separatedmaterial',
   'phystech', 'prefercite', 'fileplan', 'odd',
 ]);
+
+// The handlingsslag: two fields on a process or processgrupp (migration 021), a level of its own in Klara
+const RECORD_GROUP_NAME = 'handlingsslag_namn';
+const RECORD_GROUP_DESCRIPTION = 'handlingsslag_beskrivning';
+const RECORD_GROUP_CODE = 'HS';
 
 export interface BuildOptions {
   /** Timestamp written to <maintenanceevent>. Fixed in tests so output is stable. */
@@ -103,7 +110,7 @@ export function buildEad3(
     archdesc = el('archdesc', levelAttrs(root.type), [
       did,
       ...buildBlocks(root),
-      root.children.length > 0 && el('dsc', {}, root.children.map(buildC)),
+      (root.children.length > 0 || recordGroupOf(root)) && el('dsc', {}, buildChildren(root)),
     ]);
   } else {
     // Zero or several top nodes: the structure itself becomes the unit
@@ -166,8 +173,51 @@ function buildC(node: TreeNode): XmlElement {
   return el('c', { ...levelAttrs(node.type), id: nodeId(node) }, [
     buildDid(node),
     ...buildBlocks(node),
-    ...node.children.map(buildC),
+    ...buildChildren(node),
   ]);
+}
+
+interface RecordGroup {
+  name: string | null;
+  description: string | null;
+  recordTypes: TreeNode[];
+}
+
+/**
+ * The handlingsslag of a process or processgrupp, or null if the node has none. In Klara the
+ * handlingstyper always lie in a handlingsslag, so a node with handlingstyper gets one even
+ * when its fields are empty.
+ */
+function recordGroupOf(node: TreeNode): RecordGroup | null {
+  if (node.type.ead_otherlevel?.toLowerCase() !== 'structuralunit') return null;
+  const value = (key: string): string | null => node.properties.find((p) => p.key === key)?.value ?? null;
+  const group: RecordGroup = {
+    name: value(RECORD_GROUP_NAME),
+    description: value(RECORD_GROUP_DESCRIPTION),
+    recordTypes: node.children.filter((c) => c.type.ead_otherlevel?.toLowerCase() === 'recordtype'),
+  };
+  const exists = group.name || group.description || node.record_group_external_id || group.recordTypes.length > 0;
+  return exists ? group : null;
+}
+
+/** The levels below a node. The handlingsslag comes first, as in Klara, with the handlingstyper in it. */
+function buildChildren(node: TreeNode): XmlElement[] {
+  const group = recordGroupOf(node);
+  if (!group) return node.children.map(buildC);
+
+  const id = isNcName(node.record_group_external_id) ? node.record_group_external_id : `wiit-recordgroup-${node.id}`;
+  return [
+    el('c', { level: 'otherlevel', otherlevel: 'recordgroup', id }, [
+      el('did', {}, [
+        el('unitid', {}, RECORD_GROUP_CODE),
+        group.name && el('unittitle', {}, group.name),
+        dateRange(node.valid_from, node.valid_to),   // it has no dates of its own in WIIT
+      ]),
+      group.description && block('scopecontent', null, null, group.description),
+      ...group.recordTypes.map(buildC),
+    ]),
+    ...node.children.filter((c) => !group.recordTypes.includes(c)).map(buildC),
+  ];
 }
 
 function levelAttrs(type: NodeType): Attrs {
@@ -220,7 +270,10 @@ function buildBlocks(node: TreeNode): XmlElement[] {
   const out: XmlElement[] = [];
   if (node.description) out.push(block('scopecontent', null, null, node.description));
 
+  const hasRecordGroup = recordGroupOf(node) !== null;
   for (const p of node.properties) {
+    // Written as a level of its own by buildChildren
+    if (hasRecordGroup && (p.key === RECORD_GROUP_NAME || p.key === RECORD_GROUP_DESCRIPTION)) continue;
     const e = p.ead_element;
     if (e && (e.startsWith('did/') && DID_TEXT.has(e.slice(4)))) continue;  // already in <did>
     if (e === 'dao') continue;                                              // already in <did>

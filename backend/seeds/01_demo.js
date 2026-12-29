@@ -112,8 +112,6 @@ exports.seed = async function (knex) {
   const omrade  = await t('verksamhetsomrade', 'Verksamhetsområde', 'klassificering', 'otherlevel', su, 'Verksamhetsområde', { can_be_root: true });
   const pgrupp  = await t('processgrupp',      'Processgrupp',      'klassificering', 'otherlevel', su, 'Processgrupp');
   const process = await t('process',           'Process',           'klassificering', 'otherlevel', su, 'Process', { has_activities: true });
-  // Only for the EAD import, which still makes handlingsslag nodes. It cannot be added by hand (021)
-  const hslag   = await t('handlingsslag',     'Handlingsslag',     'klassificering', 'otherlevel', 'recordgroup');
   const htyp    = await t('handlingstyp',      'Handlingstyp',      'klassificering', 'otherlevel', 'recordtype');
   // Förvaring – @otherlevel values as in Klara's export
   const enhet   = await t('strukturenhet',     'Strukturenhet',     'forvaring', 'otherlevel', 'Strukturenhet', undefined, { can_be_root: true });
@@ -125,7 +123,6 @@ exports.seed = async function (knex) {
     { parent_type_id: omrade,  child_type_id: pgrupp },
     { parent_type_id: pgrupp,  child_type_id: process },
     { parent_type_id: process, child_type_id: htyp },
-    { parent_type_id: hslag,   child_type_id: htyp },
     { parent_type_id: enhet,   child_type_id: enhet },
     { parent_type_id: enhet,   child_type_id: system },
     { parent_type_id: enhet,   child_type_id: svit },
