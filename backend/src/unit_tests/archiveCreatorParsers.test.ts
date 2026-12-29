@@ -19,14 +19,14 @@ const refused = (body: unknown, message: string) => {
 
 describe('archiveCreatorParsers', () => {
     // The body must be an object.
-    test('_TC440_parseInput_refusesNonObjectBody', () => {
+    test('_TC535_parseInput_refusesNonObjectBody', () => {
         for (const body of [null, undefined, 'x', 1, []]) {
             refused(body, 'data is required');
         }
     });
 
     // Name must be non-empty text of at most 500 characters.
-    test('_TC441_parseInput_validatesName', () => {
+    test('_TC536_parseInput_validatesName', () => {
         for (const name of [null, 5, '  ']) {
             refused({ name }, 'name cannot be empty');
         }
@@ -42,7 +42,7 @@ describe('archiveCreatorParsers', () => {
     });
 
     // Flags must be real booleans.
-    test('_TC442_parseInput_validatesFlags', () => {
+    test('_TC537_parseInput_validatesFlags', () => {
         refused({ isPublished: 'true' }, 'isPublished');
         refused({ isUnderWork: 1 }, 'isUnderWork');
 
@@ -56,7 +56,7 @@ describe('archiveCreatorParsers', () => {
     });
 
     // parentId is a positive integer or null.
-    test('_TC443_parseInput_validatesParentId', () => {
+    test('_TC538_parseInput_validatesParentId', () => {
         for (const parentId of [0, -1, 1.5, '2']) {
             refused({ parentId }, 'parentId');
         }
@@ -69,7 +69,7 @@ describe('archiveCreatorParsers', () => {
     });
 
     // Years are integers 1-9999 or null.
-    test('_TC444_parseInput_validatesYears', () => {
+    test('_TC539_parseInput_validatesYears', () => {
         for (const value of [0, -1, 10000, 1.5, '2000']) {
             refused({ startYear: value }, 'startYear');
             refused({ endYear: value }, 'endYear');
@@ -93,7 +93,7 @@ describe('archiveCreatorParsers', () => {
     });
 
     // Description must be a string or null and cannot exceed 100000 characters.
-    test('_TC445_parseInput_validatesDescription', () => {
+    test('_TC540_parseInput_validatesDescription', () => {
         refused({ description: 5 }, 'must be a string');
 
         refused({
@@ -118,7 +118,7 @@ describe('archiveCreatorParsers', () => {
     });
 
     // creatorType and externalId from the page are ignored.
-    test('_TC446_parseInput_ignoresForbiddenKeys', () => {
+    test('_TC599_parseInput_ignoresForbiddenKeys', () => {
         expect(parseArchiveCreatorInput({
             creatorType: 'person',
             externalId: 'external-123',
@@ -126,7 +126,7 @@ describe('archiveCreatorParsers', () => {
     });
 
     // Fields must be a list of entries with a valid key.
-    test('_TC447_parseInput_validatesFieldListAndKeys', () => {
+    test('_TC541_parseInput_validatesFieldListAndKeys', () => {
         refused({ fields: {} }, 'fields must be a list');
 
         for (const item of [null, {}, { key: 1 }, { key: ' ' }]) {
@@ -139,7 +139,7 @@ describe('archiveCreatorParsers', () => {
     });
 
     // Each property of a field entry is type checked.
-    test('_TC448_parseInput_validatesFieldEntryTypes', () => {
+    test('_TC542_parseInput_validatesFieldEntryTypes', () => {
         refused({
             fields: [{ key: 'a', value: {} }],
         }, 'value must be');
@@ -162,7 +162,7 @@ describe('archiveCreatorParsers', () => {
     });
 
     // Optional field properties accept their allowed values.
-    test('_TC449_parseInput_acceptsOptionalFieldProperties', () => {
+    test('_TC600_parseInput_acceptsOptionalFieldProperties', () => {
         expect(parseArchiveCreatorInput({
             fields: [{
                 key: 'a',
@@ -195,7 +195,7 @@ describe('archiveCreatorParsers', () => {
     });
 
     // Keys are trimmed and a missing value becomes null.
-    test('_TC450_parseInput_normalizesFieldEntries', () => {
+    test('_TC543_parseInput_normalizesFieldEntries', () => {
         const out = parseArchiveCreatorInput({
             fields: [
                 { key: ' a ' },
@@ -236,7 +236,7 @@ describe('archiveCreatorParsers', () => {
     });
 
     // Create takes only allowed keys and turns organisationskod into a field.
-    test('_TC451_parseCreate_takesOnlyAllowedKeys', () => {
+    test('_TC544_parseCreate_takesOnlyAllowedKeys', () => {
         expect(parseCreateArchiveCreatorBody({
             name: 'N',
             parentId: 1,
@@ -261,7 +261,7 @@ describe('archiveCreatorParsers', () => {
     });
 
     // Create needs a name and an object body.
-    test('_TC452_parseCreate_requiresNameAndObject', () => {
+    test('_TC545_parseCreate_requiresNameAndObject', () => {
         expect(() => parseCreateArchiveCreatorBody({}))
             .toThrow('name is required');
 
@@ -276,7 +276,7 @@ describe('archiveCreatorParsers', () => {
     });
 
     // A missing or blank organisationskod adds no field; an invalid one is refused.
-    test('_TC453_parseCreate_handlesOrganisationskod', () => {
+    test('_TC546_parseCreate_handlesOrganisationskod', () => {
         for (const organisationskod of [undefined, null, '  ']) {
             expect(parseCreateArchiveCreatorBody({
                 name: 'N',
@@ -306,13 +306,16 @@ describe('archiveCreatorParsers', () => {
         })).toThrow('at most 255');
     });
 
-    // Edit must change something; clearing a value is a valid edit.
-    test('_TC454_parseEditAndId_validatesUpdatesAndId', () => {
+    // An edit must change something.
+    test('_TC547_parseEdit_refusesEmptyEdit', () => {
         for (const body of [{}, { fields: [] }, { externalId: 'x' }]) {
             expect(() => parseEditArchiveCreatorBody(body))
                 .toThrow('Nothing to update');
         }
+    });
 
+    // Clearing a value or sending one field is a real edit.
+    test('_TC548_parseEdit_acceptsClearingAndFields', () => {
         expect(parseEditArchiveCreatorBody({
             description: null,
         })).toEqual({
@@ -332,7 +335,10 @@ describe('archiveCreatorParsers', () => {
             isOwn: undefined,
             publishedText: undefined,
         }]);
+    });
 
+    // The id in the path must be a positive integer written as digits.
+    test('_TC549_parseId_acceptsOnlyPositiveDigits', () => {
         expect(parseArchiveCreatorId('12')).toBe(12);
         expect(parseArchiveCreatorId('1')).toBe(1);
         expect(parseArchiveCreatorId('123')).toBe(123);

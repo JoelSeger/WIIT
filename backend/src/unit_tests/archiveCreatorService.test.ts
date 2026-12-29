@@ -73,6 +73,51 @@ describe('ArchiveCreatorService.create', () => {
         await run({ name: 'N' }, ValidationError,
             (m) => m.archiveCreatorProperties.findActiveFields.mockResolvedValue([makeField({ isRequired: true })]));
     });
+
+    // Every sent column and field value reaches the repositories
+    test('_TC610_create_storesSentColumnsAndValues', async () => {
+        const { m, service } = setup();
+        m.archiveCreatorProperties.findActiveFields.mockResolvedValue([makeField()]);
+
+        await service.create({ createdBy: 7, creator: {
+                name: 'N', startYear: 1998, endYear: 2020, description: ' Text ',
+                fields: [{ key: 'beteckning', value: 'X' }] } });
+
+        expect(m.archiveCreators.create).toHaveBeenCalledWith(expect.objectContaining({
+            startYear: 1998, endYear: 2020, description: 'Text',
+        }));
+        expect(m.archiveCreatorProperties.replaceValues).toHaveBeenCalledWith(1, [1], [
+            expect.objectContaining({ archiveCreatorId: 1, propertyDefinitionId: 1, valueText: 'X' }),
+        ]);
+    });
+
+    // Without an external id there is nothing to check for uniqueness
+    test('_TC619_create_withoutExternalId_skipsUniquenessCheck', async () => {
+        const { m, service } = setup();
+
+        await service.create({
+            createdBy: 1,
+            creator: { name: 'New creator' },
+        });
+
+        expect(m.archiveCreators.findByExternalId).not.toHaveBeenCalled();
+    });
+
+    // Creating at the top level reads no parent and checks the top-level names
+    test('_TC620_create_withNullParent_skipsParentValidation', async () => {
+        const { m, service } = setup();
+
+        await service.create({
+            createdBy: 1,
+            creator: {
+                name: 'New creator',
+                parentId: null,
+            },
+        });
+
+        expect(m.archiveCreators.findById).not.toHaveBeenCalled();
+        expect(m.archiveCreators.findSiblings).toHaveBeenCalledWith(null);
+    });
 });
 
 describe('ArchiveCreatorService.edit', () => {
@@ -153,30 +198,32 @@ describe('ArchiveCreatorService.edit', () => {
         await expect(edit(service, { externalId: 'e' })).resolves.toBeDefined();
     });
 
-    test('_TC580_create_withoutExternalId_skipsUniquenessCheck', async () => {
+    // Renaming checks the siblings under the current parent; moving to the top checks the top level
+    test('_TC608_edit_nameCheckUsesRightParent', async () => {
         const { m, service } = setup();
+        m.archiveCreators.findById.mockResolvedValue(makeCreator({ name: 'Old', parentId: 5 }));
+        m.archiveCreators.findSiblings.mockResolvedValue([{ id: 2, name: 'Taken' }]);
 
-        await service.create({
-            createdBy: 1,
-            creator: { name: 'New creator' },
-        });
+        await expect(edit(service, { name: 'taken' })).rejects.toThrow(ConflictError);
+        expect(m.archiveCreators.findSiblings).toHaveBeenLastCalledWith(5);
 
-        expect(m.archiveCreators.findByExternalId).not.toHaveBeenCalled();
+        m.archiveCreators.findSiblings.mockResolvedValue([{ id: 2, name: 'Old' }]);
+        await expect(edit(service, { parentId: null })).rejects.toThrow('at the top level');
+        expect(m.archiveCreators.findSiblings).toHaveBeenLastCalledWith(null);
+        nothingWritten(m);
     });
 
-    test('_TC581_create_withNullParent_skipsParentValidation', async () => {
-        const { m, service } = setup();
+    // Columns and fields changed together are both in the log, inside one transaction
+    test('_TC609_edit_logsColumnsAndFieldsInOneTransaction', async () => {
+        const { m, uow, service } = setup();
+        m.archiveCreators.findById.mockResolvedValue(makeCreator({ name: 'Old' }));
+        m.archiveCreatorProperties.findActiveFields.mockResolvedValue([makeField()]);
 
-        await service.create({
-            createdBy: 1,
-            creator: {
-                name: 'New creator',
-                parentId: null,
-            },
-        });
+        await edit(service, { name: 'New', fields: [{ key: 'beteckning', value: 'X' }] });
 
-        expect(m.archiveCreators.findById).not.toHaveBeenCalled();
-        expect(m.archiveCreators.findSiblings).toHaveBeenCalledWith(null);
+        expect(uow.run).toHaveBeenCalledTimes(1);
+        const log = m.changeLog.record.mock.calls[0]![0];
+        expect(JSON.parse(log.newValue)).toMatchObject({ name: 'New', fields: { beteckning: [{ value: 'X' }] } });
+        expect(JSON.parse(log.oldValue)).toEqual({ name: 'Old', fields: { beteckning: [] } });
     });
-
 });

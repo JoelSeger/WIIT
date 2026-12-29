@@ -129,7 +129,7 @@ describe('archiveCreatorRules', () => {
     });
 
     // Same name under the same parent is a conflict
-    test('_TC529_assertNameFree_refusesSameNameUnderSameParent', async () => {
+    test('_TC594_assertNameFree_refusesSameNameUnderSameParent', async () => {
         const l = {
             findSiblings: jest.fn(async () => [
                 { id: 2, name: 'Arkiv A' },
@@ -144,7 +144,7 @@ describe('archiveCreatorRules', () => {
     });
 
     // A creator does not conflict with itself
-    test('_TC530_assertNameFree_ignoresSelfAndOtherNames', async () => {
+    test('_TC529_assertNameFree_ignoresSelfAndOtherNames', async () => {
         const l = {
             findSiblings: jest.fn(async () => [
                 { id: 2, name: 'Arkiv A' },
@@ -159,7 +159,7 @@ describe('archiveCreatorRules', () => {
     });
 
     // A name that is unique among siblings is accepted
-    test('_TC531_assertNameFree_acceptsUniqueName', async () => {
+    test('_TC595_assertNameFree_acceptsUniqueName', async () => {
         const l = {
             findSiblings: jest.fn(async () => [
                 { id: 3, name: 'Other' },
@@ -171,8 +171,7 @@ describe('archiveCreatorRules', () => {
     });
 
     // The same name under another parent is allowed
-    // The same name under another parent is allowed
-    test('_TC532_assertNameFree_acceptsSameNameUnderDifferentParent', async () => {
+    test('_TC596_assertNameFree_acceptsSameNameUnderDifferentParent', async () => {
         const l = {
             findSiblings: jest.fn(async (parentId: number | null) =>
                 parentId === 12 ? [] : [{ id: 3, name: 'Research' }]
@@ -186,7 +185,7 @@ describe('archiveCreatorRules', () => {
     });
 
     // Stored values get one form: booleans and null
-    test('_TC533_storedColumns_normalizesDatabaseValues', () => {
+    test('_TC530_storedColumns_normalizesDatabaseValues', () => {
         expect(storedColumns(creator({ isPublished: null }))).toEqual({
             name: 'Malmö universitet',
             creatorType: 'corporate',
@@ -201,7 +200,7 @@ describe('archiveCreatorRules', () => {
     });
 
     // Only sent keys are returned, text cleaned
-    test('_TC534_wantedColumns_returnsOnlySentKeysCleaned', () => {
+    test('_TC531_wantedColumns_returnsOnlySentKeysCleaned', () => {
         expect(wantedColumns({})).toEqual({});
 
         expect(wantedColumns({
@@ -228,13 +227,13 @@ describe('archiveCreatorRules', () => {
     });
 
     // A blank name is refused
-    test('_TC535_wantedColumns_refusesBlankName', () => {
+    test('_TC532_wantedColumns_refusesBlankName', () => {
         expect(() => wantedColumns({ name: '  ' }))
             .toThrow(ValidationError);
     });
 
     // Unchanged columns are not part of the change
-    test('_TC536_planColumnChanges_keepsOnlyRealChanges', () => {
+    test('_TC533_planColumnChanges_keepsOnlyRealChanges', () => {
         expect(
             planColumnChanges(
                 creator({ startYear: 1998 }),
@@ -248,7 +247,7 @@ describe('archiveCreatorRules', () => {
     });
 
     // Multiple changed columns are returned with their old and new values
-    test('_TC537_planColumnChanges_returnsMultipleChangedColumns', () => {
+    test('_TC597_planColumnChanges_returnsMultipleChangedColumns', () => {
         const result = planColumnChanges(
             creator({
                 name: 'Research',
@@ -279,7 +278,7 @@ describe('archiveCreatorRules', () => {
     });
 
     // No changes should produce an empty plan
-    test('_TC538_planColumnChanges_returnsEmptyPlanWhenNothingChanges', () => {
+    test('_TC598_planColumnChanges_returnsEmptyPlanWhenNothingChanges', () => {
         expect(
             planColumnChanges(
                 creator(),
@@ -296,7 +295,7 @@ describe('archiveCreatorRules', () => {
     });
 
     // Years after the change mix sent and stored values
-    test('_TC539_yearsAfter_mergesStoredAndSent', () => {
+    test('_TC534_yearsAfter_mergesStoredAndSent', () => {
         const c = creator({
             startYear: 1990,
             endYear: 2000,
