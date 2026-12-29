@@ -2,7 +2,7 @@
  * Unit tests for ArchiveCreatorController.
  * Both services are jest.fn(); req and res are plain fakes.
  * Test Naming Convention: _TCnnn_<function>_<description>.
- * Existing test IDs are permanent; new tests start at TC587.
+ * Existing test IDs are permanent; a new test gets the next free number across all test files.
  */
 import type { Request, Response } from 'express';
 import { ArchiveCreatorController } from '../controllers/archiveCreatorController';
