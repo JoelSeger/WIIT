@@ -1,4 +1,7 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { MainLayoutComponent } from './main-layout';
 
 describe('MainLayoutComponent', () => {
@@ -7,7 +10,9 @@ describe('MainLayoutComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [MainLayoutComponent]
+      imports: [MainLayoutComponent],
+      /* The layout needs a router and a http client. This http client sends nothing for real. */
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     })
       .compileComponents();
 
