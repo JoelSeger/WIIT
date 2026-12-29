@@ -1,5 +1,5 @@
 // Drops all tables and views, then migrates from scratch.
-// Usage: npx tsx reset-db.ts
+// Usage: npx tsx scripts/reset-db.ts
 import { createInterface } from 'node:readline/promises';
 import createKnex, { Knex } from 'knex';
 import config from '../knexfile';
@@ -9,8 +9,8 @@ const knex = createKnex(environments[process.env.NODE_ENV || 'development']);
 
 async function confirm(): Promise<boolean> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const { database, host } = knex.client.config.connection;
-  const target = database ? `"${database}" on ${host || 'localhost'}` : 'your database';
+  const { database, server } = environments[process.env.NODE_ENV || 'development'].connection as { database?: string; server?: string };
+  const target = database ? `"${database}" on ${server}` : 'your database';
   const answer = await rl.question(`Are you sure you want to wipe ${target}? (y/N) `);
   rl.close();
   return answer.trim().toLowerCase() === 'y';
