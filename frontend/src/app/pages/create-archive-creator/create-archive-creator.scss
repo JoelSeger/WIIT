@@ -1,0 +1,335 @@
+$primary-color: #b5121b;
+$background-color: #f5f5f5;
+$border-color: #d5d5d5;
+$text-color: #333333;
+
+// Main archive creator form layout
+.create-archive-creator-page {
+  max-width: 950px;
+  margin: 30px auto;
+  padding: 20px;
+  color: $text-color;
+
+  h1 {
+    font-size: 26px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  .page-description {
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 25px;
+  }
+}
+
+.creator-form {
+  background-color: #fff;
+  border: 1px solid $border-color;
+  border-radius: 6px;
+  padding: 30px;
+
+  h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0 0 25px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid $border-color;
+  }
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 20px;
+
+  label {
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 12px;
+    border: 1px solid $border-color;
+    border-radius: 4px;
+    background-color: #fff;
+    color: $text-color;
+    font-family: inherit;
+    font-size: 14px;
+
+    &:focus {
+      outline: none;
+      border-color: $primary-color;
+      box-shadow: 0 0 0 2px rgba(181, 18, 27, 0.1);
+    }
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 110px;
+  }
+}
+
+.form-row {
+  display: flex;
+  gap: 20px;
+
+  .form-group {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.form-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 30px;
+
+  input {
+    width: 16px;
+    height: 16px;
+    accent-color: $primary-color;
+    cursor: pointer;
+  }
+
+  label {
+    font-size: 14px;
+    cursor: pointer;
+  }
+}
+
+// Form buttons for creating or cancelling
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid $border-color;
+
+  button {
+    padding: 11px 20px;
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .cancel-button {
+    background-color: #fff;
+    color: $text-color;
+    border: 1px solid $border-color;
+
+    &:hover {
+      background-color: $background-color;
+    }
+  }
+
+  .create-button {
+    background-color: $primary-color;
+    color: white;
+    border: 1px solid $primary-color;
+
+    &:hover:not(:disabled) {
+      background-color: #930e16;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+}
+
+@media (max-width: 600px) {
+  .create-archive-creator-page {
+    margin: 15px auto;
+    padding: 15px;
+  }
+
+  .creator-form {
+    padding: 20px;
+  }
+
+  .form-row {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .form-actions {
+    flex-direction: column-reverse;
+
+    button {
+      width: 100%;
+    }
+  }
+}
+
+// Overlay shown when cancelling with unsaved changes
+.confirmation-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.65);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 10000;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.confirmation-box {
+  background-color: #ffffff;
+  border-radius: 8px;
+  padding: 30px;
+  width: 100%;
+  max-width: 430px;
+  box-sizing: border-box;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+
+  p {
+    margin: 0 0 25px;
+    font-size: 15px;
+    line-height: 1.6;
+    color: #333333;
+  }
+}
+
+.confirmation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+
+  button {
+    padding: 10px 16px;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .continue-button {
+    background-color: #ffffff;
+    color: #333333;
+    border: 1px solid #cccccc;
+
+    &:hover {
+      background-color: #f5f5f5;
+    }
+  }
+
+  .confirm-cancel-button {
+    background-color: #b5121b;
+    color: #ffffff;
+    border: 1px solid #b5121b;
+
+    &:hover {
+      background-color: #930e16;
+    }
+  }
+}
+
+// Error message displayed when creation fails
+.save-error {
+  margin-top: 12px;
+  padding: 12px 16px;
+  background-color: #f2f2f2;
+  border: 1px solid #888888;
+  border-left: 4px solid #333333;
+  border-radius: 5px;
+  color: #242424;
+  font-size: 14px;
+}
+
+// Confirmation message after successful creation
+.save-success {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #cfcfcf;
+  border-radius: 6px;
+  background-color: #f5f5f5;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+// Close the message and allow creating another archive creator
+.success-close {
+  border: none;
+  background: transparent;
+  color: #333333;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  padding: 0;
+
+  &:hover {
+    background-color: #e6e6e6;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #333333;
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 480px) {
+  .confirmation-actions {
+    flex-direction: column;
+
+    button {
+      width: 100%;
+    }
+  }
+}
+
+.create-archive-creator-page {
+  position: relative;
+}
+
+// Close button for the entire archive creator modal
+.modal-close {
+  position: absolute;
+  top: 12px;
+  right: 50px; 
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 32px;
+  height: 32px;
+
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+
+  color: #333333;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+
+  &:hover {
+    background-color: #e6e6e6;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #333333;
+    outline-offset: 2px;
+  }
+}

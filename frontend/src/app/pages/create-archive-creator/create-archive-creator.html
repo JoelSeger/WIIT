@@ -1,0 +1,128 @@
+
+<div class="create-archive-creator-page">
+
+  <!-- Close the modal or confirm cancellation if there are unsaved changes -->
+  <button
+    type="button"
+    class="modal-close"
+    aria-label="Stäng fönstret"
+    (click)="cancel()">
+    &times;
+  </button>
+
+  <h1>Skapa arkivbildare</h1>
+
+  <p class="page-description">
+    Fyll i uppgifterna nedan för att skapa en ny arkivbildare.
+  </p>
+
+  <div class="creator-form">
+
+    <h2>Grunduppgifter</h2>
+
+    <!-- Archive creator name (required) -->
+    <div class="form-group">
+      <label for="name">Namn *</label>
+      <input
+        id="name"
+        type="text"
+        name="name"
+        [(ngModel)]="name"
+        placeholder="Ange arkivbildarens namn"
+        maxlength="500"
+        required
+      />
+    </div>
+
+
+<!-- Start year (optional) -->
+<div class="form-group">
+  <label for="startYear">Startår</label>
+  <input
+    id="startYear"
+    type="number"
+    name="startYear"
+    [(ngModel)]="startYear"
+    min="1"
+    max="9999"
+    step="1"
+    placeholder="Ange startår"
+  />
+</div>
+
+<!-- Hide form actions after successful creation -->
+   @if (!saveSuccess) {
+    <div class="form-actions">
+      <button type="button" 
+       class="cancel-button" 
+       (click)="cancel()">
+        Avbryt
+      </button>
+
+      <button 
+        type="button" 
+        class="create-button" 
+        [disabled]="!name.trim() || name.trim().length > 500 || isSaving || saveSuccess"
+        (click)="createArchiveCreator()">
+        {{ isSaving ? 'Skapar...' : 'Skapa arkivbildare' }}
+</button>
+    </div>
+  }
+
+<!-- Display an error if the request fails -->
+@if (saveError) {
+  <p class="save-error" role="alert">
+    {{ saveError }}
+  </p>
+}
+
+<!-- Show confirmation and allow creating another archive creator -->
+@if (saveSuccess) {
+  <div class="save-success" role="status">
+    <span>Arkivbildaren "{{ name }}" har skapats.</span>
+
+    <button
+      type="button"
+      class="success-close"
+      aria-label="Stäng meddelandet och skapa en till"
+      (click)="resetForm()">
+      &times;
+    </button>
+  </div>
+}
+  </div>
+</div>
+
+<!-- Confirm cancellation when the form contains unsaved changes -->
+@if (showCancelConfirmation) {
+  <div class="confirmation-overlay">
+    <div class="confirmation-box">
+
+      <p>
+        Är du säker på att du vill avbryta?
+        Dina ändringar kommer inte att sparas.
+      </p>
+
+      <div class="confirmation-actions">
+
+        <button
+          type="button"
+          class="confirm-cancel-button"
+          (click)="confirmCancel()">
+          Avbryt
+        </button>
+        
+        <button
+          type="button"
+          class="continue-button"
+          (click)="continueEditing()">
+          Fortsätt redigera
+        </button>
+
+  
+      </div>
+
+    </div>
+  </div>
+}
+

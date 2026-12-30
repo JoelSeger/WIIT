@@ -2,6 +2,7 @@ import { Component, HostListener, ElementRef, ViewChild, inject, signal, OnInit 
 import { RouterLink, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { TreeView, FlatTreeNode } from '../tree-view/tree-view';
+import { CreateArchiveCreator } from '../../pages/create-archive-creator/create-archive-creator';
 
 export interface StructureSummary {
   id: number;
@@ -12,13 +13,62 @@ export interface StructureSummary {
   version: string | null;
 }
 
+// Summary data for archive creators displayed in the menu
+export interface ArchiveCreatorSummary {
+  id: number;
+  name: string;
+  parentId: number | null;
+  creatorType: string;
+  startYear: number | null;
+  endYear: number | null;
+  isPublished: boolean;
+}
+
+// Structure information linked to an archive creator
+export interface ArchiveCreatorStructure {
+  id: number;
+  name: string;
+  version: string | null;
+  structureType: string;
+}
+
+// Tabs returned by the archive creator details API
+export interface ArchiveCreatorTab {
+  tabKey: string;
+  label: string;
+  kind: string;
+  structures?: ArchiveCreatorStructure[];
+}
+
+// Expected response when fetching archive creator details
+export interface ArchiveCreatorDetailsResponse {
+  success: boolean;
+  data: {
+    id: number;
+    tabs: ArchiveCreatorTab[];
+  };
+}
+
+
+
 @Component({
-  imports: [RouterLink, TreeView],
+  imports: [RouterLink, TreeView, CreateArchiveCreator],
   selector: 'app-menu',
   styleUrl: './menu.scss',
   templateUrl: './menu.html',
 })
 export class Menu implements OnInit {
+  // Controls the visibility of the create archive creator modal
+  showCreateArchiveCreator = false;
+
+openCreateArchiveCreator(): void {
+  this.showCreateArchiveCreator = true;
+}
+
+closeCreateArchiveCreator(): void {
+  this.showCreateArchiveCreator = false;
+}
+
   @ViewChild('menuContainer') menuContainer!: ElementRef<HTMLElement>;
   private http = inject(HttpClient);
   private router = inject(Router);
@@ -30,12 +80,18 @@ export class Menu implements OnInit {
   private startWidth = 0;
 
   structures = signal<StructureSummary[]>([]);
+  archiveCreators = signal<ArchiveCreatorSummary[]>([]);
+  expandedArchiveCreators = signal<Set<number>>(new Set());
+  expandedCreatorStructures = signal<Set<number>>(new Set());
+  archiveCreatorStructures = signal<Record<number, ArchiveCreatorStructure[]>>({});
   expandedStructures = signal<Set<number>>(new Set());
   selectedNode = signal<FlatTreeNode | null>(null);
   isLoadingStructures = signal<boolean>(true);
   structureError = signal<boolean>(false);
 
   ngOnInit() {
+    // Fetch archive creators and update the menu
+    this.loadArchiveCreators();
     this.http.get<{ success: boolean; data: StructureSummary[] }>('/api/structures/summaries').subscribe({
       next: (res) => {
         const published = res.data ?? [];
@@ -59,6 +115,80 @@ export class Menu implements OnInit {
       },
     });
   }
+
+
+loadArchiveCreators(): void {
+  this.http.get<{
+    success: boolean;
+    data: ArchiveCreatorSummary[];
+  }>('/api/archive-creators/list').subscribe({
+    next: (response) => {
+      if (response.success) {
+        this.archiveCreators.set(response.data);
+      }
+    },
+    error: (error) => {
+      console.error('Kunde inte hämta arkivbildare:', error);
+    }
+  });
+}
+
+// Expand or collapse an archive creator and load its structures
+toggleArchiveCreator(id: number, event: Event): void {
+  event.stopPropagation();
+
+  const expanded = new Set(this.expandedArchiveCreators());
+
+  if (expanded.has(id)) {
+    expanded.delete(id);
+    this.expandedArchiveCreators.set(expanded);
+    return;
+  }
+
+  expanded.add(id);
+  this.expandedArchiveCreators.set(expanded);
+
+  // Fetch structures only if they have not already been loaded.
+  if (Object.prototype.hasOwnProperty.call(this.archiveCreatorStructures(), id)) {
+    return;
+  }
+
+  this.http.get<ArchiveCreatorDetailsResponse>(
+    `/api/archive-creators/${id}/form`
+  ).subscribe({
+    next: (response) => {
+      if (response.success) {
+        const tab = response.data.tabs.find(
+          (tab) => tab.kind === 'structures'
+        );
+
+        this.archiveCreatorStructures.update((current) => ({
+          ...current,
+          [id]: tab?.structures ?? []
+        }));
+      }
+    },
+    error: (error) => {
+      console.error('Kunde inte hämta arkivbildarens strukturer:', error);
+    }
+  });
+}
+
+// Expand or collapse a structure linked to an archive creator
+toggleCreatorStructure(id: number, event: Event): void {
+  event.stopPropagation();
+
+  const expanded = new Set(this.expandedCreatorStructures());
+
+  if (expanded.has(id)) {
+    expanded.delete(id);
+  } else {
+    expanded.add(id);
+  }
+
+  this.expandedCreatorStructures.set(expanded);
+}
+
 
   getStructureLabel(type: string): string {
     switch (type) {

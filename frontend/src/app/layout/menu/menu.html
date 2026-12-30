@@ -8,9 +8,11 @@
   </div>
 
   @if (isOpen) {
-  <div class="menu-inner">
+    <div class="menu-inner">
 
     <div class="menu-content">
+
+
       @if (isLoadingStructures()) {
         <div class="loading-text">Laddar strukturer...</div>
       } @else if (structureError()) {
@@ -23,38 +25,135 @@
             <!-- Huvudmappen (klickbar för att fälla ihop/ut) -->
             <div class="structure-header" (click)="toggleStructure(structure.id, $event)">
               <div class="toggle-container">
-                <span class="chevron" [class.expanded]="expandedStructures().has(structure.id)">▶</span>
+                <span class="chevron" 
+                [class.expanded]="expandedStructures().has(structure.id)">▶
+                </span>
               </div>
+
               <img src="/folder.png" class="node-icon" alt="" />
               <span class="node-label">{{ getStructureLabel(structure.structureType) }}</span>
-            </div>
 
-            <!-- Delmapparna (visas bara om huvudmappen är öppen) -->
-            @if (expandedStructures().has(structure.id)) {
-              <div class="tree-wrapper">
-                <app-tree-view
-                  [structureId]="structure.id"
-                  (nodeSelected)="onNodeSelected($event, structure.id)">
-                </app-tree-view>
+            <!-- Button to open the create archive creator modal -->
+            @if (structure.structureType === 'klassificering') {
+              <div class="add-creator-wrapper">
+                <button
+                  type="button"
+                  class="add-creator-button"
+                  aria-label="Ny arkivbildare"
+                  (click)="$event.stopPropagation(); openCreateArchiveCreator()">
+                  +
+                </button>
+
+                <span class="add-creator-tooltip">
+                Ny arkivbildare
+                </span>
               </div>
             }
           </div>
+
+
+          <!-- Delmapparna (visas bara om huvudmappen är öppen) -->
+          @if (expandedStructures().has(structure.id)) {
+
+            <!-- Display archive creators under the classification structure -->
+            @if (structure.structureType === 'klassificering') {
+              <div class="archive-creators-list">
+
+                @for (creator of archiveCreators(); track creator.id) {
+                  @if (creator.parentId === null) {
+          
+                  <div
+                    class="archive-creator-item"
+                    (click)="toggleArchiveCreator(creator.id, $event)">
+
+                    <span
+                      class="chevron"
+                      [class.expanded]="expandedArchiveCreators().has(creator.id)">
+                      ▶
+                    </span>
+
+                    <img src="/folder.png" class="node-icon" alt="" />
+                    <span class="node-label">{{ creator.name }}</span>
+                  </div>
+
+                  <!-- Display structures linked to the expanded archive creator -->
+                  @if (expandedArchiveCreators().has(creator.id)) {
+                    <div class="archive-creator-structures">
+
+                    @for (creatorStructure of archiveCreatorStructures()[creator.id] ?? []; track creatorStructure.id) {
+
+                    <div
+                      class="archive-structure-item"
+                      (click)="toggleCreatorStructure(creatorStructure.id, $event)">
+
+                    <span
+                      class="chevron"
+                      [class.expanded]="expandedCreatorStructures().has(creatorStructure.id)">
+                      ▶
+                    </span>
+
+                    <img src="/folder.png" class="node-icon" alt="" />
+
+                    <span class="node-label">
+                      {{ creatorStructure.name }}
+                    </span>
+                  </div>
+
+                  @if (expandedCreatorStructures().has(creatorStructure.id)) {
+                    <div class="tree-wrapper">
+                      <app-tree-view
+                        [structureId]="creatorStructure.id"
+                        (nodeSelected)="onNodeSelected($event, creatorStructure.id)">
+                      </app-tree-view>
+                    </div>
+                  }
+                }
+            </div>
+          }
         }
-
-      } @else {
-        <div class="loading-text">Inga strukturer hittades.</div>
       }
-    </div>
+      </div>
+    }
+                    
+    @if (structure.structureType !== 'klassificering') {
+      <div class="tree-wrapper">
+        <app-tree-view
+          [structureId]="structure.id"
+          (nodeSelected)="onNodeSelected($event, structure.id)">
+          </app-tree-view>
+          </div>
+          }
+        }
+        </div> 
+      }
+       
+    } @else {
+        <div class="loading-text">Inga strukturer hittades.</div>
+    }
+  </div>
 
-    <div class="menu-bottom">
-      <a routerLink="/settings" class="menu-link">
-        <img src="/settings.png" alt="" />
-        <span>Inställningar</span>
-      </a>
-    </div>
+  <div class="menu-bottom">
+    <a routerLink="/settings" class="menu-link">
+      <img src="/settings.png" alt="" />
+      <span>Inställningar</span>
+    </a>
+  </div>
 
   </div>
 
   <div class="resize-handle" (mousedown)="startResize($event)"></div>
-  }
+}
 </aside>
+
+<!-- Create archive creator modal -->
+@if (showCreateArchiveCreator) {
+  <div class="modal-overlay">
+    <div class="modal-content">
+      <app-create-archive-creator
+        (closeModal)="closeCreateArchiveCreator()"
+        (archiveCreatorCreated)="loadArchiveCreators()">
+      </app-create-archive-creator>
+    </div>
+  </div>
+}
+
