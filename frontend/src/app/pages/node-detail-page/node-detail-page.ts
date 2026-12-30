@@ -266,9 +266,13 @@ export class NodeDetailPage implements OnDestroy {
     this.actionError.set(null);
     const newStatus = !node.isPublished;
 
-    this.http.patch(`/api/nodes/${node.id}/publish`, { isPublished: newStatus }).subscribe({
-      next: () => {
-        this.notifySuccess(newStatus ? 'Noden publicerades.' : 'Noden avpublicerades.');
+    this.http.patch<{ data: { changedCount: number } }>(
+      `/api/nodes/${node.id}/publish`, { isPublished: newStatus },
+    ).subscribe({
+      next: (res) => {
+        const count = res.data.changedCount;
+        const verb = newStatus ? 'publicerades' : 'avpublicerades';
+        this.notifySuccess(count === 1 ? `1 nod ${verb}.` : `${count} noder ${verb}.`);
         this.treeRefresh.refresh();
         this.fetchTreeAndFindNode(this.structureId(), node.id);
       },

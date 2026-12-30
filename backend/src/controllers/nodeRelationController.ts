@@ -1,9 +1,9 @@
 import type { Request, Response } from "express";
 import { BaseController } from "./baseController";
 import { NodeRelationService } from "../services/nodeRelationService";
-import { ValidationError } from "../services/errorService";
 import { isPositiveInt, optionalDate, optionalString } from "./requestParsers";
 import type { CreateRelationRequest } from "../types/nodeRelation.types";
+import { ValidationError } from "../helper/errors";
 
 /** Validates the body of POST /api/nodes/:id/relations. Throws ValidationError. */
 export function parseCreateRelationBody(fromNodeId: number, body: unknown, userId: number | null): CreateRelationRequest {

@@ -38,7 +38,7 @@ jest.mock('../ead/eadImport', () => ({
 }));
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeMetadata = (overrides: Partial<EadMetadata> = {}): EadMetadata => ({
     format: 'ead3',
@@ -96,9 +96,11 @@ const makeImportResult = (overrides: Partial<ImportResult> = {}): ImportResult =
 const XML = '<ead/>';
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('EadImportService', () => {
     let parsed: ParsedEad;

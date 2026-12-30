@@ -32,7 +32,7 @@ jest.mock('../config/logger', () => ({
 }));
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeApp = (db: Knex) => {
     const app = express();
@@ -45,9 +45,11 @@ const makeApp = (db: Knex) => {
 };
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('GET /api/search', () =>{
     let db: Knex;

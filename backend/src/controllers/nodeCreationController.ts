@@ -1,9 +1,9 @@
 import type { Request, Response } from "express";
 import { BaseController } from "./baseController";
 import { NodeCreationService, type CreateNodeRequest } from "../services/nodeCreationService";
-import { ValidationError } from "../services/errorService";
 import type { PropertyValueInput } from "../types/node.properties.types";
 import { isPositiveInt, optionalDate, optionalString } from "./requestParsers";
+import { ValidationError } from "../helper/errors";
 
 /**
  * Validates the request body and returns a typed request. Throws ValidationError.

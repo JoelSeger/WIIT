@@ -8,6 +8,7 @@ import {
     parseDeleteArchiveCreatorRequest,
     parseEditArchiveCreatorBody,
 } from "./archiveCreatorParsers";
+import { parsePublishBody } from "./requestParsers";
 
 export class ArchiveCreatorController extends BaseController {
     constructor(
@@ -42,6 +43,17 @@ export class ArchiveCreatorController extends BaseController {
             const result = await this.commands.create({ creator, createdBy: req.user?.id ?? null });
             res.status(201);
             this.success(res, result, "Archive creator created successfully.");
+        } catch (err: unknown) {
+            this.handleError(res, err);
+        }
+    };
+
+    /** PATCH /api/archive-creators/:id/publish   body: { isPublished: true | false } */
+    setPublished = async (req: Request, res: Response): Promise<void> => {
+        try {
+            const id = parseArchiveCreatorId(req.params.id);
+            const isPublished = parsePublishBody(req.body);
+            this.success(res, await this.commands.setPublished(id, isPublished, req.user?.id ?? null));
         } catch (err: unknown) {
             this.handleError(res, err);
         }

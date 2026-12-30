@@ -29,7 +29,7 @@ import type {
 } from '../ead/loadStructure';
 
 
-// setup for the tests
+/* setup for the tests */
 
 const GENERATED_AT = new Date('2026-11-21T10:00:00.000Z');
 
@@ -101,7 +101,7 @@ const makeRelation = (overrides: Partial<NodeRelation> = {}): NodeRelation => ({
     ...overrides,
 });
 
-// the top node of an imported arkivförteckning
+/* the top node of an imported arkivförteckning */
 const ARKIV_TYPE: NodeType = { code: 'arkiv', name: 'Arkiv', ead_level: 'fonds', ead_otherlevel: null, ead_unit_description: null };
 
 const makeArchive = (overrides: Partial<Archive> = {}): Archive =>({
@@ -138,9 +138,11 @@ const build = (loaded: LoadedStructure, publicOnly = false)=>
     buildEad3(loaded, { generatedAt: GENERATED_AT, publicOnly });
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('buildEad3', () =>{
 

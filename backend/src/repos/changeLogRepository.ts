@@ -1,7 +1,7 @@
 import type { Knex } from "knex";
 import { CrudRepository } from "./crudRepository";
 import type { ChangeLog } from "../models/changeLog";
-import { NotFoundError } from "../services/errorService";
+import { NotFoundError } from "../helper/errors";
 
 export interface requestChangeLog {
     requestedLimit: number;
@@ -15,7 +15,6 @@ export class ChangeLogRepository extends CrudRepository<ChangeLog> {
     super(knex, "change_log");
   }
 
-    //TODO: DOES THE DATABASE CHANGE "CHANGEDAT" WHEN UPDATED???
   //ID and changedAt should be handled by the database not the program.
     async record(entry: Omit<ChangeLog, "id" | "changedAt">): Promise<void> {
         await this.qb()
@@ -23,6 +22,18 @@ export class ChangeLogRepository extends CrudRepository<ChangeLog> {
                 ...entry,
                 changedAt: new Date()
             });
+    }
+
+    /**
+     * Several rows at once, for a change that touches many nodes. Call inside the transaction
+     * of the change itself. 200 rows x 9 columns = 1800 parameters (SQL Server allows 2100).
+     */
+    async recordMany(entries: Omit<ChangeLog, "id" | "changedAt">[]): Promise<void> {
+        const changedAt = new Date();
+        for (let i = 0; i < entries.length; i += 200) {
+            const rows = entries.slice(i, i + 200).map((entry) => ({ ...entry, changedAt }));
+            await this.qb().insert(rows);
+        }
     }
 
     async viewChangeLog(page:number = 1): Promise<requestChangeLog> {

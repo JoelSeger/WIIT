@@ -1,8 +1,9 @@
+import { ValidationError } from "../helper/errors";
 import type { ArchiveCreatorField, ArchiveCreatorPropertyValue } from "../models/archive/archiveCreatorProperty";
 import type { PropertyTab } from "../models/property/propertyTab";
 import type { Repositories } from "../repos/repositories";
 import type { FormField, FormFieldValue, PropertyValueInput } from "../types/node.properties.types";
-import { ValidationError } from "./errorService";
+
 import { EMPTY, checkOwnPublished, coerce, isEmpty, toFormValue } from "./propertyValueHelper";
 
 type NewValueRow = Omit<ArchiveCreatorPropertyValue, "id" | "archiveCreatorId">;

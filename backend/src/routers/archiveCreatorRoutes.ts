@@ -15,6 +15,9 @@ import { UnitOfWork } from "../config/db";
  * GET   /api/archive-creators/:id/delete-check   what is left under it (structures, arkiv, arkivbildare)
  * DELETE /api/archive-creators/:id/delete?confirm=true   F1.5.3: delete it, only when nothing is
  *                                        under it and the user has confirmed
+ * PATCH /api/archive-creators/:id/edit   save the columns and the values of the tabs
+ * PATCH /api/archive-creators/:id/publish  publish or unpublish it and everything below it
+ *
  */
 export function createArchiveCreatorRoutes(db: Knex): Router {
     const router = Router();
@@ -32,6 +35,7 @@ export function createArchiveCreatorRoutes(db: Knex): Router {
     router.patch("/:id/edit", requireRole("editor"), controller.edit);
     router.get("/:id/delete-check", requireRole("editor"), controller.getDeleteCheck);
     router.delete("/:id/delete", requireRole("editor"), controller.delete);
+    router.patch("/:id/publish", requireRole("editor"), controller.setPublished);
 
     return router;
 }

@@ -1,5 +1,5 @@
+import { ValidationError } from "../helper/errors";
 import { isValidIsoDate } from "../services/structureTabDataRules";
-import { ValidationError } from "../services/errorService";
 
 /** Small helpers for validating request bodies. Shared by the node controllers. */
 

@@ -29,7 +29,7 @@ import { ConflictError, NotFoundError } from '../services/errorService';
 import { NodeDeleteService } from '../services/nodeDeleteService';
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeNode = (overrides: Partial<Node> = {}): Node => ({
     id: 5,
@@ -67,9 +67,11 @@ const makeRelation = (overrides: Partial<NodeRelation> = {}): NodeRelation =>({
 });
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('NodeDeleteService', () =>{
     let nodes: { findById: jest.Mock; hasChildren: jest.Mock; delete: jest.Mock };

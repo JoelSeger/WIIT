@@ -52,9 +52,11 @@ interface ValueRow {
     publishedText: string | null;
 }
 
+// TODO: REWRITE THIS TO BETTER FIT OUR REPO CLASS STRUCTURE; EXTEND CRUDREPO
 export class DbStructureTabDataRepository implements StructureTabDataStore {
     constructor(private readonly knex: Knex) {}
 
+  //SHOULD NOT HAVE ITS OWN QUERYBUILDER
     private qb(table: string): Knex.QueryBuilder {
         return this.knex(table);
     }

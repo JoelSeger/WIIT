@@ -21,6 +21,10 @@ export class ConflictError extends ServiceError {
   constructor(message: string) { super(message, 409); }
 }
 
+export class NotImplemented extends ServiceError {
+  constructor(message: string) { super(message, 501) }
+}
+
 /** SQL Server unique-key violation (2601 / 2627), read from the driver error. */
 export function isUniqueViolation(error: unknown): boolean {
   const e = error as { number?: number; originalError?: { number?: number }; code?: string };

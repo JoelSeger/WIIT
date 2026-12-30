@@ -32,7 +32,7 @@ import {
 } from '../services/searchService';
 
 
-// setup for tests
+/* setup for tests */
 
 const makeNode = (overrides: Partial<NodeHitRow> = {}): NodeHitRow => ({
     id: 1,
@@ -71,9 +71,11 @@ const makeInput = (overrides: Partial<SearchInput> = {}): SearchInput => ({
     ...overrides,
 });
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('SearchService', () => {
     let repo: jest.Mocked<SearchRepository>;

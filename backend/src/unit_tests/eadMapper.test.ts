@@ -25,7 +25,7 @@ import { EadMapper, detectEadFormat } from '../ead/eadMapper';
 import type { EadIssue, EadNode, ParsedEad } from '../ead/ead.types';
 
 
-// setup for the tests
+/* setup for the tests */
 
 type Obj = Record<string, unknown>;
 
@@ -38,8 +38,10 @@ const ead3Doc = (archdesc: unknown, control: Obj = TITLE_CONTROL, eadAttrs: Obj 
 const raEadDoc = (archdesc: unknown, eadheader: Obj = TITLE_HEADER): ParsedEad =>
     ({ ead: { eadheader, archdesc } });
 
-// Runs one <c> through map() under a plain archdesc and gives back the mapped <c>.
-// The format decides which rules mapNode uses (EAD3 or RA-EAD).
+/*
+ Runs one <c> through map() under a plain archdesc and gives back the mapped <c>.
+ The format decides which rules mapNode uses (EAD3 or RA-EAD).
+ */
 const mapComponent = (
     c: Obj,
     format: 'ead3' | 'ra-ead' = 'ead3',
@@ -52,9 +54,11 @@ const mapComponent = (
 };
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('EadMapper', () => {
     let mapper: EadMapper;

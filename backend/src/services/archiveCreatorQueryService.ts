@@ -2,9 +2,9 @@ import type { Repositories } from "../repos/repositories";
 import type { ArchiveCreatorSummary } from "../repos/archiveCreatorRepository";
 import type { ArchiveCreatorDeleteCheck, ArchiveCreatorDetails, ArchiveCreatorTab } from "../types/archiveCreator.types";
 import { UnitOfWork } from "../config/db";
-import { NotFoundError } from "./errorService";
 import { ArchiveCreatorFieldService, type ArchiveCreatorLayout } from "./archiveCreatorFieldService";
 import { hasDeleteBlockers, loadDeleteBlockers } from "./archiveCreatorRules";
+import { NotFoundError } from "../helper/errors";
 
 /**
  * Reading the arkivbildare page: the list for menus, and one arkivbildare with its columns and every

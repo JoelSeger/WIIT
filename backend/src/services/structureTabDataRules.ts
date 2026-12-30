@@ -1,7 +1,7 @@
+import { NotFoundError, ValidationError } from "../helper/errors";
 import type { Structure } from "../models/structure/structure";
 import type { StructureFieldDefinition, StructureFieldValue } from "../models/structure/structureTabData";
 import type { StructureFieldInput } from "../types/structureDetails.types";
-import { NotFoundError, ValidationError } from "./errorService";
 
 /**
  * Rules for the parts of the structure page that are shared by creating (F1.1.1) and

@@ -6,8 +6,10 @@
  test report (scripts/test_report.ts) turns into its own table.
  */
 
-// package.json has its own jest-junit settings (junit.xml, used by the unit tests), and those
-// win over reporter options. Environment variables win over both, so the file name is set here.
+/*
+ package.json has its own jest-junit settings (junit.xml, used by the unit tests), and those
+ win over reporter options. Environment variables win over both, so the file name is set here.
+ */
 process.env.JEST_JUNIT_OUTPUT_DIR = 'src/unit_tests/reports';
 process.env.JEST_JUNIT_OUTPUT_NAME = 'junit-integration.xml';
 

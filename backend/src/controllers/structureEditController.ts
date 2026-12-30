@@ -2,10 +2,10 @@ import type { Request, Response } from "express";
 import { BaseController } from "./baseController";
 import { StructureEditService } from "../services/structureEditService";
 import { StructureUnitsService } from "../services/structureUnitsService";
-import { ValidationError } from "../services/errorService";
 import type { EditStructureRequest } from "../types/structureDetails.types";
 import { isPositiveInt, optionalDate, optionalString } from "./requestParsers";
 import { parseBoolean, parsePreviousStructureId, parseStructureFields } from "./structureFieldParsers";
+import { ValidationError } from "../helper/errors";
 
 const has = (b: Record<string, unknown>, key: string): boolean => b[key] !== undefined;
 

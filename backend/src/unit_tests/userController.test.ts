@@ -30,7 +30,7 @@ jest.mock('../config/logger', () =>({
 }));
 
 
-// setup for the tests
+/* setup for the tests */
 
 const makeUser = (overrides: Partial<User> = {}): User => ({
     id: 1,
@@ -45,7 +45,7 @@ const makeUser = (overrides: Partial<User> = {}): User => ({
 
 });
 
-// fake express response, status() returns itself so res.status(…).json(…) works!
+/* fake express response, status() returns itself so res.status(…).json(…) works! */
 const makeRes = () => {
     const res ={ status: jest.fn(), json: jest.fn() };
     res.status.mockReturnValue(res);
@@ -53,9 +53,11 @@ const makeRes = () => {
 };
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('UserController', () =>{
     let userService: jest.Mocked<UserService>;

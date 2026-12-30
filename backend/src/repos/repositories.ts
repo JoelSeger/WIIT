@@ -17,7 +17,14 @@ import { AdGroupRoleRepository } from "./adGroupRoleRepository";
 import { SearchRepository } from "./searchRepository";
 import { DbStructureTabDataRepository } from "./dbStructureTabDataRepository";
 import { TransferJobRepository } from "./transferJobRepository";
-
+import { PropertyTabRepository } from "./propertyTabRepository";
+import { PropertyOptionsRepository } from "./propertyOptionsRepository";
+import { NodeTypeTabRepository } from "./nodeTypeTabRepository";
+import { StructureTypeTabRepository } from "./structureTypeTabRepository";
+import { ArchiveCreatorTabRepository } from "./archiveCreatorTabRepository";
+import { NodeTypePropertiesRepository } from "./nodeTypePropertiesRepository";
+import { StructureTypePropertiesRepository } from "./structureTypePropertiesRepository";
+import { ArchiveCreatorPropertiesRepository } from "./archiveCreatorPropertiesRepository";
 
 
 // This is currently a very cheap to run but if we ever increase the amout of repos substantionally,
@@ -41,6 +48,13 @@ const registry = {
   search: SearchRepository,
   dbStructureTabData: DbStructureTabDataRepository,
   transferJobs: TransferJobRepository,
+  tabs: PropertyTabRepository,
+  propertyOptions: PropertyOptionsRepository,
+  nodeTabs: NodeTypeTabRepository,
+  structureTabs: StructureTypeTabRepository,
+  archiveCreatorTabs: ArchiveCreatorTabRepository,
+  nodeTypeProperties: NodeTypePropertiesRepository,
+  structureTypeProperties: StructureTypePropertiesRepository,
 } satisfies Record<string, new (db: Knex) => unknown>;   // compile error if a repo has another constructor
 
 export type Repositories = {

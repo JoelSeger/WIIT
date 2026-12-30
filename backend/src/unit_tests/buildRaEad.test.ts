@@ -32,7 +32,7 @@ import type {
 } from '../ead/loadStructure';
 
 
-// setup for the tests
+/* setup for the tests */
 
 const GENERATED_AT = new Date('2026-11-21T10:00:00.000Z');
 const ARKIV: NodeType = { code: 'arkiv', name: 'Arkiv', ead_level: 'fonds', ead_otherlevel: null, ead_unit_description: null};
@@ -126,7 +126,7 @@ const makeArchive =(overrides: Partial<Archive> = {}): Archive =>({
 });
 
 
-// For an imported arkivförteckning: Arkiv > Serie A1 > Volym !!
+/* For an imported arkivförteckning: Arkiv > Serie A1 > Volym !! */
 
 const makeImported = (): LoadedStructure =>{
     const volym = makeNode({
@@ -156,9 +156,11 @@ const build = (loaded: LoadedStructure)=>
 
 
 
-// ──────────────────────────────────────
-// The Tests
-// ──────────────────────────────────────
+/*
+ ──────────────────────────────────────
+ The Tests
+ ──────────────────────────────────────
+ */
 
 describe('buildRaEad', () =>{
 

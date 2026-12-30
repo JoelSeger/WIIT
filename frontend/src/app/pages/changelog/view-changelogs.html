@@ -1,0 +1,31 @@
+<section class="changelog">
+  <h1>Ändrings loggar</h1>
+
+  <ol>
+    @for (log of logs(); track log.id) {
+      <li [attr.data-action]="log.action">
+        <div class="head">
+          <span class="action">{{ log.action }}</span>
+          <time [attr.datetime]="log.changedAt">{{ log.changedAt | date: 'd MMM y, HH:mm' }}</time>
+        </div>
+        <p class="comment">{{ log.comment }}</p>
+        <p class="meta">{{ log.entityType }} {{ log.entityId }}, av användare {{ log.changedBy }}</p>
+
+        <dl>
+          @for (change of changes(log.oldValue, log.newValue); track change.key) {
+            <dt>{{ change.key }}</dt>
+            <dd><del>{{ change.before }}</del> <span aria-hidden="true">→</span> <ins>{{ change.after }}</ins></dd>
+          }
+        </dl>
+      </li>
+    } @empty {
+      <li>Inga ändringsloggar på denna sida.</li>
+    }
+  </ol>
+
+  <nav aria-label="Pages">
+    <button type="button" [disabled]="currentPage <= 1" (click)="changePage(currentPage - 1)">Föregående</button>
+    <span>Sida {{ currentPage }}</span>
+    <button type="button" (click)="changePage(currentPage + 1)">Nästa</button>
+  </nav>
+</section>

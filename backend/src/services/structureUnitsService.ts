@@ -1,7 +1,7 @@
 
 import type { Node } from "../models/node/node";
 import type { StructureUnitRow, StructureUnitsPage } from "../types/structureDetails.types";
-import { NotFoundError } from "./errorService";
+import { NotFoundError } from "../helper/errors";
 import { UnitOfWork } from "../config/db";
 
 /**
