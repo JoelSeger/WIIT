@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { BaseController } from "./baseController";
 import { StructureDeleteService } from "../services/structureDeleteService";
-import { ValidationError } from "../services/errorService";
+import { ValidationError } from "../helper/errors";
 import { isPositiveInt } from "./requestParsers";
 import type { DeleteStructureRequest } from "../types/structureDelete.types";
 

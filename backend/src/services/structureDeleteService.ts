@@ -1,4 +1,4 @@
-import { ConflictError, NotFoundError, isForeignKeyViolation } from "./errorService";
+import { ConflictError, NotFoundError, isForeignKeyViolation } from "../helper/errors";
 import type { DeleteStructureRequest, DeletedStructure } from "../types/structureDelete.types";
 import { UnitOfWork } from "../config/db";
 
