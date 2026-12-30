@@ -1,0 +1,144 @@
+.relation-group {
+  margin-bottom: 24px;
+  font-size: 14px;
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+
+  h2 {
+    margin: 0;
+    font-size: 14px;
+    color: #555;
+  }
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+small {
+  color: #666;
+}
+
+.relations li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.relation-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  a {
+    color: #1a5090;
+    text-decoration: none;
+
+    &:hover { text-decoration: underline; }
+  }
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 16px;
+  background: #f9f9f9;
+  border-radius: 4px;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    color: #555;
+    font-weight: bold;
+  }
+
+  select,
+  input {
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font: inherit;
+    font-weight: normal;
+    background: #fff;
+  }
+}
+
+.options {
+  width: 100%;
+  max-height: 280px;
+  overflow-y: auto;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+
+  button {
+    width: 100%;
+    padding: 8px 12px;
+    border: none;
+    background: none;
+    font: inherit;
+    text-align: left;
+    color: #333;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { background: #e6f0ff; }
+    &:disabled { color: #777; cursor: default; }
+  }
+
+  .empty-text { padding: 8px 12px; }
+}
+
+.btn {
+  padding: 6px 12px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+  color: #333;
+  font-size: 13px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { background: #eee; border-color: #333; }
+  &:disabled { opacity: 0.6; cursor: default; }
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #ffe6e6;
+  color: #b30000;
+  border-color: #b30000;
+}
+
+.empty-text {
+  margin: 0;
+  color: #777;
+}
+
+.error-text {
+  color: #b30000;
+  font-size: 14px;
+}
