@@ -37,6 +37,14 @@ export class NodeTypeRepository extends CrudRepository<NodeType> {
     };
   }
 
+  /** All active types of every kind of structure, by structure type and name. */
+  async findAllActive(): Promise<NodeType[]> {
+    return this.qb()
+      .where({ isActive: true })
+      .orderBy("structureType")
+      .orderBy("name");
+  }
+
   /** All active types of one kind of structure, by name. For structures without placement rules. */
   async findActiveByStructureType(structureType: string): Promise<NodeType[]> {
     return this.qb()
