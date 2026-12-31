@@ -1,0 +1,87 @@
+@for (group of groups(); track group.key) {
+<section class="relation-group">
+  <div class="group-header">
+    <h2>{{ group.label }}</h2>
+    @if (group.allowed; as allowed) {
+      @if (adding() !== allowed) {
+      <button type="button" class="btn" [disabled]="isSaving()" (click)="openPicker(allowed)">+ Lägg till</button>
+      }
+    }
+  </div>
+
+  @if (group.relations.length > 0) {
+  <ul class="relations">
+    @for (relation of group.relations; track relation.relationId) {
+    <li>
+      <div class="relation-text">
+        <a [routerLink]="['/structures', relation.node.structureId, 'nodes', relation.node.id]">
+          {{ nodeLabel(relation.node) }}
+        </a>
+        <small>{{ relation.node.nodeType }} i {{ relation.node.structureName }}</small>
+      </div>
+      @if (isAdmin()) {
+        @if (confirmRemoveId() === relation.relationId) {
+        <span class="confirm">
+          Ta bort kopplingen?
+          <button type="button" class="btn btn-danger" [disabled]="isSaving()" (click)="remove(relation)">Ta bort</button>
+          <button type="button" class="btn" [disabled]="isSaving()" (click)="confirmRemoveId.set(null)">Avbryt</button>
+        </span>
+        } @else {
+        <button type="button" class="btn" [disabled]="isSaving()"
+          [attr.aria-label]="'Ta bort kopplingen till ' + relation.node.title"
+          (click)="confirmRemoveId.set(relation.relationId)">Ta bort</button>
+        }
+      }
+    </li>
+    }
+  </ul>
+  } @else {
+  <p class="empty-text">Inget valt än.</p>
+  }
+
+  @if (group.allowed && adding() === group.allowed) {
+  <div class="picker">
+    @if (structures().length > 0) {
+    <label>
+      Förvaring
+      <select #structureSelect (change)="selectStructure(structureSelect.value ? +structureSelect.value : null)">
+        <option value="" [selected]="selectedStructureId() === null">Välj</option>
+        @for (structure of structures(); track structure.id) {
+        <option [value]="structure.id" [selected]="structure.id === selectedStructureId()">{{ structure.name }}</option>
+        }
+      </select>
+    </label>
+    } @else if (!isLoadingOptions() && !errorMessage()) {
+    <p class="empty-text">Det finns inget att välja än. Skapa en förvaring först.</p>
+    }
+
+    @if (isLoadingOptions()) {
+    <p class="empty-text">Laddar...</p>
+    } @else if (selectedStructureId() !== null) {
+    <label>
+      Sök
+      <input #filter type="text" [value]="filterText()" (input)="filterText.set(filter.value)" />
+    </label>
+    <ul class="options">
+      @for (option of filteredOptions(); track option.id) {
+      <li>
+        <button type="button" [style.padding-left.px]="12 + option.depth * 20"
+          [disabled]="isSaving() || isLinked(option)" (click)="add(option)">
+          {{ option.label }}
+          <small>{{ option.typeName }}@if (isLinked(option)) { (redan vald) }</small>
+        </button>
+      </li>
+      } @empty {
+      <li class="empty-text">Inga träffar.</li>
+      }
+    </ul>
+    }
+    <button type="button" class="btn" [disabled]="isSaving()" (click)="closePicker()">Avbryt</button>
+  </div>
+  }
+</section>
+}
+
+@if (errorMessage()) {
+<p class="error-text" role="alert">{{ errorMessage() }}</p>
+}
