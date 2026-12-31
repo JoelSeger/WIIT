@@ -1,10 +1,15 @@
 import type { Node } from "../models/node/node";
-import type { NodeValue, TreeNode } from "../models/node/treeNode";
+import type { NodeValue, TreeFieldDefinition, TreeNode } from "../models/node/treeNode";
 import type { NodePropertyValues } from "../models/node/nodePropertyValues";
+import type { PropertyDefinition } from "../models/property/propertyDefinition";
+import type { PropertyTab } from "../models/property/propertyTab";
 import { UnitOfWork } from "../config/db";
 
 /** sort_order for a value whose field is not linked to the node type: after the linked fields. */
 const UNPLACED_ORDER = 1000;
+
+/** The tab for fields without a tab, or whose tab is turned off. Same rule as the node form. */
+const DEFAULT_TAB = "allmant";
 
 export class TreeService {
 
@@ -31,15 +36,18 @@ export class TreeService {
     const values = await this.uow.repos.nodes.findValuesByStructure(structureId);
 
     const typeIds = [...new Set(nodes.map((n) => n.nodeTypeId))];
-    const [types, placed] = await Promise.all([
+    const [types, placed, tabs] = await Promise.all([
       this.uow.repos.nodeTypes.findByIds(typeIds),
       this.uow.repos.propertyDefinitions.findPlacedByNodeTypes(typeIds),
+      this.uow.repos.propertyDefinitions.findActiveTabs(),
     ]);
+
+    const tabByKey = new Map(tabs.map((t) => [t.key, t]));
 
     // Migration 013: a field can be on several node types, with its own order and label on each,
     // so a value is matched on (node type, field), not on the field alone.
     const typeOfNode = new Map(nodes.map((n) => [n.id, n.nodeTypeId]));
-    const defFor = new Map(placed.map((d) => [`${d.nodeTypeId}:${d.id}`, d]));
+    const defFor = new Map(placed.map((d) => [`${d.nodeTypeId}:${d.id}`, this.withTab(d, tabByKey)]));
     const keyOf = (v: NodePropertyValues) => `${typeOfNode.get(v.nodeId)}:${v.propertyDefinitionId}`;
 
     // A value whose field is not linked to the node's type (the link was removed later) is still
@@ -51,7 +59,10 @@ export class TreeService {
         const field = fields.get(v.propertyDefinitionId);
         if (!field || defFor.has(keyOf(v))) continue;
         const nodeTypeId = typeOfNode.get(v.nodeId)!;
-        defFor.set(keyOf(v), { ...field, nodeTypeId, tabKey: null, groupKey: null, sortOrder: UNPLACED_ORDER, isRequired: false });
+        defFor.set(keyOf(v), this.withTab(
+          { ...field, nodeTypeId, tabKey: null, groupKey: null, sortOrder: UNPLACED_ORDER, isRequired: false },
+          tabByKey,
+        ));
       }
     }
 
@@ -60,6 +71,17 @@ export class TreeService {
 
     const roots = this.nest(nodes, typeById, valuesByNode);
     return publicOnly ? this.prunePublic(roots) : roots;
+  }
+
+  /** Adds the name and order of the tab the field is shown in. */
+  private withTab(field: PropertyDefinition, tabByKey: Map<string, PropertyTab>): TreeFieldDefinition {
+    const tab = tabByKey.get(field.tabKey ?? DEFAULT_TAB) ?? tabByKey.get(DEFAULT_TAB);
+    return {
+      ...field,
+      tabKey: tab?.key ?? DEFAULT_TAB,
+      tabLabel: tab?.label ?? "Allmänt",
+      tabSortOrder: tab?.sortOrder ?? 0,
+    };
   }
 
   /** Attaches each value to its field on the node's type, drops non-public fields in public mode, sorts by the node type's field order. */

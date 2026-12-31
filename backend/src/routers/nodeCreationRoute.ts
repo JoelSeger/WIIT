@@ -32,6 +32,9 @@ export function createNodeCreationRouter(db: Knex): Router {
   // Creating and editing nodes is restricted to editors.
   router.post("/", requireRole("editor"), creation.createNode);
 
+  // All active node types with their id. For the tab and field settings.
+  router.get("/types", requireRole("editor"), creation.listTypes);
+
   // Which node types may be created in this place of the tree. For the list in "add node".
   router.get("/allowed-types", requireRole("editor"), creation.findAllowedTypes);
 

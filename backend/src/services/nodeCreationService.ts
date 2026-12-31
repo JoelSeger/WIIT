@@ -29,6 +29,14 @@ export interface AllowedNodeType {
   description: string | null;
 }
 
+/** A node type in the list of all types. id is what /api/tab and /api/property want as nodeTypeId. */
+export interface NodeTypeSummary {
+  id: number;
+  code: string;
+  name: string;
+  structureType: string;
+}
+
 /**
  * Structure types without placement rules: any of their node types may lie at the top or under any
  * other node. A Förvaring is built freely by the users.
@@ -37,6 +45,12 @@ const FREE_STRUCTURE_TYPES = new Set(["forvaring"]);
 
 export class NodeCreationService {
   constructor(private readonly uow: UnitOfWork, private readonly properties: NodeEditProperties = new NodePropertyService(uow)) {}
+
+  /** Every active node type, wherever it may lie. For choosing which type a tab or field belongs to. */
+  async listTypes(): Promise<NodeTypeSummary[]> {
+    const types = await this.uow.repos.nodeTypes.findAllActive();
+    return types.map((t) => ({ id: t.id, code: t.code, name: t.name, structureType: t.structureType }));
+  }
 
   /**
    * The node types that may be created in one place of a tree: under a parent, or at the top when
