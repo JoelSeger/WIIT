@@ -25,6 +25,17 @@ export class StructureRepository extends CrudRepository<Structure> {
     return q;
   }
 
+  /** The structures of the menu ("Listas i navigatorn"), with their arkivbildare, sorted by name. */
+  async findForNavigator(publicOnly = false): Promise<Array<Pick<Structure,
+    "id" | "name" | "version" | "structureType" | "isPublished" | "archiveCreatorId">>> {
+    const q = this.qb()
+      .select("id", "name", "version", "structureType", "isPublished", "archiveCreatorId")
+      .where({ isListedInNavigator: true })
+      .orderBy("name");
+    if (publicOnly) q.where({ isPublished: true });
+    return q;
+  }
+
   /** Every structure of these arkivbildare, of every type and version. */
   async findByCreators(creatorIds: number[]): Promise<Structure[]> {
     return this.qb().whereIn("archive_creator_id", creatorIds);
