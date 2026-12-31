@@ -88,6 +88,7 @@ export async function createTables(knex: Knex): Promise<void> {
     t.integer('sort_order').defaultTo(0); t.boolean('is_published').defaultTo(false); t.string('external_id');
     t.date('valid_from'); t.date('valid_to'); t.text('description'); t.string('portal_url');
     t.datetime('source_updated_at'); t.string('source_updated_by'); audit(t);   // source_updated_*: 008
+    t.string('record_group_external_id');   // 022
   });
 
   // 013: a field no longer belongs to one node type. node_type_id, sort_order, is_required, tab_key

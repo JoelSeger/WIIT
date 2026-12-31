@@ -3,8 +3,10 @@
  *
  * Since migration 013 a field is ONE row (property_definitions) that several node types can use.
  * Where it sits on each node type (tab, table, order, label) is its link in node_type_properties.
- * Kortnamn is one field on verksamhetsområde, processgrupp, process, handlingsslag and handlingstyp,
- * with its own label and tab on handlingsslag and handlingstyp.
+ * Kortnamn is one field on verksamhetsområde, processgrupp, process and handlingstyp, with its
+ * own label on handlingstyp.
+ * The handlingsslag is not a node type: its name and description are fields on process and
+ * processgrupp, from migration 021.
  *
  * Idempotent:
  *   - a node type that already has the field only gets tab / group / sort_order updated (and
@@ -96,26 +98,12 @@ const BY_TYPE = {
   processgrupp:      [...UPPER_GENERAL, ...REFERENCES],
   process:           [...UPPER_GENERAL, ...REFERENCES],
 
-  // Fields of a handlingsslag node. In Klara they are all on the Handlingsslag tab of the process
-  // (Namn, Kortnamn, Gallringsfrist, Beskrivning are nodes columns / fields below), so they all
-  // use tab_key 'handlingsslag'. Beskrivningsfält rows = fields with has_own_published
-  // (Värde | Eget | Publicerad).
-  // TODO: only Informationsägare is visible in the screenshots – add the other Beskrivningsfält rows.
-  // TODO: the unit options of Gallringsfrist (the dropdown beside the number) are unknown – text until listed.
-  handlingsslag: [
-    { key: 'kortnamn',       label: 'Kortnamn, handlingsslag',     sort_order: 1, tab_key: 'handlingsslag' },
-    { key: 'publikt_namn',   label: 'Publika handlingsslagsnamn',  sort_order: 2, tab_key: 'handlingsslag' },
-    { key: 'gallringsfrist', label: 'Gallringsfrist (värde)',      sort_order: 3, tab_key: 'handlingsslag', data_type: 'integer' },
-    { key: 'gallringsfrist_enhet', label: 'Gallringsfrist (enhet)', sort_order: 4, tab_key: 'handlingsslag' },
-    { key: 'informationsagare', label: 'Informationsägare',        sort_order: 5, tab_key: 'handlingsslag', has_own_published: true },
-  ],
-
   handlingstyp: [
     // Allmänt
     { key: 'kortnamn',      label: 'Kortnamn',      sort_order: 1, tab_key: 'allmant' },
     { key: 'strukturenhet', label: 'Strukturenhet', sort_order: 2, tab_key: 'allmant' },
     { key: 'tidsperiod',    label: 'Tidsperiod',    sort_order: 3, tab_key: 'allmant' },
-    // Gallringsfrist is a whole number plus a unit (8 | År) in Klara, the same fields as on handlingsslag
+    // Gallringsfrist is a whole number plus a unit (8 | År) in Klara
     { key: 'gallringsfrist', label: 'Gallringsfrist', sort_order: 4, tab_key: 'allmant', data_type: 'integer' },
     { key: 'gallringsfrist_enhet', label: 'Gallringsfrist (enhet)', sort_order: 5, tab_key: 'allmant' },
     // Beskrivning

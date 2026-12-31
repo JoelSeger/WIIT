@@ -13,3 +13,5 @@ vite/deps/
 Thumbs.db
 # Vstudio
 .vscode/
+
+desktop.ini

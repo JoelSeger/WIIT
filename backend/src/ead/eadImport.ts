@@ -20,6 +20,11 @@
  *     <abstract>, <legalstatus>, <odd>, …       node_property_values, in the field found by
  *                                               ead_element or key, or a new field
  *     <unitid localtype="relations"><ref>       node_relations 'relaterad_till'
+ *   <c otherlevel="recordgroup">                no node (F1.1): the handlingsslag is fields on its
+ *                                               parent, and its handlingstyper lie directly
+ *                                               under the parent. See liftRecordGroups
+ *     <unittitle> / <scopecontent>              fields handlingsslag_namn / handlingsslag_beskrivning
+ *     @id                                       nodes.record_group_external_id of the parent
  *
  * RA-EAD (Riksarkivet's EAD 2002 variant: the old arkivförteckningar GV.ead / LS.ead) goes
  * through the same code. What is specific to it:
@@ -162,6 +167,11 @@ const WRAPPERS: Record<string, StructureType> = {
   recordkeepingentity: 'forvaring',
 };
 
+/** Klara's level for a handlingsslag, and the two fields it is stored in (migration 021). */
+const RECORD_GROUP = 'recordgroup';
+const RECORD_GROUP_NAME = { key: 'handlingsslag_namn', label: 'Handlingsslagets namn' };
+const RECORD_GROUP_DESCRIPTION = { key: 'handlingsslag_beskrivning', label: 'Handlingsslagets beskrivning' };
+
 /**
  * EAD elements that are stored as fields. ead_element is the same value that buildEad3.ts
  * reads, so each value is written back to the element it came from. Keys and labels are the
@@ -223,8 +233,75 @@ function countNodes(nodes: EadNode[]): number {
   return nodes.reduce((sum, n) => sum + 1 + countNodes(n.children), 0);
 }
 
+const isRecordGroup = (node: EadNode): boolean => norm(node.otherlevel) === RECORD_GROUP;
+const isExternal = (node: EadNode): boolean => norm(node.audience) === 'external';
+
 /**
- * Finds the trees in a file; each one becomes a structure.
+ * F1.1: a handlingsslag is not a level in the tree. Its name, description and @id move to the
+ * parent, and its handlingstyper take its place under the parent. Returns a copy of the node.
+ *
+ * Klara has one handlingsslag per process. If a file has several under one parent, their names
+ * and descriptions are joined and a warning is given, so that nothing is lost.
+ */
+function liftRecordGroups(node: EadNode, warnings: string[]): EadNode {
+  const lifted = node.children.map((c) => liftRecordGroups(c, warnings));
+  const groups = lifted.filter(isRecordGroup);
+  if (groups.length === 0) return { ...node, children: lifted };
+
+  const where = `Handlingsslag under "${[node.unitid, node.name].filter(Boolean).join(' ')}"`;
+  if (groups.length > 1) {
+    warnings.push(`${where}: ${groups.length} stycken i filen. Namn och beskrivningar slogs ihop, och bara det första id:t sparades.`);
+  }
+  // The fields are as public as the node, so an unpublished handlingsslag must not end up in them
+  const isHidden = (g: EadNode): boolean => isExternal(node) && !isExternal(g);
+  const visible = groups.filter((g) => !isHidden(g));
+  for (const g of groups) {
+    if (g.appraisal || g.accessRestrict || g.description || g.properties.length || g.refs.length || g.validFrom || g.validTo) {
+      warnings.push(`${where}: har fler uppgifter än namn och beskrivning. De importerades inte.`);
+    }
+    if (isHidden(g)) {
+      const text = [g.name !== g.unitid ? g.name : null, g.scopeContent].filter(Boolean).join(' – ');
+      warnings.push(`${where}: är inte publicerat i filen, men det är noden. Handlingstyperna importerades som opublicerade. Namn och beskrivning sparades inte, för då hade de blivit publika: "${text}".`);
+    }
+  }
+
+  // The mapper uses the beteckning (HS) as name when the file has none: then the field stays empty
+  const names = visible.filter((g) => g.name !== g.unitid).map((g) => g.name);
+  const descriptions = visible.map((g) => g.scopeContent).filter(Boolean);
+  const field = ({ key, label }: { key: string; label: string }, value: string): EadProperty[] =>
+    (value ? [{ element: 'odd', localtype: key, label, value }] : []);
+
+  return {
+    ...node,
+    recordGroupEadId: groups.find((g) => g.eadId)?.eadId ?? null,
+    properties: [
+      ...node.properties,
+      ...field(RECORD_GROUP_NAME, names.join('; ')),
+      ...field(RECORD_GROUP_DESCRIPTION, descriptions.join('\n\n')),
+    ],
+    children: lifted.flatMap((c) => {
+      if (!isRecordGroup(c)) return [c];
+      // An unpublished level hides what is below it, so that must not become public here
+      return isExternal(c) ? c.children : c.children.map((child) => ({ ...child, audience: null }));
+    }),
+  };
+}
+
+/**
+ * Finds the trees in a file; each one becomes a structure. In a klassificeringsstruktur every
+ * handlingsslag is turned into fields here, before anything is counted or saved, so the preview
+ * and the import give the same number of nodes.
+ */
+export function findTrees(root: EadNode, fallbackType: StructureType, warnings: string[],
+  format: EadMetadata['format'] = 'ead3'): Tree[] {
+  return splitTrees(root, fallbackType, warnings, format).map((tree) => {
+    if (tree.structureType !== 'klassificering') return tree;
+    return { ...tree, topNodes: tree.topNodes.map((n) => liftRecordGroups(n, warnings)) };
+  });
+}
+
+/**
+ * Splits a file into its trees.
  *
  * Klara puts its trees as wrappers directly under <dsc> (classificationstructure,
  * recordkeepingentity). Other files hold one tree: when <archdesc> is a fonds or collection,
@@ -234,8 +311,8 @@ function countNodes(nodes: EadNode[]): number {
  * RA-EAD (the old arkivförteckningar) always keeps <archdesc> as the top node, so the tree is
  * Arkiv / Serie / Volym.
  */
-export function findTrees(root: EadNode, fallbackType: StructureType, warnings: string[],
-  format: EadMetadata['format'] = 'ead3'): Tree[] {
+function splitTrees(root: EadNode, fallbackType: StructureType, warnings: string[],
+  format: EadMetadata['format']): Tree[] {
   if (format === 'ra-ead') return [{ structureType: fallbackType, wrapper: null, topNodes: [root] }];
   const wrapped = root.children.filter((c) => WRAPPERS[norm(c.otherlevel)]);
   if (wrapped.length > 0) {
@@ -538,6 +615,7 @@ export async function importEad(knex: Knex, input: ImportInput): Promise<ImportR
           sort_order: sortOrder,
           is_published: norm(node.audience) === 'external',
           external_id: externalIdOfNode,
+          record_group_external_id: node.recordGroupEadId?.slice(0, MAX.external_id) ?? null,
           description: node.scopeContent,
           valid_from: validFrom,
           valid_to: validTo,

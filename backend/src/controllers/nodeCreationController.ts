@@ -78,6 +78,15 @@ export class NodeCreationController extends BaseController {
     super();
   }
 
+  /** GET /api/nodes/types */
+  listTypes = async (_req: Request, res: Response): Promise<void> => {
+    try {
+      this.success(res, await this.service.listTypes());
+    } catch (err: unknown) {
+      this.handleError(res, err);
+    }
+  };
+
   /** GET /api/nodes/allowed-types?structureId=3&parentId=12   (no parentId = the top of the tree) */
   findAllowedTypes = async (req: Request, res: Response): Promise<void> => {
     try {
