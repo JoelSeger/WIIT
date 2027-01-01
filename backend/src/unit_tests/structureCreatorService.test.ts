@@ -32,7 +32,7 @@ import type { ArchiveCreator } from '../models/archive/archiveCreator';
 import type { Structure } from '../models/structure/structure';
 import type { StructureFieldDefinition } from '../models/structure/structureTabData';
 import type { CreateStructureRequest } from '../types/structureCreation.types';
-import { ConflictError, NotFoundError, ValidationError } from '../services/errorService';
+import { ConflictError, NotFoundError, ValidationError } from '../helper/errors';
 import { StructureCreationService } from '../services/structureCreatorService';
 
 

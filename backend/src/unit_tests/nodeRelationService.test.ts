@@ -29,7 +29,7 @@ import type { UnitOfWork } from '../config/db';
 import type { Node } from '../models/node/node';
 import type { NodeRelation } from '../models/node/nodeRelation';
 import type { RelationType } from '../models/relationType';
-import { ConflictError, NotFoundError, ValidationError } from '../services/errorService';
+import { ConflictError, NotFoundError, ValidationError } from '../helper/errors';
 import { NodeRelationService } from '../services/nodeRelationService';
 import type { CreateRelationRequest, RelationRow } from '../types/nodeRelation.types';
 
