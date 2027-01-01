@@ -28,7 +28,7 @@ const lookup = (...list: ArchiveCreator[]) => ({
 describe('archiveCreatorRules', () => {
 
     // Text is trimmed; missing or blank text becomes null
-    test('_TC519_cleanText_trimsAndTurnsBlankIntoNull', () => {
+    test('_TC633_cleanText_trimsAndTurnsBlankIntoNull', () => {
         expect(cleanText('  a ')).toBe('a');
 
         for (const v of ['   ', '', null, undefined]) {
@@ -37,7 +37,7 @@ describe('archiveCreatorRules', () => {
     });
 
     // Open-ended and equal years are accepted
-    test('_TC520_assertYearRange_acceptsValidAndOpenRanges', () => {
+    test('_TC634_assertYearRange_acceptsValidAndOpenRanges', () => {
         for (const [s, e] of [
             [2000, 2001],
             [2000, 2000],
@@ -50,12 +50,12 @@ describe('archiveCreatorRules', () => {
     });
 
     // Start year after end year is refused
-    test('_TC521_assertYearRange_refusesStartAfterEnd', () => {
+    test('_TC635_assertYearRange_refusesStartAfterEnd', () => {
         expect(() => assertYearRange(2002, 2001)).toThrow(ValidationError);
     });
 
     // A creator cannot be its own parent
-    test('_TC522_assertValidParent_refusesSelf', async () => {
+    test('_TC636_assertValidParent_refusesSelf', async () => {
         const l = lookup();
 
         await expect(assertValidParent(l, 1, 1))
@@ -65,7 +65,7 @@ describe('archiveCreatorRules', () => {
     });
 
     // The parent must exist
-    test('_TC523_assertValidParent_refusesMissingParent', async () => {
+    test('_TC637_assertValidParent_refusesMissingParent', async () => {
         const l = lookup();
 
         await expect(assertValidParent(l, null, 9))
@@ -75,7 +75,7 @@ describe('archiveCreatorRules', () => {
     });
 
     // A parent that is already below this creator would make a loop
-    test('_TC524_assertValidParent_refusesLoopThroughSelf', async () => {
+    test('_TC638_assertValidParent_refusesLoopThroughSelf', async () => {
         const l = lookup(
             creator({ id: 3, parentId: 2 }),
             creator({ id: 2, parentId: 1 }),

@@ -306,7 +306,7 @@ describe('ArchiveCreatorController', () => {
     });
 
     // setPublished succeeds and uses the logged-in user
-    test('_TC622_setPublished_success_usesSessionUser', async () => {
+    test('_TC639_setPublished_success_usesSessionUser', async () => {
         const { commands, controller, res, response } = setup();
         commands.setPublished.mockResolvedValue({ id: 2, isPublished: true });
 
@@ -329,7 +329,7 @@ describe('ArchiveCreatorController', () => {
     });
 
     // Without a session user, updatedBy must be null
-    test('_TC623_setPublished_withoutSessionUser', async () => {
+    test('_TC640_setPublished_withoutSessionUser', async () => {
         const { commands, controller, response } = setup();
         commands.setPublished.mockResolvedValue({ id: 2, isPublished: false });
 
@@ -345,7 +345,7 @@ describe('ArchiveCreatorController', () => {
     });
 
     // An invalid id must be rejected before calling the service
-    test('_TC624_setPublished_invalidId_doesNotCallService', async () => {
+    test('_TC641_setPublished_invalidId_doesNotCallService', async () => {
         const { commands, controller, res, response } = setup();
 
         await controller.setPublished(
@@ -361,7 +361,7 @@ describe('ArchiveCreatorController', () => {
     });
 
     // An invalid publish body must be rejected before calling the service
-    test('_TC625_setPublished_invalidBody_doesNotCallService', async () => {
+    test('_TC642_setPublished_invalidBody_doesNotCallService', async () => {
         const { commands, controller, res, response } = setup();
 
         await controller.setPublished(
@@ -377,7 +377,7 @@ describe('ArchiveCreatorController', () => {
     });
 
     // A missing archive creator must return 404
-    test('_TC626_setPublished_notFound', async () => {
+    test('_TC643_setPublished_notFound', async () => {
         const { commands, controller, res, response } = setup();
         commands.setPublished.mockRejectedValue(new NotFoundError('Archive creator not found'));
 
@@ -394,7 +394,7 @@ describe('ArchiveCreatorController', () => {
     });
 
     // A publish conflict must return 409
-    test('_TC627_setPublished_conflict', async () => {
+    test('_TC644_setPublished_conflict', async () => {
         const { commands, controller, res, response } = setup();
         commands.setPublished.mockRejectedValue(new ConflictError('conflict'));
 

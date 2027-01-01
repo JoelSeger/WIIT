@@ -12,7 +12,7 @@
  *
  * POST /create reads only name, parentId, startYear, endYear and organisationskod. Every other
  * field value is written with PATCH /:id/edit.
- * Test ids are permanent; the next free one is IT41.
+ * Test ids are permanent; the next free one is IT48.
  */
 
 
@@ -274,7 +274,7 @@ describe('/api/archive-creators', () => {
     };
 
     // Create stores the columns, the organisationskod field and one log row, and the form shows them.
-    test('_IT10_createAndReadBack', async () => {
+    test('_IT43_createAndReadBack', async () => {
         const id = await createOne({ name: ' Malmö universitet ', startYear: 1998, organisationskod: '202100-4920' });
         const res = await as().get(`/${id}/form`);
         expect(res.status).toBe(200);
@@ -293,7 +293,7 @@ describe('/api/archive-creators', () => {
     });
 
     // Children, arkiv and structures appear on their tabs; the menu list is sorted by name.
-    test('_IT11_formShowsRelatedRowsAndList', async () => {
+    test('_IT44_formShowsRelatedRowsAndList', async () => {
         const parent = await createOne({ name: 'B parent' });
         const child = await createOne({ name: 'A child', parentId: parent });
         await db('archives').insert({ archiveCreatorId: parent, name: 'Arkiv 1', referenceCode: 'A1' });
@@ -310,13 +310,12 @@ describe('/api/archive-creators', () => {
     });
 
     // Edit changes columns and fields, logs old and new values, and an identical edit does nothing.
-    test('_IT12_editColumnsAndFields', async () => {
+    test('_IT45_editColumnsAndFields', async () => {
         const id = await createOne({ name: 'Old', organisationskod: '1' });
         const body = { name: 'New', description: 'Text',
             fields: [{ key: 'organisationskod', value: '2' }] };
         const res = await as('admin').patch(id, body);
         expect(res.status).toBe(200);
-        console.log('IT12 response:', res.status, res.body);
         expect(res.body.data.general).toMatchObject({ name: 'New', isPublished: false, description: 'Text' });
         expect(res.body.data.tabs[0].fields[0].values[0].value).toBe('2');
         expect(await row(id)).toMatchObject({ createdBy: 7, updatedBy: 8 });
@@ -333,7 +332,7 @@ describe('/api/archive-creators', () => {
     });
 
     // Same name under the same parent is refused on create; under another parent it is fine.
-    test('_IT13_nameUniquePerParent', async () => {
+    test('_IT46_nameUniquePerParent', async () => {
         const parent = await createOne({ name: 'Root' });
         expectError(await as().post({ name: ' root ' }), 409, 'at the top level');
         await createOne({ name: 'Root', parentId: parent });
@@ -670,7 +669,7 @@ describe('/api/archive-creators', () => {
     });
 
     // Publicerad cannot be changed through /edit, and a refused request changes nothing.
-    test('_IT40_editRefusesIsPublished', async () => {
+    test('_IT47_editRefusesIsPublished', async () => {
         const id = await createOne({ name: 'N' });
         for (const isPublished of [true, false]) {
             const res = await as().patch(id, { name: 'Other', isPublished });
