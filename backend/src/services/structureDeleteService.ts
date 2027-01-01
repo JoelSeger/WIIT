@@ -2,11 +2,14 @@ import { ConflictError, NotFoundError, isForeignKeyViolation } from "../helper/e
 import type { DeleteStructureRequest, DeletedStructure } from "../types/structureDelete.types";
 import { UnitOfWork } from "../config/db";
 
+/** An arkivschema is not here: it has an arkiv (archive_structures), which this service does not handle. */
+const DELETABLE_TYPES: readonly string[] = ["klassificering", "forvaring"];
+
 /**
- * F1.1.4 – delete a klassificeringsstruktur that has no nodes.
+ * F1.1.4, F1.3.4 – delete a klassificeringsstruktur or a Förvaring that has no nodes.
  *
  * One delete = one transaction:
- *   1. the structure must exist and be a klassificeringsstruktur
+ *   1. the structure must exist and be a klassificeringsstruktur or a Förvaring
  *   2. it must not have any nodes (409 otherwise; nodes are deleted one at a time, F3.1)
  *   3. no other structure may have it as Föregående version (409 otherwise)
  *   4. its import/export history is kept, but no longer points at the structure
@@ -15,7 +18,8 @@ import { UnitOfWork } from "../config/db";
  *
  * A klassificeringsstruktur belongs to its arkivbildare only through structures.archive_creator_id
  * (migration 017) and has no arkiv, so there is no arkiv link to remove. The arkivbildare itself
- * is not touched: the reference disappears with the structure row.
+ * is not touched: the reference disappears with the structure row. A Förvaring has neither.
+ * "Förvaras i" links nodes, not structures: they are gone when the structure has no nodes left.
  * If any step fails, nothing is deleted.
  */
 export class StructureDeleteService {
@@ -27,8 +31,8 @@ export class StructureDeleteService {
                 const structure = await repos.structures.findById(request.structureId);
                 if (!structure) throw new NotFoundError(`Structure ${request.structureId} was not found`);
 
-                if (structure.structureType !== "klassificering") {
-                    throw new ConflictError("Only a classification structure can be deleted here");
+                if (!DELETABLE_TYPES.includes(structure.structureType)) {
+                    throw new ConflictError("Only a classification structure or a storage structure (förvaring) can be deleted");
                 }
 
                 if (await repos.nodes.countByStructure(structure.id) > 0) {

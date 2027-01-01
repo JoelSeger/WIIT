@@ -1,4 +1,4 @@
-/** F1.1.4 – delete a klassificeringsstruktur that has no nodes. */
+/** F1.1.4, F1.3.4 – delete a klassificeringsstruktur or a Förvaring that has no nodes. */
 export interface DeleteStructureRequest {
     structureId: number;
     /** Taken from the logged-in user by the controller – never from the request body. */
