@@ -1,13 +1,15 @@
 import type { Knex } from 'knex';
+import { NodeRepository } from '../repos/nodeRepository';
 
 /**
- * Reads one structure and everything the EAD3 export needs, in 6 queries
+ * Reads one structure and everything the EAD3 export needs, in a few queries
  * (not one query per node), and returns plain JS objects.
  *
  *   options.publicOnly = true  →  the same data the public site may show:
  *     - only nodes with is_published = 1
  *     - a node is dropped if any ancestor is unpublished (the whole branch is hidden)
  *     - only properties with is_public = 1 (OSL / GDPR)
+ *     - only couplings to nodes the public may see (F1.4.4)
  *
  * Returns: { structure, archive, creator, roots: [node, …] }
  *   archive  the archive (arkiv) this structure belongs to, with its creator, or null
@@ -265,7 +267,14 @@ export async function loadStructure(
       'ts.name as target_structure_name', 'ts.is_published as target_structure_is_published',
     );
 
-  return { structure, archive, creator, roots: buildTree(nodeRows, propRows, relRows, publicOnly) };
+  // F1.4.4: a target is public only if every node above it is published too, not just the target itself
+  let shownRels = relRows;
+  if (publicOnly && relRows.length > 0) {
+    const visible = await new NodeRepository(knex).filterPubliclyVisible(relRows.map((r) => r.target_id));
+    shownRels = relRows.filter((r) => visible.has(r.target_id));
+  }
+
+  return { structure, archive, creator, roots: buildTree(nodeRows, propRows, shownRels, publicOnly) };
 }
 
 /**
