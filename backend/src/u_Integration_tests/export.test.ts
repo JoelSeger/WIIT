@@ -7,8 +7,8 @@
  The app has two connections to its db (config/db.ts): one that changes the column names to
  camelCase, and one that keeps them as they are, which the export uses. The tests need both, so
  the db is a temporary file here and not in memory, where each connection would get its own db.
- The tests check what the public may export: no unpublished structures, no internal fields and
- no unpublished nodes. An editor gets all of it with ?full=true.
+ The tests check what the public may export: no unpublished structures, no internal fields, no
+ unpublished nodes and no couplings to hidden nodes. An editor gets all of it with ?full=true.
 
  Test ids IT01, IT02, etc. are permanent, same rules as for the TC ids of the unit tests.
  */
@@ -219,6 +219,37 @@ describe('GET /api/structures/:id/export', () =>{
             const everything = await exportFile(anna, `${url}?full=true`);
             expect(everything).toContain('4.2.1');
             expect(everything).toContain('Budgetunderlag');
+
+        }
+    });
+
+
+    /*
+     Verifies that a coupling does not show the name of a hidden node to the public, in both
+     formats. In the demo data a node in the storage structure is coupled to the record type
+     "Ansökan om extern finansiering". The record type stays published the whole time, but when
+     process 4.2.1 above it is unpublished, the record type is hidden too (F1.4.4).
+     The editor anna still gets the name when she asks for everything.
+     */
+    test('_IT48_export_couplingToHiddenNodeIsLeftOut', async () =>{
+        const recordType = 'Ansökan om extern finansiering';
+        const classificationId = await idOfStructure('ihp');
+        const storageId = await idOfStructure('forvaring');
+        const visitor = request.agent(app);
+        const anna = await loginAsEditor();
+
+        for (const format of FORMATS) {
+            const url = `/api/structures/${storageId}/export/${format}`;
+            const setPublished =(isPublished: boolean) =>dbRaw('nodes')
+                .where({structure_id: classificationId, reference_code: '4.2.1' })
+                .update({is_published: isPublished});
+
+            await setPublished(true);
+            expect(await exportFile(visitor, url)).toContain(recordType);
+
+            await setPublished(false);
+            expect(await exportFile(anna, `${url}?full=true`)).toContain(recordType);
+            expect(await exportFile(visitor, url)).not.toContain(recordType);
 
         }
     });
