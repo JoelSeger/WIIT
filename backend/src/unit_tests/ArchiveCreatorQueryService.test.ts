@@ -5,7 +5,7 @@
 import type { UnitOfWork } from '../config/db';
 import { ArchiveCreatorFieldService } from '../services/archiveCreatorFieldService';
 import { ArchiveCreatorQueryService } from '../services/archiveCreatorQueryService';
-import { NotFoundError } from '../services/errorService';
+import { NotFoundError } from '../helper/errors';
 import { makeCreator, makeField, makeRepos, makeTab } from './archiveCreatorFakes';
 
 const setup = () => {

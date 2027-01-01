@@ -8,7 +8,7 @@ import type { Request, Response } from 'express';
 import { ArchiveCreatorController } from '../controllers/archiveCreatorController';
 import type { ArchiveCreatorQueryService } from '../services/archiveCreatorQueryService';
 import type { ArchiveCreatorService } from '../services/archiveCreatorService';
-import { ConflictError, NotFoundError } from '../services/errorService';
+import { ConflictError, NotFoundError } from '../helper/errors';
 
 jest.mock('../config/logger', () => ({
     __esModule: true,
@@ -23,6 +23,7 @@ const setup = () => {
     const commands = {
         create: jest.fn(),
         edit: jest.fn(),
+        setPublished: jest.fn(),
     };
 
     const queries = {
@@ -152,7 +153,7 @@ describe('ArchiveCreatorController', () => {
         await controller.edit(
             req({
                 params: { id: '2' },
-                body: { isPublished: true },
+                body: { isUnderWork: true },
                 user: { id: 5 },
             }),
             response,
@@ -160,7 +161,7 @@ describe('ArchiveCreatorController', () => {
 
         expect(commands.edit).toHaveBeenCalledWith({
             archiveCreatorId: 2,
-            changes: { isPublished: true },
+            changes: { isUnderWork: true },
             updatedBy: 5,
         });
         expect(res.json).toHaveBeenCalledWith({
@@ -303,4 +304,133 @@ describe('ArchiveCreatorController', () => {
         expect(commands.edit).toHaveBeenCalledTimes(1);
         expect(res.status).toHaveBeenCalledWith(404);
     });
+
+    // setPublished succeeds and uses the logged-in user
+    test('_TC622_setPublished_success_usesSessionUser', async () => {
+        const { commands, controller, res, response } = setup();
+        commands.setPublished.mockResolvedValue({ id: 2, isPublished: true });
+
+        await controller.setPublished(
+            req({
+                params: { id: '2' },
+                body: { isPublished: true },
+                user: { id: 5 },
+            }),
+            response,
+        );
+
+        expect(commands.setPublished).toHaveBeenCalledTimes(1);
+        expect(commands.setPublished).toHaveBeenCalledWith(2, true, 5);
+        expect(res.json).toHaveBeenCalledWith({
+            success: true,
+            data: { id: 2, isPublished: true },
+            message: undefined,
+        });
+    });
+
+    // Without a session user, updatedBy must be null
+    test('_TC623_setPublished_withoutSessionUser', async () => {
+        const { commands, controller, response } = setup();
+        commands.setPublished.mockResolvedValue({ id: 2, isPublished: false });
+
+        await controller.setPublished(
+            req({
+                params: { id: '2' },
+                body: { isPublished: false },
+            }),
+            response,
+        );
+
+        expect(commands.setPublished).toHaveBeenCalledWith(2, false, null);
+    });
+
+    // An invalid id must be rejected before calling the service
+    test('_TC624_setPublished_invalidId_doesNotCallService', async () => {
+        const { commands, controller, res, response } = setup();
+
+        await controller.setPublished(
+            req({
+                params: { id: 'invalid' },
+                body: { isPublished: true },
+            }),
+            response,
+        );
+
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(commands.setPublished).not.toHaveBeenCalled();
+    });
+
+    // An invalid publish body must be rejected before calling the service
+    test('_TC625_setPublished_invalidBody_doesNotCallService', async () => {
+        const { commands, controller, res, response } = setup();
+
+        await controller.setPublished(
+            req({
+                params: { id: '2' },
+                body: { isPublished: 'yes' },
+            }),
+            response,
+        );
+
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(commands.setPublished).not.toHaveBeenCalled();
+    });
+
+    // A missing archive creator must return 404
+    test('_TC626_setPublished_notFound', async () => {
+        const { commands, controller, res, response } = setup();
+        commands.setPublished.mockRejectedValue(new NotFoundError('Archive creator not found'));
+
+        await controller.setPublished(
+            req({
+                params: { id: '2' },
+                body: { isPublished: true },
+            }),
+            response,
+        );
+
+        expect(commands.setPublished).toHaveBeenCalledWith(2, true, null);
+        expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    // A publish conflict must return 409
+    test('_TC627_setPublished_conflict', async () => {
+        const { commands, controller, res, response } = setup();
+        commands.setPublished.mockRejectedValue(new ConflictError('conflict'));
+
+        await controller.setPublished(
+            req({
+                params: { id: '2' },
+                body: { isPublished: true },
+            }),
+            response,
+        );
+
+        expect(commands.setPublished).toHaveBeenCalledTimes(1);
+        expect(res.status).toHaveBeenCalledWith(409);
+    });
+
+    // Unexpected service errors must return a generic 500
+    test('_TC628_setPublished_unexpectedError', async () => {
+        const { commands, controller, res, response } = setup();
+        commands.setPublished.mockRejectedValue(
+            new Error('sensitive internal detail'),
+        );
+
+        await controller.setPublished(
+            req({
+                params: { id: '2' },
+                body: { isPublished: true },
+            }),
+            response,
+        );
+
+        expect(commands.setPublished).toHaveBeenCalledTimes(1);
+        expect(res.status).toHaveBeenCalledWith(500);
+        expect(res.json).toHaveBeenCalledWith({
+            success: false,
+            error: 'An unexpected error occurred',
+        });
+    });
+
 });

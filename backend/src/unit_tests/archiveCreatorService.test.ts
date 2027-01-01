@@ -7,7 +7,7 @@ import type { UnitOfWork } from '../config/db';
 import { ArchiveCreatorFieldService } from '../services/archiveCreatorFieldService';
 import type { ArchiveCreatorQueryService } from '../services/archiveCreatorQueryService';
 import { ArchiveCreatorService } from '../services/archiveCreatorService';
-import { ConflictError, NotFoundError, ValidationError } from '../services/errorService';
+import { ConflictError, NotFoundError, ValidationError } from '../helper/errors';
 import { makeCreator, makeField, makeRepos } from './archiveCreatorFakes';
 
 const setup = () => {
@@ -226,4 +226,126 @@ describe('ArchiveCreatorService.edit', () => {
         expect(JSON.parse(log.newValue)).toMatchObject({ name: 'New', fields: { beteckning: [{ value: 'X' }] } });
         expect(JSON.parse(log.oldValue)).toEqual({ name: 'Old', fields: { beteckning: [] } });
     });
+
+    describe('ArchiveCreatorService.setPublished', () => {
+        // Publishes all descendants and records every changed entity
+        test('_TC629_setPublished_publishesBranchAndLogsChanges', async () => {
+            const { m, service } = setup();
+
+            m.archiveCreators.findById.mockResolvedValue(makeCreator());
+            m.archiveCreators.findBranchIds.mockResolvedValue([1, 2]);
+            m.archiveCreators.setPublished.mockResolvedValue([1, 2]);
+            m.archives.setPublishedByCreators.mockResolvedValue([10]);
+            m.structures.findByCreators.mockResolvedValue([
+                { id: 20, isPublished: false },
+                { id: 21, isPublished: true },
+            ]);
+            m.nodes.setPublishedByStructure.mockImplementation(async (id: number) =>
+                id === 20 ? [{ id: 30 }] : [{ id: 31 }]
+            );
+
+            await expect(service.setPublished(1, true, 7)).resolves.toEqual({
+                id: 1,
+                isPublished: true,
+                changedCount: 6,
+            });
+
+            expect(m.archiveCreators.findBranchIds).toHaveBeenCalledWith(1);
+            expect(m.archiveCreators.setPublished).toHaveBeenCalledWith([1, 2], true);
+            expect(m.archives.setPublishedByCreators).toHaveBeenCalledWith([1, 2], true);
+
+            // Only structure 20 needed a status change
+            expect(m.structures.setPublished).toHaveBeenCalledTimes(1);
+            expect(m.structures.setPublished).toHaveBeenCalledWith(20, true);
+
+            // Nodes are updated even when their structure already has the target status
+            expect(m.nodes.setPublishedByStructure).toHaveBeenCalledWith(20, true);
+            expect(m.nodes.setPublishedByStructure).toHaveBeenCalledWith(21, true);
+
+            const logged = m.changeLog.recordMany.mock.calls[0]![0];
+            expect(logged).toHaveLength(6);
+            expect(logged).toEqual(expect.arrayContaining([
+                expect.objectContaining({
+                    entityType: 'archive_creator',
+                    entityId: 1,
+                    action: 'publish',
+                    oldValue: JSON.stringify({ isPublished: false }),
+                    newValue: JSON.stringify({ isPublished: true }),
+                    changedBy: 7,
+                }),
+                expect.objectContaining({
+                    entityType: 'archive',
+                    entityId: 10,
+                }),
+                expect.objectContaining({
+                    entityType: 'structure',
+                    entityId: 20,
+                    structureId: 20,
+                }),
+                expect.objectContaining({
+                    entityType: 'node',
+                    entityId: 31,
+                    structureId: 21,
+                }),
+            ]));
+        });
+
+        // Unpublishing uses the opposite action and values
+        test('_TC630_setPublished_unpublishesBranch', async () => {
+            const { m, service } = setup();
+
+            m.archiveCreators.findById.mockResolvedValue(makeCreator());
+            m.archiveCreators.findBranchIds.mockResolvedValue([1, 2]);
+            m.archiveCreators.setPublished.mockResolvedValue([1]);
+            m.archives.setPublishedByCreators.mockResolvedValue([10]);
+
+            await expect(service.setPublished(1, false, 8)).resolves.toEqual({
+                id: 1,
+                isPublished: false,
+                changedCount: 2,
+            });
+
+            const logged = m.changeLog.recordMany.mock.calls[0]![0];
+            expect(logged).toHaveLength(2);
+            expect(logged[0]).toEqual(expect.objectContaining({
+                action: 'unpublish',
+                oldValue: JSON.stringify({ isPublished: true }),
+                newValue: JSON.stringify({ isPublished: false }),
+                changedBy: 8,
+            }));
+        });
+
+        // No changed entities still results in an empty recordMany call
+        test('_TC631_setPublished_noChanges', async () => {
+            const { m, service } = setup();
+
+            m.archiveCreators.findById.mockResolvedValue(makeCreator());
+            m.archiveCreators.findBranchIds.mockResolvedValue([1]);
+            m.archiveCreators.setPublished.mockResolvedValue([]);
+            m.archives.setPublishedByCreators.mockResolvedValue([]);
+
+            await expect(service.setPublished(1, true, null)).resolves.toEqual({
+                id: 1,
+                isPublished: true,
+                changedCount: 0,
+            });
+
+            expect(m.changeLog.recordMany).toHaveBeenCalledWith([]);
+            expect(m.structures.setPublished).not.toHaveBeenCalled();
+        });
+
+        // A missing archive creator cannot be published
+        test('_TC632_setPublished_missingCreator', async () => {
+            const { m, service } = setup();
+
+            m.archiveCreators.findById.mockResolvedValue(null);
+
+            await expect(service.setPublished(99, true, 7))
+                .rejects.toThrow(NotFoundError);
+
+            expect(m.archiveCreators.findBranchIds).not.toHaveBeenCalled();
+            expect(m.changeLog.recordMany).not.toHaveBeenCalled();
+        });
+    });
+
 });

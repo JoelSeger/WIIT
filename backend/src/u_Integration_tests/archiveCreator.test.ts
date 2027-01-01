@@ -312,19 +312,20 @@ describe('/api/archive-creators', () => {
     // Edit changes columns and fields, logs old and new values, and an identical edit does nothing.
     test('_IT12_editColumnsAndFields', async () => {
         const id = await createOne({ name: 'Old', organisationskod: '1' });
-        const body = { name: 'New', isPublished: true, description: 'Text',
+        const body = { name: 'New', description: 'Text',
             fields: [{ key: 'organisationskod', value: '2' }] };
         const res = await as('admin').patch(id, body);
         expect(res.status).toBe(200);
-        expect(res.body.data.general).toMatchObject({ name: 'New', isPublished: true, description: 'Text' });
+        console.log('IT12 response:', res.status, res.body);
+        expect(res.body.data.general).toMatchObject({ name: 'New', isPublished: false, description: 'Text' });
         expect(res.body.data.tabs[0].fields[0].values[0].value).toBe('2');
         expect(await row(id)).toMatchObject({ createdBy: 7, updatedBy: 8 });
         const log = await lastLog();
         expect(log).toMatchObject({ action: 'update', changedBy: 8 });
         expect(JSON.parse(log.oldValue)).toMatchObject(
-            { name: 'Old', isPublished: false, fields: { organisationskod: [{ value: '1' }] } });
+            { name: 'Old', fields: { organisationskod: [{ value: '1' }] } });
         expect(JSON.parse(log.newValue)).toMatchObject(
-            { name: 'New', isPublished: true, fields: { organisationskod: [{ value: '2' }] } });
+            { name: 'New', fields: { organisationskod: [{ value: '2' }] } });
         expect((await as().patch(id, body)).status).toBe(200);
         expect(await count('change_log')).toBe(2);
         expect((await row(id)).updatedBy).toBe(8);
@@ -560,13 +561,19 @@ describe('/api/archive-creators', () => {
     });
 
     // Parent, years and description can be cleared; publishing can be undone; type and external id stay.
-    test('_IT33_clearColumnsAndUnpublish', async () => {
+    test('_IT33_clearColumns', async () => {
         const parent = await createOne({ name: 'P' });
         const id = await createOne({ name: 'N', parentId: parent, startYear: 2000, endYear: 2001 });
-        await as().patch(id, { isPublished: true, isUnderWork: true, description: 'd' }).expect(200);
+        const res = await as().patch(id, {
+            isUnderWork: true,
+            description: 'd'
+        });
+        expect(res.status).toBe(200);
+
+        await as().patch(id, { isUnderWork: true, description: 'd' }).expect(200);
         await as().patch(id, {
             parentId: null, startYear: null, endYear: null, description: null,
-            isPublished: false, isUnderWork: false, creatorType: 'person', externalId: 'x',
+            isUnderWork: false, creatorType: 'person', externalId: 'x',
         }).expect(200);
         const general = (await as().get(`/${id}/form`)).body.data.general;
         expect(general).toMatchObject({
@@ -660,5 +667,17 @@ describe('/api/archive-creators', () => {
         const id = await createOne({ name: 'å'.repeat(500) });
         expect((await row(id)).name).toHaveLength(500);
         expectError(await as().post({ name: 'b'.repeat(501) }), 400, 'at most 500');
+    });
+
+    // Publicerad cannot be changed through /edit, and a refused request changes nothing.
+    test('_IT40_editRefusesIsPublished', async () => {
+        const id = await createOne({ name: 'N' });
+        for (const isPublished of [true, false]) {
+            const res = await as().patch(id, { name: 'Other', isPublished });
+            expectError(res, 400, '/publish to change Publicerad');
+        }
+        expect(await row(id)).toMatchObject({ name: 'N' });
+        expect(Boolean((await row(id)).isPublished)).toBe(false);
+        expect(await count('change_log')).toBe(1);
     });
 });

@@ -13,7 +13,7 @@ import type {
     ArchiveCreatorPropertyValue,
 } from '../models/archive/archiveCreatorProperty';
 import { ArchiveCreatorFieldService } from '../services/archiveCreatorFieldService';
-import { ValidationError } from '../services/errorService';
+import { ValidationError } from '../helper/errors';
 import { makeField, makeRepos, makeTab } from './archiveCreatorFakes';
 
 const service = new ArchiveCreatorFieldService();

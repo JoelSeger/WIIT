@@ -10,7 +10,7 @@ import {
     parseCreateArchiveCreatorBody,
     parseEditArchiveCreatorBody,
 } from '../controllers/archiveCreatorParsers';
-import { ValidationError } from '../services/errorService';
+import { ValidationError } from '../helper/errors';
 
 const refused = (body: unknown, message: string) => {
     expect(() => parseArchiveCreatorInput(body)).toThrow(ValidationError);
@@ -43,16 +43,10 @@ describe('archiveCreatorParsers', () => {
 
     // Flags must be real booleans.
     test('_TC537_parseInput_validatesFlags', () => {
-        refused({ isPublished: 'true' }, 'isPublished');
         refused({ isUnderWork: 1 }, 'isUnderWork');
 
-        expect(parseArchiveCreatorInput({
-            isPublished: true,
-            isUnderWork: false,
-        })).toEqual({
-            isPublished: true,
-            isUnderWork: false,
-        });
+        expect(parseArchiveCreatorInput({ isUnderWork: false }))
+            .toEqual({ isUnderWork: false });
     });
 
     // parentId is a positive integer or null.
