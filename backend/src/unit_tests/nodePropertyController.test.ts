@@ -24,7 +24,7 @@
 
 import type { Request, Response } from 'express';
 import { NodePropertyController, parseEditNodeBody } from '../controllers/nodePropertyController';
-import { ConflictError, NotFoundError, ValidationError } from '../services/errorService';
+import { ConflictError, NotFoundError, ValidationError } from '../helper/errors';
 import type { NodeActivityService } from '../services/nodeActivityService';
 import type { NodeEditService } from '../services/nodeEditService';
 import type { NodePropertyService } from '../services/nodePropertyService';

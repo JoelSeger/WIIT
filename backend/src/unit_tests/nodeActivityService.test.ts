@@ -31,7 +31,7 @@ import type { UnitOfWork } from '../config/db';
 import type { Node } from '../models/node/node';
 import type { NodeActivity } from '../models/node/nodeActivity';
 import type { NodeType } from '../models/node/nodeType';
-import { NotFoundError, ValidationError } from '../services/errorService';
+import { NotFoundError, ValidationError } from '../helper/errors';
 import { NodeActivityService } from '../services/nodeActivityService';
 
 

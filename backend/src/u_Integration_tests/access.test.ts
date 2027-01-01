@@ -27,6 +27,8 @@ import { createSearchRouter } from '../routers/searchRoutes';
 import { createStructureRouter } from '../routers/structureRoutes';
 import { createNodeCreationRouter } from '../routers/nodeCreationRoute';
 import { createArchiveCreatorRoutes } from '../routers/archiveCreatorRoutes';
+import { createTabRoute } from '../routers/tabRoutes';
+import { createPropertyRoutes } from '../routers/propertyRoutes';
 import { createEadImportRouter } from '../ead/importRoute';
 
 const {seed} = require('../../seeds/01_demo') as {seed: (knex: Knex) => Promise<void>};
@@ -51,6 +53,8 @@ const makeApp = (db: Knex) =>{
     app.use('/api/structures', createStructureRouter(db));
     app.use('/api/archive-creators', createArchiveCreatorRoutes(db));
     app.use('/api/nodes', createNodeCreationRouter(db));
+    app.use('/api/tab', createTabRoute(db));
+    app.use('/api/property', createPropertyRoutes(db));
 
     return app;
 
@@ -204,8 +208,8 @@ describe('Access to the API', () =>{
 
     /*
      Verifies that only an editor can change something. Every address that changes data
-     (nodes, structures, arkivbildare, import and its preview) is tried by a visitor, who gets 401 (not
-     logged in), and by bo, who gets 403 (logged in, but not allowed). Afterward every
+     (nodes, structures, arkivbildare, tabs, fields, import and its preview) is tried by a
+     visitor, who gets 401 (not logged in), and by bo, who gets 403 (logged in, but not allowed). Afterward every
      table in the database is exactly as before. At the end the editor anna sends one of
      the same requests and it works, so it is the role that makes the difference.
      */
@@ -214,6 +218,9 @@ describe('Access to the API', () =>{
         const creatorId = (await db('archive_creators').first()).id;
         const nodeId = (await db('nodes').where({title: 'Canvas'}).first()).id;
         const relationId = (await db('node_relations').first()).id;
+        const fieldId = (await db('property_definitions').first()).id;
+        const key = 'allmant';
+        const owner = {kind: 'archive_creator'};
 
         const requests: Array<{method: 'post' | 'put' |'patch' | 'delete'; url: string; body?: object}> = [
             {method: 'post', url: '/api/nodes', body: {structureId, title: 'Ny nod' }},
@@ -232,6 +239,19 @@ describe('Access to the API', () =>{
             {method: 'post', url: '/api/archive-creators/create', body: {name: 'Ny arkivbildare' }},
             {method: 'patch', url: `/api/archive-creators/${creatorId}/edit`, body: {name: 'Nytt namn'}},
             {method: 'patch', url: `/api/archive-creators/${creatorId}/publish`, body: {isPublished: false}},
+
+            {method: 'post', url: '/api/tab', body: {label: 'Ny flik'}},
+            {method: 'patch', url: '/api/tab/rename/1', body: {key, label: 'Nytt namn'}},
+            {method: 'patch', url: '/api/tab/active/1', body: {key, isActive: false}},
+            {method: 'post', url: '/api/tab/attach', body: {key, owner}},
+            {method: 'delete', url: '/api/tab/dettach', body: {key, owner}},
+
+            {method: 'post', url: '/api/property', body: {property: {key: 'nytt', label: 'Nytt fält', dataType: 'text'}}},
+            {method: 'patch', url: `/api/property/rename/${fieldId}`, body: {label: 'Nytt namn'}},
+            {method: 'patch', url: `/api/property/active/${fieldId}`, body: {isActive: false}},
+            {method: 'post', url: '/api/property/attach', body: {owner, propertyDefinitionId: fieldId}},
+            {method: 'delete', url: '/api/property/dettach', body: {owner, propertyDefinitionId: fieldId}},
+            {method: 'delete', url: `/api/property/${fieldId}`},
 
             {method: 'post', url: '/api/import/ead/preview' },
             {method: 'post', url: '/api/import/ead' },

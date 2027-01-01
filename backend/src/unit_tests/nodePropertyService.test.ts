@@ -4,7 +4,7 @@ import type { PropertyDefinition } from "../models/property/propertyDefinition";
 import type { PropertyTab } from "../models/property/propertyTab";
 import type { Structure } from "../models/structure/structure";
 import type { NodePropertyValues } from "../models/node/nodePropertyValues";
-import { NotFoundError, ValidationError } from "..//helper/errors";
+import { NotFoundError, ValidationError } from "../helper/errors";
 import type { UnitOfWork } from "../config/db";
 import type { Repositories } from "../repos/repositories";
 import { NodePropertyService } from "../services/nodePropertyService";
