@@ -57,6 +57,7 @@ export interface NodeQueryRow {
   sort_order: number;
   is_published: DbBool;
   external_id: string | null;
+  record_group_external_id?: string | null;   // migration 022
   valid_from: DbDate;
   valid_to: DbDate;
   description: string | null;
@@ -154,6 +155,8 @@ export interface TreeNode {
   sort_order: number;
   is_published: boolean;
   external_id: string | null;
+  /** Klara's @id of the handlingsslag, which is fields on this node (migration 022). Optional so that tests that build a node still compile. */
+  record_group_external_id?: string | null;
   valid_from: DbDate;
   valid_to: DbDate;
   description: string | null;
@@ -216,7 +219,7 @@ export async function loadStructure(
     .select(
       'n.id', 'n.parent_id', 'n.reference_code', 'n.previous_reference_code',
       'n.title', 'n.sort_order',
-      'n.is_published', 'n.external_id', 'n.valid_from', 'n.valid_to',
+      'n.is_published', 'n.external_id', 'n.record_group_external_id', 'n.valid_from', 'n.valid_to',
       'n.description', 'n.portal_url',
       'nt.code as type_code', 'nt.name as type_name',
       'nt.ead_level', 'nt.ead_otherlevel', 'nt.ead_unit_description',
@@ -348,6 +351,7 @@ export function buildTree(
       sort_order: r.sort_order,
       is_published: Boolean(r.is_published),
       external_id: r.external_id,
+      record_group_external_id: r.record_group_external_id,
       valid_from: r.valid_from,
       valid_to: r.valid_to,
       description: r.description,
