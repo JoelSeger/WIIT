@@ -26,7 +26,7 @@
 
 import type { UnitOfWork } from '../config/db';
 import type { Node } from '../models/node/node';
-import { ConflictError, NotFoundError, ValidationError } from '../services/errorService';
+import { ConflictError, NotFoundError, ValidationError } from '../helper/errors';
 import { NodeEditService, type NodeEditProperties } from '../services/nodeEditService';
 
 

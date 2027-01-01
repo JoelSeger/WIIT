@@ -16,6 +16,7 @@ import { UserRepository } from "./userRepository";
 import { AdGroupRoleRepository } from "./adGroupRoleRepository";
 import { SearchRepository } from "./searchRepository";
 import { DbStructureTabDataRepository } from "./dbStructureTabDataRepository";
+import { TransferJobRepository } from "./transferJobRepository";
 import { PropertyTabRepository } from "./propertyTabRepository";
 import { PropertyOptionsRepository } from "./propertyOptionsRepository";
 import { NodeTypeTabRepository } from "./nodeTypeTabRepository";
@@ -46,6 +47,7 @@ const registry = {
   adGroupRoles: AdGroupRoleRepository,
   search: SearchRepository,
   dbStructureTabData: DbStructureTabDataRepository,
+  transferJobs: TransferJobRepository,
   tabs: PropertyTabRepository,
   propertyOptions: PropertyOptionsRepository,
   nodeTabs: NodeTypeTabRepository,

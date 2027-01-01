@@ -1,13 +1,15 @@
 import type { Knex } from 'knex';
+import { NodeRepository } from '../repos/nodeRepository';
 
 /**
- * Reads one structure and everything the EAD3 export needs, in 6 queries
+ * Reads one structure and everything the EAD3 export needs, in a few queries
  * (not one query per node), and returns plain JS objects.
  *
  *   options.publicOnly = true  →  the same data the public site may show:
  *     - only nodes with is_published = 1
  *     - a node is dropped if any ancestor is unpublished (the whole branch is hidden)
  *     - only properties with is_public = 1 (OSL / GDPR)
+ *     - only couplings to nodes the public may see (F1.4.4)
  *
  * Returns: { structure, archive, creator, roots: [node, …] }
  *   archive  the archive (arkiv) this structure belongs to, with its creator, or null
@@ -57,6 +59,7 @@ export interface NodeQueryRow {
   sort_order: number;
   is_published: DbBool;
   external_id: string | null;
+  record_group_external_id?: string | null;   // migration 022
   valid_from: DbDate;
   valid_to: DbDate;
   description: string | null;
@@ -154,6 +157,8 @@ export interface TreeNode {
   sort_order: number;
   is_published: boolean;
   external_id: string | null;
+  /** Klara's @id of the handlingsslag, which is fields on this node (migration 022). Optional so that tests that build a node still compile. */
+  record_group_external_id?: string | null;
   valid_from: DbDate;
   valid_to: DbDate;
   description: string | null;
@@ -216,7 +221,7 @@ export async function loadStructure(
     .select(
       'n.id', 'n.parent_id', 'n.reference_code', 'n.previous_reference_code',
       'n.title', 'n.sort_order',
-      'n.is_published', 'n.external_id', 'n.valid_from', 'n.valid_to',
+      'n.is_published', 'n.external_id', 'n.record_group_external_id', 'n.valid_from', 'n.valid_to',
       'n.description', 'n.portal_url',
       'nt.code as type_code', 'nt.name as type_name',
       'nt.ead_level', 'nt.ead_otherlevel', 'nt.ead_unit_description',
@@ -262,7 +267,14 @@ export async function loadStructure(
       'ts.name as target_structure_name', 'ts.is_published as target_structure_is_published',
     );
 
-  return { structure, archive, creator, roots: buildTree(nodeRows, propRows, relRows, publicOnly) };
+  // F1.4.4: a target is public only if every node above it is published too, not just the target itself
+  let shownRels = relRows;
+  if (publicOnly && relRows.length > 0) {
+    const visible = await new NodeRepository(knex).filterPubliclyVisible(relRows.map((r) => r.target_id));
+    shownRels = relRows.filter((r) => visible.has(r.target_id));
+  }
+
+  return { structure, archive, creator, roots: buildTree(nodeRows, propRows, shownRels, publicOnly) };
 }
 
 /**
@@ -348,6 +360,7 @@ export function buildTree(
       sort_order: r.sort_order,
       is_published: Boolean(r.is_published),
       external_id: r.external_id,
+      record_group_external_id: r.record_group_external_id,
       valid_from: r.valid_from,
       valid_to: r.valid_to,
       description: r.description,

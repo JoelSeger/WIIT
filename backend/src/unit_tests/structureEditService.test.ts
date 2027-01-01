@@ -24,7 +24,7 @@
 import type { UnitOfWork } from '../config/db';
 import type { Structure } from '../models/structure/structure';
 import type { StructureFieldDefinition, StructureTabData } from '../models/structure/structureTabData';
-import { ConflictError, NotFoundError, ValidationError } from '../services/errorService';
+import { ConflictError, NotFoundError, ValidationError } from '../helper/errors';
 import { StructureEditService } from '../services/structureEditService';
 
 

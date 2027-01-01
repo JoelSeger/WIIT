@@ -25,7 +25,7 @@
 import type { UnitOfWork } from '../config/db';
 import type { Node } from '../models/node/node';
 import type { NodeRelation } from '../models/node/nodeRelation';
-import { ConflictError, NotFoundError } from '../services/errorService';
+import { ConflictError, NotFoundError } from '../helper/errors';
 import { NodeDeleteService } from '../services/nodeDeleteService';
 
 

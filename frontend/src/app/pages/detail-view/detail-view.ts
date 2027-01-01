@@ -2,12 +2,13 @@ import { Component, Input, OnChanges, SimpleChanges, Output, EventEmitter, injec
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { TreeNode, NodeValue } from '../../models/tree-node.model';
+import { NodeRelationsComponent } from '../../components/node-relations/node-relations';
 import { LoginService } from '../../core/services/login.service';
 import { Location } from '@angular/common';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, NodeRelationsComponent],
   selector: 'app-detail-view',
   styleUrl: './detail-view.scss',
   templateUrl: './detail-view.html',

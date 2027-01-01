@@ -29,7 +29,7 @@
 
 import type { Request, Response } from 'express';
 import { StructureCreationController } from '../controllers/structureCreationController';
-import { ConflictError, NotFoundError } from '../services/errorService';
+import { ConflictError, NotFoundError } from '../helper/errors';
 import type { StructureCreationService } from '../services/structureCreatorService';
 
 

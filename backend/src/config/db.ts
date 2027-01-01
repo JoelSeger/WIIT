@@ -9,7 +9,7 @@ const knexConfig = config[enviroment] ?? config.development!;
 
 // one to handle snake_case
 export const db = knex({
-  ...config[enviroment],
+  ...knexConfig,
   ...knexStringcase(),
 });
 
