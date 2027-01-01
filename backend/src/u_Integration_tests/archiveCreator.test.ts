@@ -12,7 +12,6 @@
  *
  * POST /create reads only name, parentId, startYear, endYear and organisationskod. Every other
  * field value is written with PATCH /:id/edit.
- * Test ids are permanent; the next free one is IT48.
  */
 
 
