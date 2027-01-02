@@ -18,6 +18,14 @@ export class EadImportValidationError extends Error {
   }
 }
 
+/** The file holds a klassificeringsstruktur, but no arkivbildare was chosen for it. The route answers 400. */
+export class EadImportArchiveCreatorRequiredError extends Error {
+  constructor() {
+    super('Välj en arkivbildare för klassificeringsstrukturen.');
+    this.name = 'EadImportArchiveCreatorRequiredError';
+  }
+}
+
 export interface PreviewResult {
   valid: boolean;
   metadata: EadMetadata;
@@ -34,7 +42,7 @@ export interface ImportOptions {
   sourceFileName?: string | null;
   structureName?: string | null;
   structureType?: StructureType;
-  /** The arkivbildare of a klassificeringsstruktur in a Klara file (see ImportInput). */
+  /** The arkivbildare of a klassificeringsstruktur in a Klara file (see ImportInput). Required if the file has one. */
   archiveCreatorId?: number | null;
   userId?: number | null;
 }
@@ -92,11 +100,19 @@ export class EadImportService {
    * Reads a file and imports it. Warnings from reading and from writing are returned together.
    *
    * @throws EadImportValidationError if the file is not well-formed EAD or the mapper found errors.
+   * @throws EadImportArchiveCreatorRequiredError if a klassificeringsstruktur would be left without arkivbildare.
    * @throws EadImportConflictError if the file has already been imported.
    */
   async import(xml: string, options: ImportOptions = {}): Promise<ImportResult> {
     const { metadata, rootNode, archive, errors, warnings } = this.prepare(xml);
     if (errors.length > 0 || !rootNode) throw new EadImportValidationError(errors);
+
+    // The same rule as when a structure is created (structureCreatorService.ts). An RA-EAD file
+    // names its own arkivbildare, and a Förvaring belongs to none.
+    if (!archive && !options.archiveCreatorId) {
+      const trees = findTrees(rootNode, options.structureType ?? defaultStructureType(metadata), [], metadata.format);
+      if (trees.some((t) => t.structureType === 'klassificering')) throw new EadImportArchiveCreatorRequiredError();
+    }
 
     const result = await importEad(this.knex, { metadata, rootNode, archive, ...options });
     return { ...result, warnings: [...warnings.map((w) => w.message), ...result.warnings] };

@@ -5,6 +5,7 @@
  *   POST /api/import/ead/preview   file=<xml>                       → what would be imported, writes nothing
  *   POST /api/import/ead           file=<xml> [structureName]
  *                                  [structureType] [archiveCreatorId] → 201 + created structures
+ *     archiveCreatorId is required when an EAD3 file holds a klassificeringsstruktur (400 without it).
  *
  * F5.3: both need the editor role, since an import adds archive data.
  * Arkivlagen: every attempt is logged in transfer_jobs – a successful one inside the import
@@ -18,7 +19,7 @@ import path from 'node:path';
 import express, { type NextFunction, type Request, type RequestHandler, type Response, type Router } from 'express';
 import multer from 'multer';
 import type { Knex } from 'knex';
-import { EadImportService, EadImportValidationError } from '../services/EADImportService';
+import { EadImportArchiveCreatorRequiredError, EadImportService, EadImportValidationError } from '../services/EADImportService';
 import { EadImportConflictError, type StructureType } from './eadImport';
 import type { AuthUser } from './exportRoute';
 import logger from '../config/logger';
@@ -115,6 +116,8 @@ export function createEadImportRouter({ knex, requireRole }: EadImportDeps): Rou
 
         if (err instanceof EadImportValidationError) {
           res.status(400).json({ error: err.message, issues: err.issues });
+        } else if (err instanceof EadImportArchiveCreatorRequiredError) {
+          res.status(400).json({ error: err.message });
         } else if (err instanceof EadImportConflictError) {
           res.status(409).json({ error: err.message });
         } else {

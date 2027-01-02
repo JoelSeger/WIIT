@@ -83,16 +83,26 @@
                     </div>
                 }
 
-                <div class="archive-select-box">
-                    <label for="archiveSelect"><strong>Koppla till arkivbildare</strong></label>
-                    <select id="archiveSelect" name="selectedArchive"
-                            [(ngModel)]="selectedArchive"
-                            title="Välj arkivbildare">
-                        <option value="2">Malmö universitets arkivbildare (Malmö universitet)</option>
-                        <option value="">Ingen koppling</option>
-                    </select>
-                    <p class="help-text">Välj vilken arkivbildare importen ska kopplas till. Strukturen hamnar då under arkivbildaren i trädet.</p>
-                </div>
+                @if (canChooseArchiveCreator()) {
+                    <div class="archive-select-box">
+                        <label for="archiveCreatorSelect"><strong>Koppla till arkivbildare</strong></label>
+                        <select id="archiveCreatorSelect" name="archiveCreator" required
+                                [(ngModel)]="selectedArchiveCreator"
+                                title="Välj arkivbildare">
+                            <option [ngValue]="null" disabled>Välj arkivbildare</option>
+                            @for (creator of archiveCreators(); track creator.id) {
+                                <option [ngValue]="creator.id">{{ archiveCreatorLabel(creator) }}</option>
+                            }
+                        </select>
+                        @if (archiveCreatorsFailed()) {
+                            <p class="help-text" role="alert">
+                                Arkivbildarna kunde inte hämtas.
+                                <button type="button" (click)="loadArchiveCreators()">Försök igen</button>
+                            </p>
+                        }
+                        <p class="help-text">Välj vilken arkivbildare strukturen ska tillhöra.</p>
+                    </div>
+                }
             </div>
         }
 
@@ -102,7 +112,7 @@
 
             @if (previewResult()?.valid) {
                 <button type="submit" class="btn btn-primary"
-                        [disabled]="isUploading()"
+                        [disabled]="isUploading() || missingArchiveCreator()"
                         title="Importera filen" aria-label="Importera filen">
                     {{ isUploading() ? 'Importerar...' : 'Importera' }}
                 </button>
