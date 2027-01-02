@@ -1,11 +1,11 @@
 import { ChangeDetectorRef, Component, inject, OnInit, signal } from "@angular/core";
 import { ChangeLogService } from "../../services/changelog.service";
-import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { ChangeLog } from "../../models/changelog";
 import { DatePipe } from "@angular/common";
 
 @Component({
-  imports: [RouterLink, DatePipe],
+  imports: [DatePipe],
   selector: 'app-view-changelogs',
   styleUrl: './view-changelogs.scss',
   templateUrl: './view-changelogs.html',

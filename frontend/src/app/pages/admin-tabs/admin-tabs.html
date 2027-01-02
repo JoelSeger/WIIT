@@ -1,0 +1,93 @@
+<p>admin-tabs works!</p>
+<div class="admin-tabs">
+  <h1>Flikar per nodtyp</h1>
+
+  @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+  }
+  @if (successMessage()) {
+    <div class="alert alert-success" role="status">{{ successMessage() }}</div>
+  }
+
+  <div class="form-group">
+    <label for="nodeType">Nodtyp</label>
+    <select id="nodeType"
+            [ngModel]="selectedNodeTypeId()"
+            (ngModelChange)="selectedNodeTypeId.set($event); onNodeTypeChange()">
+      @for (nt of nodeTypes(); track nt.id) {
+        <option [ngValue]="nt.id">{{ nt.name }} ({{ nt.id }})</option>
+      }
+    </select>
+  </div>
+
+  <section class="panel">
+    <h2>Flikar för vald nodtyp</h2>
+
+    @if (isLoading()) {
+      <p>Laddar...</p>
+    } @else if (tabs().length === 0) {
+      <p class="muted">Inga flikar kopplade till den här nodtypen.</p>
+    } @else {
+      <table class="tabs-table">
+        <thead>
+          <tr>
+            <th>Namn</th>
+            <th>Nyckel</th>
+            <th>Typ</th>
+            <th>Aktiv</th>
+            <th>Åtgärder</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (tab of tabs(); track tab.key) {
+            <tr>
+              <td>
+                @if (renameKey === tab.key) {
+                  <input type="text" [(ngModel)]="renameLabel" maxlength="30" />
+                } @else {
+                  {{ tab.label }}
+                }
+              </td>
+              <td><code>{{ tab.key }}</code></td>
+              <td>{{ tab.kind }}</td>
+              <td>{{ (tab.isActive === true || tab.isActive === 1) ? 'Ja' : 'Nej' }}</td>
+              <td class="actions">
+                @if (renameKey === tab.key) {
+                  <button type="button" (click)="saveRename()">Spara</button>
+                  <button type="button" (click)="cancelRename()">Avbryt</button>
+                } @else {
+                  <button type="button" (click)="startRename(tab)">Byt namn</button>
+                  <button type="button" (click)="toggleActive(tab)">
+                    {{ (tab.isActive === true || tab.isActive === 1) ? 'Inaktivera' : 'Aktivera' }}
+                  </button>
+                  <button type="button" class="danger" (click)="detach(tab)">Ta bort från nodtyp</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+
+  <section class="panel">
+    <h2>Skapa ny flik</h2>
+    <div class="inline-form">
+      <input type="text" [(ngModel)]="newLabel" maxlength="30" placeholder="Fliknamn (max 30 tecken)" />
+      <button type="button" (click)="createTab()" [disabled]="!newLabel.trim()">Skapa flik</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Koppla befintlig flik till nodtypen</h2>
+    <div class="inline-form">
+      <select [(ngModel)]="attachKey">
+        <option value="">-- Välj flik --</option>
+        @for (t of allTabs(); track t.key) {
+          <option [value]="t.key">{{ t.label }} ({{ t.key }})</option>
+        }
+      </select>
+      <button type="button" (click)="attach()" [disabled]="!attachKey">Koppla</button>
+    </div>
+  </section>
+</div>

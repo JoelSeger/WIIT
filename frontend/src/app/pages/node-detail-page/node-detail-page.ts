@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DetailViewComponent } from '../detail-view/detail-view';
-import { NodeEditForm } from '../node-edit-form/node-edit-form';
+import { NodeEditForm, FormTab } from '../node-edit-form/node-edit-form';
 import { NodeCreateForm } from '../node-create-form/node-create-form';
 import { TreeNode } from '../../models/tree-node.model';
 import { LoadingSpinner } from '../../components/loading-spinner/loading-spinner';
@@ -187,7 +187,8 @@ export class NodeDetailPage implements OnDestroy {
           const path = this.findPathToNode(tree, nodeId);
 
           if (path && path.length > 0) {
-            this.selectedNode.set(path[path.length - 1]);
+            const foundNode = path[path.length - 1];
+            this.selectedNode.set(foundNode);
             this.ancestors.set(path.slice(0, -1));
           } else {
             this.errorMessage.set('Noden existerar inte, eller är inte publicerad.');

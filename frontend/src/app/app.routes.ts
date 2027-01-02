@@ -10,6 +10,7 @@ import { SearchResults } from './pages/search-results/search-results';
 import { ImportArchiveComponent } from './pages/import-archive/import-archive';
 import { NodeDetailPage } from './pages/node-detail-page/node-detail-page';
 import { ViewChangeLog } from './pages/changelog/view-changelogs';
+import { AdminTabs } from './pages/admin-tabs/admin-tabs';
 
 export const routes: Routes = [
     { path: 'login', component: LoginComponent },
@@ -30,7 +31,8 @@ export const routes: Routes = [
       { path: 'search', component: SearchResults },
       { path: 'import-archive', component: ImportArchiveComponent },
       { path: 'structures/:structureId/nodes/:nodeId', component: NodeDetailPage },
-      { path: 'changelogs', component: ViewChangeLog }
+      { path: 'changelogs', component: ViewChangeLog },
+      { path: 'admin/tabs', component: AdminTabs }
       ]
     },
         { path: '**', redirectTo: '' }

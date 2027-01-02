@@ -8,7 +8,8 @@
         <!-- Breadcrumbs -->
     <nav class="breadcrumbs">
         @for (ancestor of ancestors; track ancestor.id) {
-        <a [routerLink]="['/structures', ancestor.structureId, 'nodes', ancestor.id]" [attr.title]="ancestor.title"
+        <a [routerLink]="['/structures', ancestor.structureId, 'nodes', ancestor.id]" 
+            [attr.title]="ancestor.title"
             [attr.aria-label]="'Gå till ' + ancestor.title">
             {{ ancestor.title }}
         </a>
@@ -28,85 +29,132 @@
         </div>
     </header>
 
-    <!-- Flikar -->
-    <div class="tabs">
-        <button class="tab" [class.active]="activeTab === 'allmant'" (click)="selectTab('allmant')">
-            Allmänt
-        </button>
-        <button class="tab" [class.active]="activeTab === 'detaljer'" (click)="selectTab('detaljer')">
-            Detaljer
-        </button>
-    </div>
+    <!-- Dynamiska flikar -->
+    @if (visibleTabs().length > 0) {
+        <div class="tabs">
+           @for (tab of visibleTabs(); track tab.tabKey) { 
+                <button class="tab" 
+                        [class.active]="activeTabKey() === tab.tabKey" 
+                        (click)="selectTab(tab.tabKey)">
+                    {{ tab.label }}
+                </button>
+            }
+        </div>
 
     <!-- Innehåll -->
     <div class="tab-content">
-        @if (activeTab === 'allmant') {
-        <div class="info-grid">
-            <div class="info-row">
-                <strong>Typ:</strong>
-                <span>{{ node.nodeType.name }}</span>
-            </div>
-            @if (node.referenceCode) {
-            <div class="info-row">
-                <strong>Referenskod:</strong>
-                <span>{{ node.referenceCode }}</span>
-            </div>
-            }
-            @if (node.previousReferenceCode) {
-            <div class="info-row">
-                <strong>Tidigare referenskod:</strong>
-                <span>{{ node.previousReferenceCode }}</span>
-            </div>
-            }
-            <div class="info-row">
-                <strong>Giltighet:</strong>
-                <span>{{ getValidityText() }}</span>
-            </div>
-        </div>
+        @for (tab of visibleTabs(); track tab.tabKey) {
+          @if (activeTabKey() === tab.tabKey) {
+            @if (tab === visibleTabs()[0]) {
+              <div class="info-grid">
+                  <div class="info-row">
+                      <strong>Typ:</strong>
+                      <span>{{ node.nodeType.name }}</span>
+                  </div>
+                  @if (node.referenceCode) {
+                  <div class="info-row">
+                      <strong>Referenskod:</strong>
+                      <span>{{ node.referenceCode }}</span>
+                  </div>
+                  }
+                  @if (node.previousReferenceCode) {
+                  <div class="info-row">
+                      <strong>Tidigare referenskod:</strong>
+                      <span>{{ node.previousReferenceCode }}</span>
+                  </div>
+                  }
+                  <div class="info-row">
+                      <strong>Giltighet:</strong>
+                      <span>{{ getValidityText() }}</span>
+                  </div>
+              </div>
 
         <app-node-relations [nodeId]="node.id"></app-node-relations>
 
-        @if (node.description) {
-        <div class="description-box">
-            <strong>Beskrivning:</strong>
-            <p>{{ node.description }}</p>
-        </div>
-        }
+              @if (node.description) {
+                <div class="description-box">
+                  <strong>Beskrivning:</strong>
+                  <p>{{ node.description }}</p>
+                </div>
+              }
 
-        @if (node.portalUrl) {
-        <a class="portal-link" [href]="node.portalUrl" target="_blank" rel="noopener noreferrer">
-            Öppna i MAU-arkiv
-        </a>
-        }
-        }
+              @if (node.portalUrl) {
+                <a class="portal-link" [href]="node.portalUrl" target="_blank" rel="noopener noreferrer">
+                  Öppna i MAU-arkiv
+                </a>
+              }
+            }
 
-        @if (activeTab === 'detaljer') {
-        <div class="details-list">
-            @if (node.values && node.values.length > 0) {
-            @for (val of node.values; track val.id) {
-            <div class="info-row">
-                <strong>{{ val.definition.label }}:</strong>
-                <span>{{ getValueText(val) }}</span>
-            </div>
+            <!-- FÄLT: alla flikar med kind 'fields' -->
+            @if (tab.kind === 'fields') {
+              @if (tab.fields && tab.fields.length > 0) {
+                <div class="details-list">
+                  @for (field of tab.fields; track field.key) {
+                    <div class="info-row">
+                      <strong>{{ field.label }}:</strong>
+                      <span>{{ getFieldValue(field) }}</span>
+                    </div>
+                  }
+                </div>
+              } @else if (tab !== visibleTabs()[0]) {
+                <p class="empty-text">Inga fält på denna flik.</p>
+              }
             }
-            } @else {
-            <p class="empty-text">Det finns inga detaljerade fält ifyllda för denna nod.</p>
+
+            <!-- Barn (handlingstyper) -->
+            @if (tab.kind === 'children') {
+              @if (node.children && node.children.length > 0) {
+                <div class="children-list">
+                    @for (child of node.children; track child.id) {
+                        <a class="child-link"
+                           [routerLink]="['/structures', child.structureId, 'nodes', child.id]"
+                           [attr.title]="child.title">
+                        {{ child.referenceCode ? child.referenceCode + ' - ' : '' }}{{ child.title }}
+                        </a>
+                    }
+                </div>
+              } @else {
+                <p class="empty-text">Inga undernoder.</p>
+              }
             }
-        </div>
+
+            <!-- Aktiviteter, endast inloggat läge -->
+            @if (tab.kind === 'activities') {
+                @if (isLoggedIn()) {
+                    <p class="empty-text">Aktiviteter visas här (kommer senare).</p>
+                }
+            }
+          }
         }
-    </div>
+      </div>
+    } @else {
+      <p class="empty-text">Inga flikar finns för denna nodtyp.</p>
+    }
 
     <!-- Admin-åtgärder -->
     @if (isAdmin()) {
-    <div class="action-bar">
-        <button class="btn-action btn-edit" (click)="editRequested.emit(node.id)" title="Redigera">Redigera</button>
-        <button class="btn-action btn-add" (click)="addChildRequested.emit(node.id)" title="Lägg till nod">Skapa
-            undernod</button>
-        <button class="btn-action btn-publish" (click)="publishRequested.emit(node)" title="Publicera/Avpublicera">
-            {{ node.isPublished ? 'Avpublicera' : 'Publicera' }}
-        </button>
-        <button class="btn-action btn-delete" (click)="deleteRequested.emit(node.id)" title="Radera">Radera</button>
-    </div>
-    }
+        <div class="action-bar">
+            <button class="btn-action btn-edit" 
+                    (click)="editRequested.emit(node.id)" 
+                    title="Redigera">Redigera
+            </button>
+
+            <button class="btn-action btn-add" 
+                    (click)="addChildRequested.emit(node.id)" 
+                    title="Lägg till nod">Skapaundernod
+            </button>
+
+            <button class="btn-action btn-publish" 
+                    (click)="publishRequested.emit(node)" 
+                    title="Publicera/Avpublicera">
+                {{ node.isPublished ? 'Avpublicera' : 'Publicera' }}
+            </button>
+
+            <button class="btn-action btn-delete" 
+                    (click)="deleteRequested.emit(node.id)" 
+                    title="Radera">Radera
+            </button>
+        </div>
+        }
     }
 </div>
