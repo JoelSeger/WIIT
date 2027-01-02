@@ -51,6 +51,15 @@ export interface EditArchiveCreatorRequest {
     updatedBy: number | null;
 }
 
+/** F1.5.3 – delete an arkivbildare. */
+export interface DeleteArchiveCreatorRequest {
+    archiveCreatorId: number;
+    /** The user has confirmed the deletion (the confirmation dialog of the page). Nothing is deleted without it. */
+    confirmed: boolean;
+    /** Taken from the logged-in user by the controller, never from the query string or the body. */
+    deletedBy: number | null;
+}
+
 // --- answers ---------------------------------------------------------------------------------
 
 /** One row of "Ingående arkivbildare". */
@@ -118,4 +127,44 @@ export interface ArchiveCreatorDetails {
         updatedAt: Date | null;
         updatedBy: number | null;
     };
+}
+
+// --- F1.5.3 delete ---------------------------------------------------------------------------
+
+/** A unit that sits under an arkivbildare and stops it from being deleted. */
+export interface DeleteBlockerRef {
+    id: number;
+    name: string;
+}
+
+/** A structure under an arkivbildare (klassificering or arkivschema). */
+export interface DeleteBlockerStructure extends DeleteBlockerRef {
+    structureType: string;
+}
+
+/** Everything under an arkivbildare that has to be deleted before the arkivbildare itself can be. */
+export interface ArchiveCreatorDeleteBlockers {
+    /** Klassificeringsstrukturer and arkivscheman of the arkivbildare. */
+    structures: DeleteBlockerStructure[];
+    /** Ingående arkiv. */
+    archives: DeleteBlockerRef[];
+    /** Ingående arkivbildare. */
+    children: DeleteBlockerRef[];
+}
+
+/**
+ * GET /api/archive-creators/:id/delete-check – lets the page tell the user at once that the delete
+ * is refused (and why), or open the confirmation dialog when canDelete is true.
+ */
+export interface ArchiveCreatorDeleteCheck extends ArchiveCreatorDeleteBlockers {
+    id: number;
+    name: string;
+    canDelete: boolean;
+}
+
+/** What DELETE answers with: enough to update the UI, since the arkivbildare no longer exists. */
+export interface DeletedArchiveCreator {
+    id: number;
+    name: string;
+    parentId: number | null;
 }
